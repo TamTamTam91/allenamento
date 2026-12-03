@@ -18,7 +18,8 @@ self.addEventListener('fetch', (e) => {
       let settled = false;
       const fromCache = () => caches.match('./index.html').then((hit) => { if (!settled && hit) { settled = true; done(hit); } return hit; });
       const timer = setTimeout(fromCache, 2500);
-      fetch(e.request).then((r) => { clearTimeout(timer); if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); } if (!settled) { settled = true; done(r); } })
+      /* Senza passare dalla copia del browser: così un aggiornamento pubblicato arriva alla prima apertura con la rete. */
+      fetch(u.origin + u.pathname, { cache: 'no-store' }).then((r) => { clearTimeout(timer); if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); } if (!settled) { settled = true; done(r); } })
         .catch(() => { clearTimeout(timer); fromCache().then((hit) => { if (!settled) { settled = true; done(hit || Response.error()); } }); });
     }));
     return;
