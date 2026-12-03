@@ -1,0 +1,1794 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allenamento</title>
+<meta name="theme-color" content="#0E0F11">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Allenamento">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Linguaggio della Versione 3 (mockup, «Cosa cambia e linguaggio visivo»).
+   Una colonna per il pollice; numeri in Barlow Condensed, testo in Inter.
+   Tre ruoli di colore: inchiostro per i dati, lime solo per il prossimo passo, ambra quando serve una decisione, sempre con parole accanto. */
+:root{color-scheme:dark;--bg:#0E0F11;--s1:#17191C;--s2:#202328;--line:#2C3036;--line2:#24272C;--edge:#3A3F47;--ink:#F4F4F0;--mut:#A9AFB7;--mut2:#8A9099;--lime:#D7FF3F;--amber:#FFB547;
+  --num:'Barlow Condensed','Arial Narrow',system-ui,sans-serif;--txt:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:16px/1.4 var(--txt);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button[disabled]{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+h1,h2,p,dl,dd,ol,ul,fieldset,pre{margin:0;padding:0}
+ol,ul{list-style:none}
+fieldset{border:0}
+.n{font-family:var(--num);font-variant-numeric:tabular-nums}
+.mut{color:var(--mut)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.app{max-width:480px;margin:0 auto;padding:14px 16px 40px;display:flex;flex-direction:column;gap:14px}
+
+.top{padding-top:4px}
+.day{font-family:var(--num);font-size:30px;font-weight:600;line-height:1;text-wrap:balance}
+.status{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;line-height:1.3;color:var(--mut)}
+.status .dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ink)}
+.status.busy .dot{background:transparent;box-shadow:inset 0 0 0 2px var(--mut2)}
+.status.warn{color:var(--amber)}
+.status.warn .dot{background:var(--amber)}
+.status .st{flex:1}
+.sbtn{flex:none;min-height:44px;padding:0 14px;border-radius:10px;border:0;background:var(--amber);color:var(--bg);font-size:14px;font-weight:700}
+.shelp{font-size:14px;line-height:1.4;color:var(--mut);margin-top:-6px}
+.lab,.lab0{font-size:14px;font-weight:500;color:var(--mut)}
+.lab{margin-top:6px}
+.hint{font-size:14px;line-height:1.4;color:var(--mut);margin-top:-6px}
+.note{padding:12px 14px;border-radius:14px;border:1px solid var(--edge);font-size:14px;line-height:1.4}
+
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:14px;background:var(--s1)}
+.card .seg{background:var(--bg)}
+.seg button{min-height:44px;border:0;border-radius:10px;background:transparent;color:var(--mut);font-size:15px;font-weight:600;padding:4px 8px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg.letters button{font-family:var(--num);font-size:22px}
+
+.card{padding:16px;border-radius:20px;background:var(--s1);display:flex;flex-direction:column;gap:12px}
+.big{font-family:var(--num);font-size:44px;font-weight:600;line-height:1}
+.sub{margin-top:6px;font-size:16px;line-height:1.35}
+.cta{display:flex;align-items:center;justify-content:center;width:100%;min-height:60px;padding:8px 16px;border:0;border-radius:18px;background:var(--lime);color:var(--bg);font-size:17px;font-weight:700;text-align:center}
+.btn2{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:8px 16px;border-radius:16px;border:1.5px solid var(--edge);background:transparent;color:var(--ink);font-size:16px;font-weight:600;text-align:center}
+.facts{display:flex;flex-direction:column;gap:10px}
+.facts dl{display:flex;flex-direction:column}
+.facts dl div{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:15px;line-height:1.35}
+.facts dt{color:var(--mut)}
+.changes li,.warns li{padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.4;margin-top:6px}
+.changes li{background:var(--s1)}
+.warns li{border:1px solid var(--amber);color:var(--ink)}
+.warns strong{color:var(--amber);font-weight:600}
+.foot{font-size:13px;color:var(--mut2);text-align:center}
+
+/* seduta: mai sotto i 15 px */
+.sticky{position:sticky;top:0;z-index:3;background:var(--bg);margin:-14px -16px 0;padding:8px 16px 2px}
+.shead{display:flex;align-items:center;gap:8px}
+.icon{flex:none;width:44px;height:44px;margin-left:-10px;border:0;background:transparent;color:var(--mut);display:flex;align-items:center;justify-content:center}
+.stitle{flex:1;font-size:16px;font-weight:600}
+.el{margin-left:6px;font-size:20px;font-weight:500;color:var(--mut)}
+.link{min-height:44px;padding:0 4px 0 12px;border:0;background:transparent;color:var(--ink);font-size:16px;font-weight:600}
+.v-seduta .status,.v-fine .status,.v-seduta .shelp,.v-fine .shelp{font-size:15px}
+.exh{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ex h1,.sheet h2{font-family:var(--num);font-size:30px;font-weight:600;line-height:1.05;text-wrap:balance}
+.plan{margin-top:5px;font-size:15px;line-height:1.35;color:var(--mut)}
+.exh+.plan,.sets+.plan{margin-top:0}
+.ghost{flex:none;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--edge);background:transparent;font-size:15px;font-weight:500}
+.cue{padding:10px 12px;border-radius:12px;background:var(--s2);font-size:15px;line-height:1.35;color:var(--mut)}
+.sets li.sh{display:grid;grid-template-columns:18px minmax(0,.9fr) minmax(0,1.35fr) 20px;gap:8px;padding-bottom:5px;font-size:15px;color:var(--mut2)}
+.srow{display:grid;grid-template-columns:18px minmax(0,.9fr) minmax(0,1.35fr) 20px;gap:8px;align-items:center;width:100%;min-height:44px;padding:4px 0;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;font-family:var(--num);font-size:22px;font-variant-numeric:tabular-nums}
+.srow.cur{box-shadow:inset 3px 0 0 var(--ink);padding-left:8px}
+.sn{font-size:18px;color:var(--mut2)}
+.sl{color:var(--mut)}
+.st2{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;color:var(--mut2);font-weight:500}
+.st2.done{color:var(--ink);font-weight:600}
+.st2.now{color:var(--lime)}
+.st2 small{font-family:var(--txt);font-size:15px;font-weight:500;color:var(--mut);white-space:nowrap}
+.sk{display:flex;justify-content:flex-end;color:var(--ink)}
+.pill{align-self:center;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--edge);background:transparent;color:var(--mut);font-size:15px;font-weight:500}
+.pill[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.steps{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.step{display:flex;align-items:center;justify-content:space-between;min-height:78px;padding:6px 4px;border-radius:16px;background:var(--s2)}
+.step button{flex:none;width:48px;height:56px;border:0;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center}
+.step label{flex:1;text-align:center;display:block}
+.step input{display:block;width:100%;padding:0;border:0;outline:none;background:transparent;text-align:center;font-size:40px;font-weight:600;line-height:1}
+.step input::placeholder{color:var(--mut2)}
+.step input:focus-visible{outline:none;text-decoration:underline;text-decoration-color:var(--lime);text-underline-offset:6px}
+.step span{display:block;margin-top:2px;font-size:15px;color:var(--mut)}
+@media (min-width:350px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}.step button{width:44px}.step input{font-size:34px}}
+@media (min-width:400px){.step button{width:48px}.step input{font-size:40px}}
+.dock{position:sticky;bottom:0;z-index:2;display:flex;flex-direction:column;gap:10px;margin:0 -6px -6px;padding:8px 6px 10px;background:var(--s1);border-radius:16px;box-shadow:0 -14px 14px -8px rgba(14,15,17,.85)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px}
+.ex .cta{min-height:64px;font-size:18px}
+.lab15{font-size:15px;font-weight:500;color:var(--mut)}
+.others ul{margin-top:4px}
+.others li{border-bottom:1px solid var(--line2)}
+.orow{display:flex;align-items:center;gap:12px;width:100%;min-height:54px;padding:6px 0;border:0;background:transparent;text-align:left}
+.orow .on{flex:1;font-size:16px;font-weight:500;line-height:1.25}
+.orow .om{font-size:19px;color:var(--mut);white-space:nowrap}
+.orow.fin .on{color:var(--mut2)}
+.scrim{position:fixed;inset:0;z-index:5;background:rgba(6,7,8,.72);display:flex;flex-direction:column;justify-content:flex-end}
+.sheet{max-width:480px;width:100%;margin:0 auto;padding:20px 16px 24px;border-radius:24px 24px 0 0;background:var(--s1);border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+.sheet .icon{margin:0 -8px 0 0}
+.alt{display:flex;flex-direction:column;gap:2px;width:100%;min-height:56px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:transparent;text-align:left}
+.alt[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 4px 0 0 var(--ink)}
+.alt span{font-size:16px;font-weight:600}
+.alt small{font-size:15px;color:var(--mut)}
+
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tiles div{padding:12px 12px 10px;border-radius:14px;background:var(--s1)}
+.tiles dd{font-size:36px;font-weight:600;line-height:1}
+.tiles dt{margin-top:4px;font-size:15px;line-height:1.25;color:var(--mut)}
+.fs{display:flex;flex-direction:column;gap:8px}
+.five{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.five button,.ask button{min-height:48px;border-radius:12px;border:1px solid var(--edge);background:transparent}
+.five button{font-size:22px;font-weight:600}
+.five button[aria-pressed=true],.ask button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+.ends{display:flex;justify-content:space-between;font-size:15px;color:var(--mut2)}
+.chk{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 14px;border-radius:14px;background:var(--s1);font-size:16px}
+.chk input{width:24px;height:24px;margin:0;accent-color:var(--lime)}
+.chk span:nth-child(2){flex:1}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:15px;color:var(--mut)}
+.fld textarea{padding:12px 14px;border-radius:14px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:16px;line-height:1.4;resize:vertical}
+.fld textarea::placeholder{color:var(--mut2)}
+
+/* fase 1 */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.week li{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 6px;border-radius:12px;background:var(--s1);min-height:62px}
+.week .wd{font-size:13px;color:var(--mut2)}
+.week .wl{font-size:22px;font-weight:600;line-height:1;color:var(--ink)}
+.week .wo{font-size:13px;line-height:1;color:var(--ink)}
+.week li.oggi{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.coach{padding:10px 12px;border-radius:12px;border-left:3px solid var(--ink);background:var(--s2);font-size:15px;line-height:1.4;color:var(--ink)}
+.coach.warn{border-left-color:var(--amber)}
+.coach.warn strong{color:var(--amber);font-weight:600}
+.link2{align-self:center;min-height:44px;padding:0 12px;border:0;background:transparent;color:var(--mut);font-size:15px;font-weight:500;text-decoration:underline;text-underline-offset:4px}
+.two.eq{grid-template-columns:repeat(2,minmax(0,1fr))}
+.btn2[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+.restbox{padding:14px 16px;border-radius:20px;border:1.5px solid var(--edge);display:flex;flex-direction:column;gap:10px}
+.restbox.go{border-color:var(--lime)}
+.rtop{display:flex;align-items:center;gap:12px}
+.rl{flex:1;font-size:15px;font-weight:600;color:var(--mut)}
+.restbox .rt{font-size:46px}
+.restbox.go .rt{color:var(--lime)}
+.restbox.go .rl{color:var(--ink)}
+.rq{font-size:15px;line-height:1.35;color:var(--mut)}
+.rq strong{color:var(--ink);font-weight:600}
+.marg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.marg button{min-height:56px;border-radius:14px;border:1.5px solid var(--edge);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+.marg .n{font-size:26px;font-weight:600;line-height:1}
+.marg small{font-size:13px;color:var(--mut)}
+.marg button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.marg button[aria-pressed=true] small{color:var(--bg)}
+.rmsg{font-size:15px;line-height:1.35}
+.rdone{display:flex;align-items:center;gap:12px}
+.rdone .rmsg{flex:1}
+.mchip{flex:none;min-width:64px;min-height:48px;padding:2px 10px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mchip .n{font-size:24px;font-weight:600;line-height:1}
+.mchip small{font-size:13px;line-height:1.1}
+.v-seduta .status{min-height:36px}
+.v-seduta .restbox{padding:10px 14px;gap:8px}
+.tag{margin-left:6px;padding:1px 8px;border-radius:999px;border:1px solid var(--edge);font-size:13px;color:var(--mut)}
+.inrow{display:flex;gap:8px}
+.inrow input{flex:1;min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);font-size:16px}
+.inrow input::placeholder{color:var(--mut2)}
+.sheet{max-height:92vh;overflow-y:auto}
+.sheet .chk{background:var(--s2)}
+.prop{padding:14px;border-radius:16px;border:1.5px solid var(--amber);display:flex;flex-direction:column;gap:8px}
+.pk{font-size:15px;font-weight:600;color:var(--amber)}
+.pt2{font-family:var(--num);font-size:26px;font-weight:600;line-height:1.05;text-wrap:balance}
+.pw{font-size:15px;line-height:1.4;color:var(--mut)}
+.next{margin-top:4px}
+.next li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--line2)}
+.next .on{font-size:16px;font-weight:500;line-height:1.25}
+.next .nk{font-size:22px;font-weight:600;white-space:nowrap}
+.next .nw{grid-column:1/-1;font-size:15px;color:var(--mut)}
+
+/* prove */
+.ph{font-family:var(--num);font-size:26px;font-weight:600;line-height:1.05}
+.pt{font-size:15px;line-height:1.45}
+.res{padding:10px 12px;border-radius:12px;background:var(--bg);font-size:14px;line-height:1.45}
+.q{font-size:14px;color:var(--mut);margin-bottom:-4px}
+.ask{display:flex;flex-wrap:wrap;gap:6px}
+.ask button{flex:1 1 auto;min-height:44px;padding:4px 14px;font-size:15px}
+.rest{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border-radius:14px;border:1px solid var(--edge);font-size:15px;color:var(--mut)}
+.rt{font-size:34px;font-weight:600;line-height:1;color:var(--ink)}
+.log{display:flex;flex-direction:column;gap:2px;font-size:14px;line-height:1.45;color:var(--mut)}
+.rep{padding:12px;border-radius:12px;background:var(--bg);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mut);user-select:text;-webkit-user-select:text}
+.sets li.sh span{white-space:nowrap}
+.v-fine .cta{position:sticky;bottom:10px;z-index:2;box-shadow:0 0 0 10px var(--bg),0 -18px 16px 0 rgba(14,15,17,.9)}
+.nosleep{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+@media (prefers-reduced-motion:no-preference){.cta,.btn2,.seg button{transition:background-color .12s,color .12s}}
+</style>
+</head>
+<body>
+<main class="app" id="app"><h1 class="day">Allenamento Giacomo V3 (prova)</h1><p class="hint">Apro l’app…</p></main>
+<script>
+/* Allenamento, app staccata da Claude: accesso con Google e chiamate a Fogli al posto del connettore di claude.ai.
+   Stessa ricetta di Cortex. Differenze volute: l'app parte sempre dai dati salvati sul telefono, anche senza rete e senza accesso;
+   a Google si va solo se la rete c'è davvero; il permesso chiesto è solo Fogli. Il gettone resta sul telefono e va solo a Google. */
+(function () {
+  const CLIENT_ID = '6162256215-edf9opbhblqnkvliv0tuhuigmb1k50v0.apps.googleusercontent.com';
+  const SCOPES = 'https://www.googleapis.com/auth/spreadsheets';
+  const HINT = 'giac.mande91@gmail.com';
+  const K_TOK = 'allenamento.tok', K_STATE = 'allenamento.state', K_TRY = 'allenamento.try', K_WHY = 'allenamento.why';
+  const box = (s) => ({
+    get(k) { try { return s.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { s.setItem(k, v); } catch (e) { /* memoria non disponibile */ } },
+    del(k) { try { s.removeItem(k); } catch (e) { /* memoria non disponibile */ } }
+  });
+  const ls = box(window.localStorage), ss = box(window.sessionStorage);
+  const redirectUri = () => location.origin + location.pathname;
+  const isReturn = (h) => /(^|&)(access_token|error)=/.test(h);
+
+  function startAuth(interactive) {
+    const st = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    ls.set(K_STATE, st);
+    const p = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPES, include_granted_scopes: 'true', state: st, login_hint: HINT });
+    if (!interactive) p.set('prompt', 'none');
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p.toString());
+    return new Promise(() => {}); /* la pagina sta uscendo */
+  }
+  function readReturn() {
+    const h = location.hash.slice(1);
+    if (!isReturn(h)) return;
+    const q = new URLSearchParams(h), st = ls.get(K_STATE);
+    ls.del(K_STATE);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (!st || q.get('state') !== st) { ss.set(K_WHY, 'state_mismatch'); return; }
+    if (q.get('error')) { ss.set(K_WHY, q.get('error')); return; }
+    if (!/spreadsheets/.test(q.get('scope') || '')) { ss.set(K_WHY, 'scope_missing'); return; }
+    ls.set(K_TOK, JSON.stringify({ tok: q.get('access_token'), exp: Date.now() + (Number(q.get('expires_in') || 3600) - 120) * 1000 }));
+    ss.del(K_TRY); ss.del(K_WHY);
+  }
+  const stored = () => { try { return JSON.parse(ls.get(K_TOK) || 'null'); } catch (e) { return null; } };
+  const token = () => { const t = stored(); return t && t.tok && t.exp > Date.now() ? t.tok : null; };
+  const expiresIn = () => { const t = stored(); return t && t.tok ? Math.max(0, t.exp - Date.now()) : 0; };
+
+  /* La rete c'è davvero? Sul telefono navigator.onLine dice sì anche quando non c'è: si prova una richiesta vera, con un limite di tempo. */
+  async function probe() {
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+      await fetch('https://www.googleapis.com/generate_204', { mode: 'no-cors', cache: 'no-store', signal: c.signal });
+      clearTimeout(t); return true;
+    } catch (e) { return false; }
+  }
+  /* Rinnovo silenzioso: una sola prova per apertura dell'app, e solo con la rete. Se Google vuole una conferma, resta il pulsante. */
+  async function renew() {
+    if (Number(ss.get(K_TRY) || 0) >= 1) return false;
+    if (!(await probe())) return 'offline';
+    ss.set(K_TRY, '1');
+    return startAuth(false);
+  }
+
+  const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets/';
+  async function api(url, init) {
+    const tok = token();
+    if (!tok) {
+      const r = await renew();
+      if (r === 'offline') throw { code: 'server_unavailable', retryable: true, message: 'rete assente' };
+      throw { code: 'needs_reauth', message: 'serve entrare con Google' };
+    }
+    let res;
+    try { res = await fetch(url, { ...(init || {}), headers: { Authorization: 'Bearer ' + tok, ...((init && init.headers) || {}) } }); }
+    catch (e) { throw { code: 'server_unavailable', retryable: true, message: 'rete assente' }; }
+    if (res.status === 401) { ls.del(K_TOK); const r = await renew(); if (r === 'offline') throw { code: 'server_unavailable', retryable: true, message: 'rete assente' }; throw { code: 'needs_reauth', message: 'accesso scaduto' }; }
+    if (!res.ok) {
+      let msg = ''; try { const j = await res.json(); msg = (j.error && (j.error.message || j.error.status)) || ''; } catch (e) { msg = res.statusText; }
+      if (res.status === 429 || res.status >= 500) throw { code: 'server_unavailable', retryable: true, message: msg || ('HTTP ' + res.status) };
+      if (res.status === 403 && /insufficient|scope/i.test(msg)) { ls.del(K_TOK); throw { code: 'needs_reauth', message: msg }; }
+      throw { code: 'tool_error', message: msg || ('HTTP ' + res.status) };
+    }
+    return res.json();
+  }
+  const enc = encodeURIComponent, json = { 'Content-Type': 'application/json' };
+  const tools = {
+    get_values: (i) => api(SHEETS + enc(i.spreadsheetId) + '/values/' + enc(i.range)),
+    update_values: (i) => api(SHEETS + enc(i.spreadsheetId) + '/values/' + enc(i.range) + '?valueInputOption=USER_ENTERED', { method: 'PUT', headers: json, body: JSON.stringify({ range: i.range, majorDimension: 'ROWS', values: i.values }) }),
+    append_values: (i) => api(SHEETS + enc(i.spreadsheetId) + '/values/' + enc(i.range) + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS', { method: 'POST', headers: json, body: JSON.stringify({ majorDimension: 'ROWS', values: i.values }) })
+  };
+  const shim = {
+    async callTool(server, tool, input) {
+      if (server !== 'Google Sheets' || !tools[tool]) throw { code: 'tool_error', message: 'Strumento non disponibile: ' + tool };
+      return { payload: await tools[tool](input || {}) };
+    }
+  };
+
+  readReturn();
+  window.v3Google = {
+    token, expiresIn, probe,
+    signIn() { ss.del(K_TRY); return startAuth(true); },
+    renew() { ss.del(K_TRY); return renew(); },
+    why() { return ss.get(K_WHY) || ''; },
+    /* Vero quando il rinnovo silenzioso è già stato provato e serve un tocco di Giacomo. */
+    needsUser() { return !token() && Number(ss.get(K_TRY) || 0) >= 1; }
+  };
+  /* L'app chiede a «claude» i suoi strumenti: qui risponde Google per il foglio, e niente archivio né dettatura. */
+  window.claude = { use: async (cap) => (cap === 'mcp' ? shim : null) };
+  /* Quando torni nell'app con l'accesso quasi scaduto, lo rinnova da sola. */
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && stored() && expiresIn() < 5 * 60000) window.v3Google.renew(); });
+})();
+
+</script>
+<script>window.TINY_MP4='AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAANmbW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAF3AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAApB0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAF3AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAEAAAABAAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAABdwAAAAAAABAAAAAAIIbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAABgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABs21pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAXNzdGJsAAAAt3N0c2QAAAAAAAAAAQAAAKdhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAEAAQABIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALWF2Y0MBQsAK/+EAFmdCwAraEJsBEAAAAwAQAAADAEDxImoBAARozjyAAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAABI4AAASOAAAAGHN0dHMAAAAAAAAAAQAAAAwAACAAAAAAKHN0c3MAAAAAAAAABgAAAAEAAAADAAAABQAAAAcAAAAJAAAACwAAABxzdHNjAAAAAAAAAAEAAAABAAAADAAAAAEAAABEc3RzegAAAAAAAAAAAAAADAAAApkAAAAKAAAAHgAAAAoAAAAeAAAACgAAAB4AAAAKAAAAHgAAAAoAAAAeAAAACgAAABRzdGNvAAAAAAAAAAEAAAOWAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAA3NtZGF0AAACdwYF//9z3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTEgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDEgbWU9aGV4IHN1Ym1lPTIgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MCBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTAgOHg4ZGN0PTAgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9MCB0aHJlYWRzPTIgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIHN0aXRjaGFibGU9MSBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MCB3ZWlnaHRwPTAga2V5aW50PTIga2V5aW50X21pbj0xIHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9MiByYz1jcmYgbWJ0cmVlPTEgY3JmPTIzLjAgcWNvbXA9MC42MCBxcG1pbj0wIHFwbWF4PTY5IHFwc3RlcD00IGlwX3JhdGlvPTEuNDAgYXE9MToxLjAwAIAAAAAaZYiEBf///w9FAAE9/ycnJ1111111111114AAAAAGQZogF/CMAAAAGmWIggGf///D0UAAU9/JycnXXXXXXXXXXXXgAAAABkGaIBfwjAAAABpliIQGf///D0UAAU9/JycnXXXXXXXXXXXXgAAAAAZBmiAX8IwAAAAaZYiCAZ///8PRQABT38nJyddddddddddddeAAAAAGQZogF/CMAAAAGmWIhAZ///8PRQABT38nJyddddddddddddeAAAAABkGaIBfwjAAAABpliIIBn///w9FAAFPfycnJ1111111111114AAAAAZBmiAV8Iw=';</script>
+<script>
+/* Allenamento Giacomo V3 · logica senza schermo e senza rete.
+   Tutto ciò che decide cosa si scrive nel foglio sta qui, così si prova con dati finti. */
+const Core = (() => {
+  'use strict';
+  const C = {};
+
+  /* ---------- formati ---------- */
+  C.pad2 = (n) => String(n).padStart(2, '0');
+  C.isoDay = (d) => d.getFullYear() + '-' + C.pad2(d.getMonth() + 1) + '-' + C.pad2(d.getDate());
+  C.hhmm = (ms) => { const d = new Date(ms); return d.getHours() + ':' + C.pad2(d.getMinutes()); };
+  /* Numero come lo mostra un foglio italiano: "42,5", "1.234,5", ma anche "42.5". */
+  C.num = (v) => {
+    if (v == null) return null;
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    let s = String(v).trim().replace(/\s/g, '');
+    if (!s) return null;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    if (!/^-?\d+(\.\d+)?$/.test(s)) return null;
+    const n = Number(s);
+    return isFinite(n) ? n : null;
+  };
+  C.fmtKg = (n) => (n == null || n === '' ? '' : String(Math.round(n * 100) / 100).replace('.', ','));
+  /* Data dal foglio: "2026-12-02" oppure "2/12/2026" → "2026-12-02". */
+  C.isoDate = (v) => {
+    const s = String(v == null ? '' : v).trim();
+    let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+    if (m) return m[1] + '-' + C.pad2(m[2]) + '-' + C.pad2(m[3]);
+    m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/.exec(s);
+    if (m) return m[3] + '-' + C.pad2(m[2]) + '-' + C.pad2(m[1]);
+    return '';
+  };
+  C.dayIt = (iso) => { const p = String(iso || '').split('-'); return p.length === 3 ? Number(p[2]) + '/' + Number(p[1]) : ''; };
+  C.mmss = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return h ? h + ':' + C.pad2(m) + ':' + C.pad2(s) : m + ':' + C.pad2(s); };
+  /* Variante senza le note tra parentesi: "Crunch machine (cavi occupati)" → "crunch machine". */
+  C.normVar = (s) => String(s == null ? '' : s).replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+  const low = (s) => String(s == null ? '' : s).trim().toLowerCase();
+
+  /* ---------- tabelle lette dal foglio ---------- */
+  C.isBlankRow = (r) => !r || r.every((c) => c == null || String(c).trim() === '');
+  /* values = righe come le restituisce get_values; la prima è l'intestazione. */
+  C.table = (values) => {
+    const head = (values && values[0]) || [];
+    const idx = {};
+    head.forEach((h, i) => { const k = low(h); if (k && !(k in idx)) idx[k] = i; });
+    const rows = [];
+    for (let i = 1; i < (values || []).length; i++) {
+      const r = values[i];
+      if (C.isBlankRow(r)) continue;
+      rows.push({ row: i + 1, get: (name) => { const j = idx[low(name)]; return j == null || r[j] == null ? '' : String(r[j]).trim(); } });
+    }
+    return { idx, rows, has: (name) => low(name) in idx, pos: (name) => idx[low(name)] };
+  };
+
+  /* Colonne che l'app scrive, nell'ordine in cui le scrive. Se il foglio non corrisponde, non si scrive. */
+  C.TABS = {
+    Serie: { cols: ['Data', 'Seduta', 'Sede', 'Esercizio', 'Variante', 'Serie n.', 'Kg', 'Unità kg', 'Ripetizioni', 'RIR', 'Limite', 'Nota', 'ID seduta', 'ID riga'], key: 13, last: 'N' },
+    Sedute: { cols: ['Data', 'Seduta', 'Nome', 'Sede', 'Stato', 'Durata (min)', 'Fatica (1–5)', 'Stretching', 'Serie fatte', 'Note', 'ID seduta'], key: 10, last: 'K' }
+  };
+  C.headerOk = (tab, headRow) => {
+    const want = C.TABS[tab].cols;
+    for (let i = 0; i < want.length; i++) if (low((headRow || [])[i]) !== low(want[i])) return { ok: false, col: i, want: want[i], got: (headRow || [])[i] || '' };
+    return { ok: true };
+  };
+
+  /* ---------- Scheda ---------- */
+  C.parseAlts = (s) => String(s || '').split('|').map((x) => x.trim()).filter(Boolean).map((x) => {
+    const m = /\[([^\]]+)\]\s*$/.exec(x);
+    return { nome: x.replace(/\s*\[[^\]]*\]\s*$/, '').trim(), unita: m ? m[1].trim() : null };
+  });
+  C.parseScheda = (values, todayIso) => {
+    const t = C.table(values), all = [], avvisi = [];
+    for (const r of t.rows) {
+      const id = r.get('ID esercizio'), seduta = r.get('Seduta').toUpperCase(), sede = low(r.get('Sede'));
+      if (!id || !seduta || !sede) { avvisi.push('Scheda, riga ' + r.row + ': mancano seduta, sede o ID esercizio. La salto.'); continue; }
+      const varDef = r.get('Variante predefinita'), unita = r.get('Unità kg') || 'kg totali';
+      const alts = C.parseAlts(r.get('Alternative'));
+      const varianti = varDef || alts.length ? [{ nome: varDef || r.get('Esercizio'), unita }].concat(alts.map((a) => ({ nome: a.nome, unita: a.unita || unita }))) : [];
+      all.push({
+        row: r.row, scheda: r.get('Scheda'), seduta, sede, ordine: C.num(r.get('Ordine')) || 0, id, nome: r.get('Esercizio') || id,
+        varDef: varianti.length ? varianti[0].nome : '', varianti,
+        serie: Math.max(1, C.num(r.get('Serie')) || 1), ripMin: C.num(r.get('Rip min')), ripMax: C.num(r.get('Rip max')),
+        margine: r.get('Margine'), pausa: C.num(r.get('Pausa (s)')) || 90, unita, passo: C.num(r.get('Passo kg')),
+        perLato: /^s/i.test(r.get('Per lato')), nota: r.get('Nota tecnica'), dal: C.isoDate(r.get('Attiva dal')), nomeSeduta: r.get('Nome seduta')
+      });
+    }
+    const valide = all.filter((e) => !e.dal || e.dal <= todayIso);
+    let ref = null;
+    for (const e of valide) if (!ref || (e.dal || '') >= (ref.dal || '')) ref = e;
+    const nome = ref ? ref.scheda : '';
+    const slot = new Map();
+    for (const e of valide) {
+      if (e.scheda !== nome) continue;
+      const k = e.seduta + '|' + e.sede + '|' + e.ordine, o = slot.get(k);
+      if (!o || (e.dal || '') >= (o.dal || '')) slot.set(k, e);
+    }
+    const esercizi = [...slot.values()].sort((a, b) => (a.seduta < b.seduta ? -1 : a.seduta > b.seduta ? 1 : a.sede < b.sede ? -1 : a.sede > b.sede ? 1 : a.ordine - b.ordine));
+    const seen = new Map();
+    for (const e of esercizi) { if (seen.has(e.id)) avvisi.push('Scheda: l’ID esercizio «' + e.id + '» compare due volte (righe ' + seen.get(e.id) + ' e ' + e.row + ').'); else seen.set(e.id, e.row); }
+    const sedute = {};
+    for (const e of esercizi) {
+      const s = sedute[e.seduta] || (sedute[e.seduta] = { lettera: e.seduta, nome: '', sedi: {} });
+      if (e.nomeSeduta && !s.nome) s.nome = e.nomeSeduta;
+      (s.sedi[e.sede] || (s.sedi[e.sede] = [])).push(e);
+    }
+    return { nome, esercizi, sedute, lettere: Object.keys(sedute).sort(), avvisi };
+  };
+  C.unitOf = (ex, variante) => { const v = (ex.varianti || []).find((x) => C.normVar(x.nome) === C.normVar(variante)); return v ? v.unita : ex.unita; };
+  C.stepOf = (ex, unita) => (ex.passo && unita === ex.unita ? ex.passo : /totali/.test(unita) ? 2.5 : 1);
+
+  /* ---------- Serie e Sedute ---------- */
+  C.parseSerie = (values) => {
+    const t = C.table(values), rows = [];
+    for (const r of t.rows) {
+      const idRiga = r.get('ID riga'), parts = idRiga.split('/'), serieN = r.get('Serie n.');
+      const n = parts.length >= 3 ? parts[parts.length - 1] : serieN;
+      rows.push({
+        row: r.row, data: C.isoDate(r.get('Data')), seduta: r.get('Seduta').toUpperCase(), sede: low(r.get('Sede')), esercizio: r.get('Esercizio'), variante: r.get('Variante'),
+        serieN, kg: C.num(r.get('Kg')), unita: r.get('Unità kg'), rip: C.num(r.get('Ripetizioni')), rir: r.get('RIR'), nota: r.get('Nota'),
+        idSeduta: r.get('ID seduta') || (parts.length >= 3 ? parts.slice(0, -2).join('/') : ''), idRiga, exId: parts.length >= 3 ? parts[parts.length - 2] : '',
+        n, risc: /^r/i.test(serieN) || /^r/i.test(n), annullata: /^annullata/i.test(r.get('Nota')) && C.num(r.get('Kg')) == null
+      });
+    }
+    const dup = [], seen = new Map();
+    for (const x of rows) { if (!x.idRiga) continue; if (seen.has(x.idRiga)) dup.push({ id: x.idRiga, righe: [seen.get(x.idRiga), x.row] }); else seen.set(x.idRiga, x.row); }
+    return { rows, dup, senzaId: rows.filter((x) => !x.idRiga).length };
+  };
+  C.parseSedute = (values) => {
+    const t = C.table(values), rows = [];
+    for (const r of t.rows) rows.push({ row: r.row, data: C.isoDate(r.get('Data')), seduta: r.get('Seduta').toUpperCase(), nome: r.get('Nome'), sede: low(r.get('Sede')), stato: r.get('Stato'), durata: C.num(r.get('Durata (min)')), fatica: C.num(r.get('Fatica (1–5)')), serie: C.num(r.get('Serie fatte')), note: r.get('Note'), id: r.get('ID seduta') });
+    rows.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.row - b.row));
+    return rows;
+  };
+  C.parseObiettivi = (values, todayIso) => {
+    const t = C.table(values); let cur = null;
+    for (const r of t.rows) { const dal = C.isoDate(r.get('Dal')); if (dal && dal > todayIso) continue; if (!cur || dal >= cur.dal) cur = { dal, proteine: C.num(r.get('Proteine')), carboidrati: C.num(r.get('Carboidrati')), grassi: C.num(r.get('Grassi')), kcal: C.num(r.get('kcal')) }; }
+    return cur;
+  };
+  /* Prossima seduta: la rotazione riprende da dov'era, guardando solo la scheda Sedute del foglio. */
+  C.nextLetter = (lettere, sedute) => {
+    if (!lettere.length) return '';
+    for (let i = sedute.length - 1; i >= 0; i--) { const k = lettere.indexOf(sedute[i].seduta); if (k >= 0) return lettere[(k + 1) % lettere.length]; }
+    return lettere[0];
+  };
+  C.sameVar = (rowVar, wantVar, ex) => {
+    const a = C.normVar(rowVar), b = C.normVar(wantVar), d = C.normVar(ex.varDef);
+    return a === b || (a === '' && b === d) || (b === '' && a === d);
+  };
+  /* «Ultima volta»: la seduta più recente nel foglio con quell'esercizio e quella variante. Ogni variante si confronta solo con se stessa. */
+  C.lastTime = (serieRows, ex, variante, excludeId) => {
+    let best = null;
+    const groups = new Map();
+    for (const r of serieRows) {
+      if (r.annullata || (excludeId && r.idSeduta === excludeId)) continue;
+      const mine = r.exId ? r.exId === ex.id : low(r.esercizio) === low(ex.nome) && r.sede === ex.sede;
+      if (!mine || !C.sameVar(r.variante, variante, ex)) continue;
+      const k = r.idSeduta || r.data;
+      const g = groups.get(k) || { data: r.data, idSeduta: r.idSeduta, maxRow: 0, sets: [] };
+      g.sets.push({ n: r.n, kg: r.kg, rip: r.rip, rir: r.rir, risc: r.risc, row: r.row });
+      g.maxRow = Math.max(g.maxRow, r.row); if (r.data > g.data) g.data = r.data;
+      groups.set(k, g);
+    }
+    for (const g of groups.values()) if (!best || g.data > best.data || (g.data === best.data && g.maxRow > best.maxRow)) best = g;
+    if (best) best.sets.sort((a, b) => a.row - b.row);
+    return best;
+  };
+
+  /* ---------- ID e righe da scrivere ---------- */
+  C.sessionId = (now, rnd) => 's-' + C.isoDay(now) + '-' + C.pad2(now.getHours()) + C.pad2(now.getMinutes()) + '-' + rnd;
+  C.rowId = (idSeduta, exId, n) => idSeduta + '/' + exId + '/' + n;
+  /* Numero della prossima serie: 1, 2, 3… per le serie allenanti; R, R2… per il riscaldamento. */
+  C.nextN = (sets, risc) => {
+    const k = sets.filter((s) => !!s.risc === !!risc).length;
+    return risc ? (k ? 'R' + (k + 1) : 'R') : String(k + 1);
+  };
+  /* Il connettore interpreta i valori come farebbe la tastiera del foglio: un testo che sembra numero, data o formula va protetto con l'apostrofo. */
+  C.txt = (v) => {
+    const s = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim();
+    if (!s) return '';
+    if (/^[=+\-@']/.test(s) || /^[\d\s.,\/:\-–]+$/.test(s) || /^(true|false|vero|falso)$/i.test(s)) return "'" + s;
+    return s;
+  };
+  C.rirCell = (m) => (m == null || m === '' ? '' : String(m) === '0' ? 0 : "'" + String(m));
+  C.serieRow = (ses, ex, set) => [
+    ses.data, C.txt(ses.lettera), C.txt(ses.sede), C.txt(ex.nome), C.txt(set.variante || ''), set.risc ? 'Riscaldamento' : Number(set.n) || C.txt(set.n),
+    set.void ? '' : set.kg, C.txt(set.unita), set.void ? '' : set.rip, set.void ? '' : C.rirCell(set.margine), '', set.void ? 'annullata' : C.txt(set.nota || ''), C.txt(ses.id), C.txt(C.rowId(ses.id, ex.id, set.n))
+  ];
+  C.sedutaRow = (ses) => [
+    ses.data, C.txt(ses.lettera), C.txt(ses.nome), C.txt(ses.sede), C.txt(ses.stato), ses.durataMin == null ? '' : ses.durataMin, ses.fatica == null ? '' : ses.fatica,
+    ses.stretching ? 'sì' : 'no', ses.serieFatte, C.txt(ses.nota || ''), C.txt(ses.id)
+  ];
+  /* Firma di una serie per capire se il foglio è stato corretto fuori dall'app. */
+  C.sig = (kg, rip, rir, variante) => [kg == null ? '' : kg, rip == null ? '' : rip, String(rir == null ? '' : rir), C.normVar(variante)].join('|');
+  C.sigMap = (serieRows) => { const m = {}; for (const r of serieRows) if (r.idRiga) m[r.idRiga] = C.sig(r.kg, r.rip, r.rir, r.variante); return m; };
+  C.diffSerie = (prev, serieRows, limit) => {
+    const out = [];
+    if (!prev) return out;
+    for (const r of serieRows) {
+      if (!r.idRiga || !(r.idRiga in prev)) continue;
+      if (prev[r.idRiga] !== C.sig(r.kg, r.rip, r.rir, r.variante)) out.push({ id: r.idRiga, testo: (C.normVar(r.variante) ? r.variante.replace(/\s*\([^)]*\)/g, '') : r.esercizio) + ', ' + (r.risc ? 'riscaldamento' : 'serie ' + r.n) + ': nel foglio ora c’è ' + C.fmtKg(r.kg) + ' kg × ' + (r.rip == null ? '–' : r.rip) + '. Uso quello.' });
+    }
+    return limit ? out.slice(0, limit) : out;
+  };
+
+  /* ---------- coda ---------- */
+  C.keyOf = (it) => it.sheet + '|' + it.tab + '|' + it.id;
+  /* Una riga per chiave: un secondo tocco o una correzione aggiornano la voce, non ne aggiungono un'altra.
+     op 'new' = prima scrittura: se l'ID è già nel foglio non si riscrive. op 'fix' = correzione: aggiorna la riga. */
+  C.enqueue = (queue, item) => {
+    const k = C.keyOf(item), i = queue.findIndex((q) => C.keyOf(q) === k);
+    if (i < 0) { queue.push(Object.assign({ tries: 0 }, item)); return queue; }
+    const o = queue[i];
+    o.row = item.row; o.sig = item.sig; if (item.patch) o.patch = item.patch;
+    if (item.op === 'fix' && !(o.op === 'new' && !o.tries)) o.op = 'fix';
+    return queue;
+  };
+  /* Fotografia di una scheda del foglio: righe da `start` in giù. Dice dove sono gli ID e se c'è una riga vuota in mezzo ai dati. */
+  C.inspect = (tab, snap) => {
+    const key = C.TABS[tab].key, ids = new Map();
+    let last = -1, blank = -1;
+    snap.rows.forEach((r, i) => { if (!C.isBlankRow(r)) last = i; });
+    for (let i = 0; i <= last; i++) {
+      const r = snap.rows[i];
+      if (C.isBlankRow(r)) { if (blank < 0) blank = i; continue; }
+      const id = r[key] == null ? '' : String(r[key]).trim();
+      if (id && !ids.has(id)) ids.set(id, snap.start + i);
+    }
+    /* Cosa c'è in una riga: l'ID, '' se è vuota o oltre la fine, '?' se ha dati senza ID, undefined se è sopra la finestra letta. */
+    const idAt = (row) => { const i = row - snap.start; if (i < 0) return undefined; const r = snap.rows[i]; if (C.isBlankRow(r)) return ''; const id = r[key] == null ? '' : String(r[key]).trim(); return id || '?'; };
+    return { ids, idAt, lastRow: last < 0 ? snap.start - 1 : snap.start + last, blankRow: blank < 0 ? 0 : snap.start + blank };
+  };
+  /* Dove scrivere ogni voce. Le righe nuove hanno un indirizzo preciso, deciso una volta e ricordato: ripetere la stessa scrittura
+     riscrive le stesse celle, quindi una richiesta rispedita dalla rete o una lettura non aggiornata non possono creare doppioni.
+     mem: { rowOf: {chiave: riga}, high: {foglio|scheda: {row, at}} }. */
+  C.HIGH_TTL = 10 * 60 * 1000;
+  C.plan = (items, info, mem, now) => {
+    const skips = [], writes = [];
+    if (!items.length) return { skips, writes };
+    mem.rowOf = mem.rowOf || {}; mem.high = mem.high || {};
+    const g = items[0].sheet + '|' + items[0].tab, h = mem.high[g];
+    let top = Math.max(info.lastRow, h && now - h.at < C.HIGH_TTL ? h.row : 0);
+    const fresh = [];
+    for (const it of items.slice().sort((a, b) => a.t - b.t)) {
+      const k = C.keyOf(it), found = info.ids.get(it.id);
+      if (found) { mem.rowOf[k] = found; if (it.op === 'fix') writes.push({ item: it, row: found, how: 'update' }); else skips.push(it); continue; }
+      const r = mem.rowOf[k];
+      if (r && r <= top) {
+        const occ = r <= info.lastRow ? info.idAt(r) : '';
+        if (occ === '' || occ === undefined || occ === it.id) { writes.push({ item: it, row: r, how: it.op === 'fix' ? 'update' : 'write' }); continue; }
+      }
+      fresh.push(it);
+    }
+    for (const it of fresh) { top += 1; mem.rowOf[C.keyOf(it)] = top; writes.push({ item: it, row: top, how: it.op === 'fix' ? 'update' : 'write' }); }
+    if (top > info.lastRow) mem.high[g] = { row: top, at: now };
+    const keys = Object.keys(mem.rowOf);
+    if (keys.length > 400) for (const k of keys.slice(0, keys.length - 300)) delete mem.rowOf[k];
+    writes.sort((a, b) => a.row - b.row);
+    return { skips, writes };
+  };
+  /* Righe consecutive in una sola scrittura. */
+  C.blocks = (writes) => {
+    const out = [];
+    for (const w of writes) { const l = out[out.length - 1]; if (l && l.row + l.items.length === w.row) l.items.push(w); else out.push({ row: w.row, items: [w] }); }
+    return out;
+  };
+
+  /* Cosa fare davanti a un errore del connettore. */
+  C.NEEDS = { approval_required: 'consent', not_in_manifest: 'consent', consent_required: 'consent', needs_reauth: 'reauth', server_not_connected: 'connect', server_not_found: 'connect', selection_required: 'select', blocked_by_policy: 'policy', not_granted: 'nomcp', capability_disabled: 'nomcp', capability_removed: 'nomcp', no_mcp: 'nomcp' };
+  C.classify = (err) => {
+    const code = (err && err.code) || 'upstream_error';
+    if (C.NEEDS[code]) return { kind: 'needs', need: C.NEEDS[code], code };
+    if (code === 'tool_error' || code === 'bad_request' || code === 'transform_error' || code === 'self_only' || code === 'blocked') return { kind: 'error', code };
+    return { kind: 'retry', code };
+  };
+
+  /* Motore della coda. io: { snapshot(sheet, tab), update(sheet, tab, primaRiga, righe), append(sheet, tab, righe) }. */
+  C.makeSync = (o) => {
+    const S = { phase: 'idle', code: '', need: '', lastOkAt: 0, fails: 0, busy: false, timer: null, detail: '' };
+    const set = (patch) => { Object.assign(S, patch); if (o.onState) o.onState(S); };
+    const delay = () => Math.min(60000, 5000 * Math.pow(2, Math.max(0, S.fails - 1)));
+    const arm = (ms) => { if (S.timer) o.clearTimer(S.timer); S.timer = o.setTimer(() => { S.timer = null; flush('timer'); }, ms); };
+    const disarm = () => { if (S.timer) { o.clearTimer(S.timer); S.timer = null; } };
+    const ack = (it, how) => { const q = o.queue(); const i = q.indexOf(it); if (i >= 0) q.splice(i, 1); o.save(); if (o.onAck) o.onAck(it, how); };
+
+    async function flush(reason) {
+      if (S.busy) { S.again = true; return; }
+      const q0 = o.queue();
+      if (!q0.length) { disarm(); if (S.phase !== 'idle' && S.phase !== 'ok') set({ phase: S.lastOkAt ? 'ok' : 'idle', code: '', need: '' }); return; }
+      if (!o.isOnline()) { set({ phase: 'offline', code: '', need: '' }); arm(20000); return; }
+      if (S.phase === 'needs' && reason === 'timer') return;
+      S.busy = true; S.again = false;
+      if (reason === 'user') S.fails = 0;
+      try {
+        disarm();
+        set({ phase: 'writing', code: '', need: '', detail: '' });
+        const groups = new Map();
+        for (const it of o.queue()) { if (it.tab === 'Scheda') continue; const k = it.sheet + '|' + it.tab; (groups.get(k) || groups.set(k, []).get(k)).push(it); }
+        for (const items of groups.values()) {
+          const sheet = items[0].sheet, tab = items[0].tab;
+          const snap = await o.io.snapshot(sheet, tab);
+          /* Il foglio risponde di nuovo: dopo una lunga assenza di rete il prossimo tentativo non deve aspettare un minuto. */
+          S.fails = Math.min(S.fails, 1);
+          if (snap.head) { const h = C.headerOk(tab, snap.head); if (!h.ok) throw { code: 'blocked', message: 'Nella scheda ' + tab + ' la colonna ' + (h.col + 1) + ' dovrebbe essere «' + h.want + '» ma è «' + h.got + '». Non scrivo finché non torna a posto.' }; }
+          const info = C.inspect(tab, snap);
+          const live = items.filter((it) => o.queue().indexOf(it) >= 0);
+          const p = C.plan(live, info, o.mem(), o.now());
+          o.save();
+          for (const it of p.skips) ack(it, 'skip');
+          for (const blk of C.blocks(p.writes)) {
+            const sent = blk.items.map((w) => ({ w, row: w.item.row }));
+            for (const x of sent) x.w.item.tries = (x.w.item.tries || 0) + 1;
+            o.save();
+            try { await o.io.update(sheet, tab, blk.row, sent.map((x) => x.row)); }
+            catch (err) {
+              /* Il foglio non ha più righe libere: solo in quel caso si accoda in fondo, se non ci sono righe vuote in mezzo. */
+              if (!(err && err.code === 'tool_error' && /grid|exceed|limit/i.test(String(err.message || ''))) || blk.row <= info.lastRow) throw err;
+              if (info.blankRow) throw { code: 'blocked', message: 'La scheda ' + tab + ' ha finito le righe e ha una riga vuota in mezzo ai dati (riga ' + info.blankRow + '). Non scrivo finché non viene sistemata.' };
+              await o.io.append(sheet, tab, sent.map((x) => x.row));
+              for (const x of sent) delete o.mem().rowOf[C.keyOf(x.w.item)];
+              delete o.mem().high[sheet + '|' + tab];
+            }
+            for (const x of sent) { if (x.w.item.row === x.row) ack(x.w.item, x.w.how); else { x.w.item.op = 'fix'; o.save(); } }
+          }
+        }
+        /* Per ultime le scelte da scrivere nella scheda Scheda (la variante predefinita): celle precise, quindi ripetibili senza danni. */
+        for (const it of o.queue().filter((q) => q.tab === 'Scheda')) { it.tries = (it.tries || 0) + 1; o.save(); await o.io.patch(it); ack(it, 'patch'); }
+        S.busy = false; S.fails = 0;
+        const left = o.queue().length;
+        set({ phase: left ? 'writing' : 'ok', lastOkAt: o.now(), code: '', need: '' });
+        if (left || S.again) return flush('again');
+      } catch (err) {
+        S.busy = false;
+        const c = C.classify(err);
+        if (c.kind === 'retry' && !o.isOnline()) { set({ phase: 'offline', code: c.code }); arm(20000); return; }
+        if (c.kind === 'retry') { S.fails++; set({ phase: 'retry', code: c.code, detail: (err && err.message) || '' }); arm((err && err.retryAfterMs) || delay()); return; }
+        if (c.kind === 'needs') { set({ phase: 'needs', need: c.need, code: c.code, detail: (err && err.message) || '' }); return; }
+        set({ phase: 'error', code: c.code, detail: (err && err.message) || '' });
+      }
+    }
+    return { state: S, flush, kick: () => flush('kick') };
+  };
+
+  /* Una riga di stato, sempre: testo prima del colore. */
+  C.pendingLabel = (queue) => {
+    const n = queue.length; if (!n) return '';
+    const soloSerie = queue.every((q) => q.tab === 'Serie');
+    return soloSerie ? (n === 1 ? '1 serie' : n + ' serie') : (n === 1 ? '1 riga' : n + ' righe');
+  };
+  C.statusLine = (s) => {
+    const p = C.pendingLabel(s.queue || []), wait = p ? ' · ' + p + ' al sicuro sul telefono' : '';
+    if (s.phase === 'needs') {
+      if (s.need === 'consent') return { tone: 'warn', text: 'Serve il tuo permesso per scrivere nel foglio' + wait, action: 'Consenti' };
+      if (s.need === 'reauth' && s.standalone) return { tone: 'warn', text: 'Serve entrare con Google' + wait, action: 'Entra con Google' };
+      if (s.need === 'reauth') return { tone: 'warn', text: 'Serve ricollegare Google Sheets' + wait, action: 'Riprova', help: 'Apri Claude › Impostazioni › Connettori, ricollega Google Sheets e poi tocca Riprova.' };
+      if (s.need === 'connect') return { tone: 'warn', text: 'Google Sheets non è collegato a Claude' + wait, action: 'Riprova', help: 'Apri Claude › Impostazioni › Connettori, aggiungi Google Sheets e poi tocca Riprova.' };
+      if (s.need === 'select') return { tone: 'warn', text: 'Scegli quale Google Sheets usare' + wait, action: 'Riprova' };
+      if (s.need === 'policy') return { tone: 'warn', text: 'Google Sheets è bloccato per questo account' + wait, action: 'Riprova' };
+      return { tone: 'warn', text: 'Qui l’app non può usare il foglio' + wait, action: 'Riprova', help: 'Apri l’app dentro Claude con il tuo account.' };
+    }
+    if (s.phase === 'offline') return { tone: 'warn', text: p ? 'Senza rete' + wait : 'Senza rete · salvo sul telefono' };
+    if (s.phase === 'writing') return { tone: 'busy', text: p ? 'Scrivo ' + p + ' nel foglio…' : 'Scrivo nel foglio…' };
+    /* Sul telefono la rete che manca arriva come «foglio non raggiungibile»: per chi si allena è la stessa cosa. */
+    if (s.phase === 'retry') { const rete = !s.code || /server_unavailable|timeout|upstream|network/.test(s.code); return { tone: 'warn', text: (rete ? 'Senza rete' : 'Foglio non raggiungibile') + (p ? wait : ' · riprovo da solo'), action: 'Riprova' }; }
+    if (s.phase === 'error') return { tone: 'warn', text: 'Il foglio ha rifiutato la scrittura' + wait, action: 'Riprova', help: s.detail || '' };
+    if (s.reading) return { tone: 'busy', text: 'Leggo il foglio…' };
+    if (p) return { tone: 'busy', text: p + ' in attesa di partire' };
+    if (s.readError) return { tone: 'warn', text: s.readAt ? 'Foglio non letto: uso la copia delle ' + C.hhmm(s.readAt) : 'Foglio non ancora letto', action: 'Riprova', help: s.readError };
+    if (s.lastOkAt && s.lastOkAt >= (s.readAt || 0)) return { tone: 'ok', text: 'Foglio aggiornato alle ' + C.hhmm(s.lastOkAt) };
+    if (s.readAt) return { tone: 'ok', text: 'Foglio letto alle ' + C.hhmm(s.readAt) };
+    return { tone: 'busy', text: 'Collegamento al foglio…' };
+  };
+
+  return C;
+})();
+
+
+/* Regole del coach. Stanno tutte qui, in chiaro: per cambiare un criterio si cambia questo file, non le schermate.
+   Ogni funzione parte solo da ciò che è scritto nel foglio (scheda, serie, sedute) e da ciò che è stato fatto oggi. */
+(function (C) {
+  'use strict';
+  const K = {
+    PAUSA_GIORNI: 10,      /* oltre 10 giorni senza sedute… */
+    PAUSA_TAGLIO: 0.1,     /* …il primo giro riparte con il 10% in meno, senza aumenti */
+    VOLUME_MINUTI: 60,     /* seduta oltre 60 minuti… */
+    VOLUME_FATICA: 4,      /* …oppure fatica 4 o 5 per due sedute di fila: si propone di tornare alle serie della scheda */
+    SCARICO_CALI: 2,       /* due sedute di calo sullo stesso esercizio… */
+    SCARICO_SETTIMANE: 5,  /* …oppure 5 settimane dall'ultimo scarico: si propone una settimana leggera */
+    SCARICO_TAGLIO: 1 / 3, /* un terzo di serie in meno */
+    SCARICO_GIORNI: 7
+  };
+  const R = { K };
+  const day = (iso) => { const p = String(iso).split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000; };
+  R.giorni = (a, b) => Math.round(day(b) - day(a));
+  const tutte = (n) => (n === 1 ? '' : n === 2 ? 'tutte e due' : 'tutte e ' + n);
+  const valide = (sets) => (sets || []).filter((s) => !s.risc && !s.void && !s.annullata && s.kg != null && s.rip != null);
+
+  /* CARICHI · doppia progressione, variante per variante e sede per sede.
+     Si guarda il carico più alto dell'ultima volta e le prime serie previste fatte a quel carico:
+     - prima volta: nessun numero inventato;
+     - tutte al tetto delle ripetizioni, e nessuna al limite (margine 0): si sale di un passo;
+     - tutte al tetto ma con una al limite: stesso carico, con margine;
+     - meno serie del previsto a quel carico: prima si consolida;
+     - altrimenti: stesso carico, finché non si chiudono tutte al tetto.
+     Con `rientro` (pausa lunga) il carico scende del 10% e non si sale. */
+  R.carico = (ex, last, opt) => {
+    const o = opt || {}, sets = valide(last && last.sets), n = ex.serie, tetto = ex.ripMax, passo = o.passo || 1;
+    if (!sets.length) return { tipo: 'prima', kg: null, da: null, rip: () => null, testo: 'Prima volta: parti leggero, il carico lo trovi in due serie.' };
+    const W = Math.max.apply(null, sets.map((s) => s.kg)), aW = sets.filter((s) => s.kg === W), prime = aW.slice(0, n);
+    const ripCome = (i) => (aW[i] || aW[aW.length - 1]).rip;
+    if (o.scarico) return { tipo: 'scarico', kg: W, da: W, rip: ripCome, testo: 'Settimana di scarico: ' + C.fmtKg(W) + ' kg come l’ultima volta, meno serie.' };
+    if (o.rientro) {
+      const kg = W > 0 ? Math.max(0, W - Math.max(passo, Math.round((W * K.PAUSA_TAGLIO) / passo) * passo)) : 0;
+      return { tipo: 'rientro', kg, da: W, rip: ripCome, testo: 'Rientro dopo ' + o.rientro + ' giorni: ' + C.fmtKg(kg) + ' kg, il 10% in meno. Oggi niente aumenti.' };
+    }
+    if (aW.length < n) return { tipo: 'consolida', kg: W, da: W, rip: ripCome, testo: C.fmtKg(W) + ' kg su ' + tutte(n) + ': l’ultima volta ' + (aW.length === 1 ? 'una sola serie' : 'solo ' + aW.length + ' serie') + ' a questo carico.' };
+    const alTetto = tetto != null && prime.every((s) => s.rip >= tetto), alLimite = prime.some((s) => String(s.rir == null ? '' : s.rir) === '0');
+    if (alTetto && !alLimite) {
+      const kg = W + passo, mezzo = ex.ripMin != null ? Math.floor((ex.ripMin + tetto) / 2) : tetto;
+      return { tipo: 'sale', kg, da: W, rip: () => mezzo, testo: (n === 1 ? 'Hai fatto ' + tetto + ' a ' + C.fmtKg(W) : 'Tutte a ' + tetto + ' con ' + C.fmtKg(W)) + ': oggi ' + C.fmtKg(kg) + ' kg.' };
+    }
+    if (alTetto) return { tipo: 'limite', kg: W, da: W, rip: ripCome, testo: C.fmtKg(W) + ' kg: eri al tetto ma al limite. Stesso carico, fermati un paio prima.' };
+    return { tipo: 'resta', kg: W, da: W, rip: ripCome, testo: C.fmtKg(W) + ' kg: ' + (n === 1 ? 'arriva a ' + tetto : 'chiudi a ' + tetto + ' ' + tutte(n)) + ', poi si passa a ' + C.fmtKg(W + passo) + '.' };
+  };
+  /* Dopo la serie, in base al margine dichiarato. */
+  R.dopoSerie = (set, ex, passo) => {
+    const m = String(set.margine == null ? '' : set.margine), previsto = String(ex.margine || '3+');
+    if (!m) return '';
+    if (m === '0') return 'Al limite. Nella prossima fermati un paio prima.';
+    if (ex.ripMax != null && set.rip >= ex.ripMax) return 'Al tetto con margine: se le chiudi tutte così, la prossima volta +' + C.fmtKg(passo) + ' kg.';
+    if (m === previsto) return 'Giusto così: è il margine previsto.';
+    if (m === '3+') return 'Margine ampio: nella prossima puoi fare qualche ripetizione in più.';
+    return 'Più vicino al limite del previsto (' + previsto + '): va bene, non andare oltre.';
+  };
+
+  /* SEDUTA SALTATA · la rotazione riprende da dov'era, senza recuperi (C.nextLetter).
+     Oltre 10 giorni di pausa, ogni seduta del primo giro riparte con il 10% in meno. */
+  R.pausa = (sedute, oggi, lettera) => {
+    const s = sedute.filter((x) => x.data);
+    if (!s.length) return { giorni: null, rientro: 0 };
+    const ultimo = R.giorni(s[s.length - 1].data, oggi);
+    if (ultimo > K.PAUSA_GIORNI) return { giorni: ultimo, rientro: ultimo };
+    for (let j = s.length - 1; j > 0; j--) {
+      const gap = R.giorni(s[j - 1].data, s[j].data);
+      if (gap > K.PAUSA_GIORNI) return { giorni: ultimo, rientro: s.slice(j).some((x) => x.seduta === lettera) ? 0 : gap };
+    }
+    return { giorni: ultimo, rientro: 0 };
+  };
+
+  /* Scelte accettate o rifiutate a fine seduta: stanno nella colonna Note di Sedute, dopo «Scelte:», così le legge chiunque. */
+  R.notaConScelte = (nota, scelte) => {
+    const parti = Object.keys(scelte || {}).filter((k) => scelte[k]).map((k) => k + ' ' + (scelte[k] === 'si' ? 'sì' : 'no'));
+    const n = String(nota || '').trim();
+    return parti.length ? (n ? n + ' · ' : '') + 'Scelte: ' + parti.join('; ') : n;
+  };
+  R.scelte = (nota) => {
+    const m = /Scelte:\s*(.*)$/.exec(String(nota || '')), out = {};
+    if (m) for (const p of m[1].split(';')) { const x = /^\s*(.+?)\s+(sì|no)\s*$/.exec(p); if (x) out[x[1]] = x[2] === 'sì' ? 'si' : 'no'; }
+    return out;
+  };
+
+  /* VOLUME · se la seduta ha più serie della scheda ed è durata oltre 60 minuti, o la fatica è 4+ per due sedute di fila,
+     si propone di tornare alle serie della scheda. */
+  R.volume = (x) => {
+    if (!(x.serieFatte > x.serieScheda)) return null;
+    const lunga = x.durataMin > K.VOLUME_MINUTI, dura = x.fatica >= K.VOLUME_FATICA && x.faticaPrima >= K.VOLUME_FATICA;
+    if (!lunga && !dura) return null;
+    return { id: 'serie della scheda', titolo: 'La prossima ' + x.lettera + ' torna a ' + x.serieScheda + ' serie', perche: 'Oggi ' + x.serieFatte + ' serie in ' + x.durataMin + ' minuti' + (x.fatica ? ', fatica ' + x.fatica + ' su 5' : '') + (dura ? ', come la seduta prima' : '') + '. La scheda ne prevede ' + x.serieScheda + '.', si: 'Torna a ' + x.serieScheda, no: 'Tengo le ' + x.serieFatte };
+  };
+
+  /* SCARICO · dopo due sedute di calo sullo stesso esercizio, o 5 settimane dall'ultimo scarico, si propone una settimana
+     con un terzo di serie in meno. Il calo si misura sulle serie previste: chili per ripetizioni (solo ripetizioni a corpo libero). */
+  R.resa = (sets, n) => valide(sets).slice(0, n).reduce((t, s) => t + (s.kg > 0 ? s.kg * s.rip : s.rip), 0);
+  R.cali = (storia, n) => {
+    /* storia: sedute di quell'esercizio e variante, dalla più vecchia a oggi: [{data, sets}] */
+    let k = 0;
+    for (let i = storia.length - 1; i > 0; i--) {
+      if (R.giorni(storia[i - 1].data, storia[i].data) > K.PAUSA_GIORNI) break;
+      if (R.resa(storia[i].sets, n) < R.resa(storia[i - 1].sets, n)) k++; else break;
+    }
+    return k;
+  };
+  R.storia = (serieRows, ex, variante) => {
+    const g = new Map();
+    for (const r of serieRows) {
+      if (r.annullata || !(r.exId ? r.exId === ex.id : false) || !C.sameVar(r.variante, variante, ex)) continue;
+      const k = r.idSeduta || r.data, x = g.get(k) || { data: r.data, row: r.row, sets: [] };
+      x.sets.push({ kg: r.kg, rip: r.rip, risc: r.risc, row: r.row }); g.set(k, x);
+    }
+    return [...g.values()].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.row - b.row)).map((x) => ({ data: x.data, sets: x.sets.sort((a, b) => a.row - b.row) }));
+  };
+  R.ultimoScarico = (sedute, voce) => { for (let i = sedute.length - 1; i >= 0; i--) if (R.scelte(sedute[i].note).scarico === voce) return sedute[i].data; return ''; };
+  R.scaricoFinoA = (sedute, oggi) => {
+    const d = R.ultimoScarico(sedute, 'si');
+    if (!d) return '';
+    const g = R.giorni(d, oggi);
+    return g > 0 && g <= K.SCARICO_GIORNI ? d : '';
+  };
+  /* Un terzo di serie in meno sulla seduta intera: si toglie una serie alla volta, dagli ultimi esercizi verso i primi, senza mai scendere sotto una. */
+  R.serieScarico = (serie) => {
+    const out = serie.slice(), tot = out.reduce((t, n) => t + n, 0), meta = Math.max(out.length, Math.round(tot * (1 - K.SCARICO_TAGLIO)));
+    for (let t = tot, tolta = true; t > meta && tolta;) { tolta = false; for (let i = out.length - 1; i >= 0 && t > meta; i--) if (out[i] > 1) { out[i]--; t--; tolta = true; } }
+    return out;
+  };
+  R.scarico = (x) => {
+    /* x: { sedute, oggi, cali: [{nome, n}] } */
+    const si = R.ultimoScarico(x.sedute, 'si'), no = R.ultimoScarico(x.sedute, 'no');
+    if (si && R.giorni(si, x.oggi) <= 2 * K.SCARICO_GIORNI) return null;
+    if (no && R.giorni(no, x.oggi) < K.SCARICO_GIORNI) return null;
+    const giu = (x.cali || []).filter((c) => c.n >= K.SCARICO_CALI);
+    const da = si || (x.sedute.length ? x.sedute[0].data : x.oggi), settimane = Math.floor(R.giorni(da, x.oggi) / 7);
+    if (!giu.length && settimane < K.SCARICO_SETTIMANE) return null;
+    return { id: 'scarico', titolo: 'Una settimana di scarico', perche: (giu.length ? giu.map((c) => c.nome).join(', ') + ': in calo da due sedute. ' : settimane + ' settimane ' + (si ? 'dall’ultimo scarico. ' : 'di allenamento senza scarico. ')) + 'Per sette giorni un terzo di serie in meno, stessi carichi.', si: 'Sì, scarico', no: 'Non ora' };
+  };
+
+  /* Durata prevista: 5 minuti di avvio, pause e serie, un minuto di cambio per esercizio. */
+  R.minuti = (exs, serie) => Math.round(5 + exs.reduce((t, e, i) => t + (serie ? serie[i] : e.serie) * (e.pausa + 40), 0) / 60 + exs.length);
+
+  /* La frase del coach nella schermata iniziale. */
+  R.notaOggi = (x) => {
+    /* x: { sedute, oggi, lettera, serieScheda, pausa, scarico } */
+    if (x.pausa.rientro) return { tono: 'warn', testo: x.pausa.rientro + ' giorni di pausa. Non c’è niente da recuperare: riparti dalla ' + x.lettera + ' con il 10% in meno, senza aumenti.' };
+    if (x.scarico) return { tono: '', testo: 'Settimana di scarico: un terzo di serie in meno, stessi carichi.' };
+    let prima = null;
+    for (let i = x.sedute.length - 1; i >= 0; i--) if (x.sedute[i].seduta === x.lettera) { prima = x.sedute[i]; break; }
+    if (prima && prima.serie > x.serieScheda && R.scelte(prima.note)['serie della scheda'] === 'no') return { tono: '', testo: 'Il ' + C.dayIt(prima.data) + ' hai scelto di tenere le ' + prima.serie + ' serie: oggi te le ripropongo.' };
+    if (prima && prima.serie > x.serieScheda) return { tono: '', testo: 'Il ' + C.dayIt(prima.data) + ' hai fatto ' + prima.serie + ' serie' + (prima.durata ? ' in ' + prima.durata + ' minuti' : '') + (prima.fatica ? ', fatica ' + prima.fatica + ' su 5' : '') + '. La scheda ne prevede ' + x.serieScheda + ': oggi torni a quelle e ti fermi a 2–3 dal limite.' };
+    if (x.pausa.giorni >= 4) return { tono: '', testo: x.pausa.giorni + ' giorni dall’ultima seduta. Non c’è niente da recuperare: riparti dalla ' + x.lettera + ' con gli stessi carichi.' };
+    return null;
+  };
+
+  C.coach = R;
+})(Core);
+
+
+</script>
+<script>
+/* Allenamento Giacomo V3 (prova) · schermate, foglio, coda. La logica che si può provare a tavolino sta in Core. */
+(() => {
+  'use strict';
+  const C = Core;
+  const BUILD = 'fase 1 · build 7';
+  /* Vero nell'app staccata da Claude (stessa pagina, con Google al posto del connettore). */
+  const SOLO = !!window.v3Google;
+  const SHEETS = {
+    prova: { id: '1za5vYiJ9o6fqIp512GKH9XlLpdbe_wxE0eNiNlct8Ro', nome: 'Foglio di prova' },
+    diario: { id: '1gux-uhP4fw0oNhYUDoyZLsfsB8FlzisL4AGK2-8pHDo', nome: 'Diario' }
+  };
+  const LS = 'pt-giacomo-v3-prova';
+  /* La copia di riserva della coda è una per tipo di dispositivo: le prove fatte dal computer non si mescolano con il telefono. */
+  const MIRROR = 'coda/' + (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'telefono' : 'computer');
+  const $ = (s) => document.querySelector(s);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const online = () => navigator.onLine !== false;
+  const stamp = () => { const d = new Date(); return C.isoDay(d) + '-' + C.pad2(d.getHours()) + C.pad2(d.getMinutes()) + C.pad2(d.getSeconds()); };
+  const rnd4 = () => Math.random().toString(36).slice(2, 6);
+  const sec1 = (ms) => (ms == null ? '–' : String(Math.round(ms / 100) / 10).replace('.', ',') + ' s');
+
+  const A = { target: 'prova', view: 'home', cache: {}, data: {}, known: {}, mem: { rowOf: {}, high: {} }, queue: [], ses: null, sel: {}, ui: {}, prove: {}, closed: null, reading: false, readError: '', readNeed: '', lastOkAt: 0, hadLocal: false, restored: false, acks: new Map() };
+  let mcp = null, mcpSettled = false, db = null, dict = null, dictSettled = false, sync = null;
+  let mcpWait = null;
+  const sheetId = () => SHEETS[A.target].id;
+  const sheetName = (id) => (id === SHEETS.diario.id ? SHEETS.diario.nome : SHEETS.prova.nome);
+
+  /* ---------- memoria del telefono: coda e copia per l'uso senza rete ---------- */
+  function save() {
+    try { localStorage.setItem(LS, JSON.stringify({ v: 1, build: BUILD, target: A.target, queue: A.queue, ses: A.ses, known: A.known, mem: A.mem, prove: A.prove, lastOkAt: A.lastOkAt, closed: A.closed, sel: A.sel, note: A.note || '', diagOut: A.diagOut || [] })); A.lsOk = true; } catch (e) { A.lsOk = false; }
+    mirror();
+  }
+  function saveCache() { try { localStorage.setItem(LS + '-cache', JSON.stringify(A.cache)); } catch (e) { /* la copia si rifà alla prossima lettura */ } }
+  function load() {
+    try {
+      const j = JSON.parse(localStorage.getItem(LS) || 'null');
+      if (j) {
+        A.hadLocal = true; A.target = j.target === 'diario' ? 'diario' : 'prova'; A.queue = Array.isArray(j.queue) ? j.queue : []; A.ses = j.ses || null;
+        A.known = j.known || {}; A.mem = j.mem && j.mem.rowOf ? j.mem : { rowOf: {}, high: {} }; A.prove = j.prove || {}; A.lastOkAt = j.lastOkAt || 0; A.closed = j.closed || null; A.sel = j.sel || {}; A.sel.lettera = ''; A.note = j.note || ''; A.diagOut = Array.isArray(j.diagOut) ? j.diagOut : [];
+        /* Gli esiti di c e d valgono solo per la build che li ha prodotti. */
+        if (j.build !== BUILD) { delete A.prove.c; delete A.prove.d1; delete A.prove.d2; }
+      }
+      const c = JSON.parse(localStorage.getItem(LS + '-cache') || 'null');
+      if (c) A.cache = c;
+    } catch (e) { /* si riparte dal foglio */ }
+    for (const id in A.cache) rebuild(id, null);
+    const d2 = A.prove.d2;
+    if (d2 && !d2.doneAt) { d2.reloads = (d2.reloads || 0) + 1; d2.pendingAtLoad = A.queue.filter((q) => q.id.indexOf(d2.sid) === 0).length; }
+  }
+  /* Copia della coda nell'archivio dell'app: serve solo se la memoria del telefono si svuota. */
+  let mirT = null, mirBusy = false, mirDirty = false;
+  function mirror() {
+    if (!db) return;
+    mirDirty = true;
+    if (mirT || mirBusy) return;
+    mirT = setTimeout(async () => {
+      mirT = null; mirBusy = true; mirDirty = false;
+      try { await db.doc(MIRROR).set(JSON.parse(JSON.stringify({ queue: A.queue, ses: A.ses, updatedAt: Date.now(), build: BUILD }))); } catch (e) { /* riprova al prossimo cambio */ }
+      mirBusy = false;
+      if (mirDirty) mirror();
+    }, 1500);
+  }
+  /* Diagnosi di una seduta chiusa (tocchi, margine, recuperi, suono, vibrazione): va nell'archivio privato dell'app,
+     così Claude la verifica da solo senza chiedere prove a mano. Niente dati di allenamento: quelli stanno solo nel foglio. */
+  let diagBusy = false;
+  async function pushDiag() {
+    if (diagBusy || !A.diagOut || !A.diagOut.length) return;
+    if (!db && SOLO) {
+      /* Nell'app staccata non c'è l'archivio di Claude: la diagnosi va nel foglio di prova, scheda Diagnosi, mai nel diario. */
+      diagBusy = true;
+      try {
+        while (A.diagOut.length) {
+          const d = A.diagOut[0];
+          await gs('append_values', { spreadsheetId: SHEETS.prova.id, range: 'Diagnosi!A:H', values: [[C.txt(d.id), new Date(d.chiusaAlle).toISOString(), C.txt(d.foglio), C.txt(d.build), d.taps, d.serie, d.margini, JSON.stringify(d)]] }, 30000);
+          A.diagOut.shift(); save();
+        }
+      } catch (e) { /* riprova alla prossima occasione */ }
+      diagBusy = false; return;
+    }
+    if (!db) return;
+    diagBusy = true;
+    try {
+      while (A.diagOut.length) {
+        const d = JSON.parse(JSON.stringify(A.diagOut[0]));
+        await withTimeout(db.doc('diagnosi/' + d.id).set(d), 15000); await withTimeout(db.doc('diagnosi/ultima').set(d), 15000);
+        A.diagOut.shift(); save();
+      }
+    } catch (e) { /* riprova alla prossima occasione */ }
+    diagBusy = false;
+  }
+  async function initDb() {
+    try { db = window.claude && window.claude.use ? await window.claude.use('db') : null; } catch (e) { db = null; }
+    if (!db) return;
+    pushDiag();
+    if (!A.hadLocal) {
+      try {
+        const snap = await withTimeout(db.doc(MIRROR).get(), 12000);
+        const x = snap && snap.exists ? snap.data() : null;
+        if (x && !A.queue.length && !A.ses && ((x.queue && x.queue.length) || (x.ses && x.ses.stato === 'in corso'))) {
+          A.queue = JSON.parse(JSON.stringify(x.queue || [])); if (x.ses && x.ses.stato === 'in corso') A.ses = JSON.parse(JSON.stringify(x.ses));
+          A.restored = true; save(); render(); autoKick();
+        }
+      } catch (e) { /* niente da recuperare */ }
+    } else mirror();
+  }
+
+  /* ---------- foglio ---------- */
+  const withTimeout = (p, ms) => new Promise((res, rej) => { const t = setTimeout(() => rej({ code: 'timeout', message: 'Nessuna risposta in ' + Math.round(ms / 1000) + ' s' }), ms); p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); }); });
+  const normErr = (e) => (e && typeof e === 'object' && e.code ? e : { code: 'upstream_error', message: String((e && e.message) || e || 'errore') });
+  async function gs(tool, input, ms) {
+    if (!mcpSettled) await mcpWait;
+    if (!mcp) throw { code: 'no_mcp', message: 'Collegamento ai connettori non disponibile in questa vista' };
+    /* Guasti finti, accesi solo dalla pagina delle prove: rete assente, oppure scrittura eseguita ma risposta persa. */
+    const sim = A.ui.sim || {};
+    if (sim.off) { await sleep(300); throw { code: 'server_unavailable', retryable: true, message: 'rete finta spenta' }; }
+    let res;
+    try { res = await withTimeout(mcp.callTool('Google Sheets', tool, input, { cache: false }), ms); } catch (e) { throw normErr(e); }
+    if (sim.lose && tool !== 'get_values') { sim.lose -= 1; if (A.view === 'prove') render(); throw { code: 'server_unavailable', retryable: true, message: 'risposta persa (finta)' }; }
+    let p = res && res.payload !== undefined ? res.payload : res;
+    if (typeof p === 'string') { try { p = JSON.parse(p); } catch (e) { /* testo libero */ } }
+    return p && p.content && typeof p.content === 'object' && !Array.isArray(p.content) ? p.content : p;
+  }
+  async function getValues(sheet, range) { const p = await gs('get_values', { spreadsheetId: sheet, range }, 30000); return p && Array.isArray(p.values) ? p.values : []; }
+  const io = {
+    /* Legge la coda della scheda (le ultime righe) per trovare gli ID già scritti. */
+    async snapshot(sheet, tab) {
+      const T = C.TABS[tab], k = sheet + '|' + tab, last = A.known[k] || 0;
+      let start = last > 120 ? last - 80 : 1;
+      let rows = await getValues(sheet, start > 1 ? tab + '!A' + start + ':' + T.last : tab + '!A:' + T.last);
+      if (start > 1 && !rows.length) { start = 1; rows = await getValues(sheet, tab + '!A:' + T.last); }
+      const cached = A.cache[sheet] && A.cache[sheet].values && A.cache[sheet].values[tab];
+      const snap = { start, rows, head: start === 1 ? rows[0] || [] : cached ? cached[0] : null };
+      A.known[k] = C.inspect(tab, snap).lastRow;
+      return snap;
+    },
+    async append(sheet, tab, rows) { await gs('append_values', { spreadsheetId: sheet, range: tab + '!A1', values: rows }, 45000); const k = sheet + '|' + tab; A.known[k] = (A.known[k] || 1) + rows.length; },
+    /* Scrive righe a un indirizzo preciso: ripetere la stessa chiamata non aggiunge nulla. */
+    async update(sheet, tab, row, rows) { await gs('update_values', { spreadsheetId: sheet, range: tab + '!A' + row + ':' + C.TABS[tab].last + (row + rows.length - 1), values: rows }, 45000); const k = sheet + '|' + tab; A.known[k] = Math.max(A.known[k] || 1, row + rows.length - 1); }
+  };
+  /* La variante scelta come fissa: cambia due celle della scheda Scheda (Variante predefinita e Alternative) nella riga di quell'esercizio e di quella sede. */
+  io.patch = async (it) => {
+    const p = it.patch, vals = await getValues(it.sheet, 'Scheda!A:S'), head = (vals[0] || []).map((x) => String(x).trim().toLowerCase());
+    const iV = head.indexOf('variante predefinita'), iA = head.indexOf('alternative');
+    const sc = C.parseScheda(vals, C.isoDay(new Date())), ex = (((sc.sedute[p.seduta] || {}).sedi || {})[p.sede] || []).find((e) => e.id === p.exId);
+    if (iV < 0 || iA !== iV + 1 || iA > 25 || !ex) { A.note = 'Non ho trovato nella scheda Scheda la riga di «' + p.exId + '» (' + p.seduta + ', ' + p.sede + '): «' + p.variante + '» non è stata scritta come scelta fissa.'; return; }
+    if (C.normVar(ex.varDef) === C.normVar(p.variante)) return;
+    const alt = String((vals[ex.row - 1] || [])[iA] || '').split('|').map((x) => x.trim()).filter(Boolean).filter((x) => C.normVar(x) !== C.normVar(p.variante));
+    if (ex.varDef) alt.unshift(ex.varDef);
+    const col = (i) => String.fromCharCode(65 + i);
+    await gs('update_values', { spreadsheetId: it.sheet, range: 'Scheda!' + col(iV) + ex.row + ':' + col(iA) + ex.row, values: [[C.txt(p.variante), C.txt(alt.join(' | '))]] }, 45000);
+  };
+  function rebuild(id, prevSig) {
+    const c = A.cache[id]; if (!c) return;
+    const today = C.isoDay(new Date()), v = c.values || {};
+    const scheda = C.parseScheda(v.Scheda || [], today), ps = C.parseSerie(v.Serie || []), sedute = C.parseSedute(v.Sedute || []);
+    const avvisi = scheda.avvisi.slice();
+    const full = c.full || {};
+    for (const d of full.dup || []) avvisi.push('Serie: l’ID riga «' + d.id + '» compare due volte (righe ' + d.righe.join(' e ') + '). Dimmelo in chat.');
+    if (full.blank) avvisi.push('Serie: c’è una riga vuota in mezzo ai dati (riga ' + full.blank + '). Conviene toglierla dal foglio.');
+    for (const tab of ['Serie', 'Sedute']) { const h = C.headerOk(tab, (v[tab] || [])[0]); if (!h.ok) avvisi.push('La scheda ' + tab + ' ha un’intestazione diversa dal previsto (colonna ' + (h.col + 1) + ': «' + h.got + '» invece di «' + h.want + '»). Finché resta così, non scrivo.'); }
+    if (!scheda.esercizi.length) avvisi.push('La scheda Scheda è vuota o non ha righe valide per oggi.');
+    A.data[id] = { readAt: c.readAt, scheda, serie: ps.rows, senzaId: ps.senzaId, sedute, obiettivi: C.parseObiettivi(v.Obiettivi || [], today), avvisi, changes: prevSig ? C.diffSerie(prevSig, ps.rows) : (A.data[id] && A.data[id].changes) || [] };
+  }
+  async function refresh() {
+    if (A.reading) return;
+    const id = sheetId();
+    if (!online()) { A.readError = 'Senza rete: uso la copia sul telefono.'; renderStatus(); return; }
+    A.reading = true; A.readError = ''; A.readNeed = ''; renderStatus();
+    try {
+      const v = {};
+      v.Scheda = await getValues(id, 'Scheda!A:Z');
+      v.Serie = await getValues(id, 'Serie!A:N');
+      v.Sedute = await getValues(id, 'Sedute!A:K');
+      try { v.Obiettivi = await getValues(id, 'Obiettivi!A:F'); } catch (e) { if (C.classify(e).kind !== 'error') throw e; v.Obiettivi = []; }
+      const prev = A.cache[id], iS = C.inspect('Serie', { start: 1, rows: v.Serie }), iD = C.inspect('Sedute', { start: 1, rows: v.Sedute });
+      A.known[id + '|Serie'] = iS.lastRow; A.known[id + '|Sedute'] = iD.lastRow;
+      const tail = (rows, n) => (rows.length > n + 1 ? [rows[0]].concat(rows.slice(-n)) : rows);
+      A.cache[id] = { readAt: Date.now(), values: { Scheda: v.Scheda, Serie: tail(v.Serie, 600), Sedute: tail(v.Sedute, 200), Obiettivi: v.Obiettivi }, full: { blank: iS.blankRow, dup: C.parseSerie(v.Serie).dup, righe: Math.max(0, iS.lastRow - 1) } };
+      rebuild(id, prev ? prev.sig : null);
+      A.cache[id].sig = C.sigMap(A.data[id].serie);
+      saveCache(); save();
+    } catch (e) {
+      const c = C.classify(normErr(e));
+      if (c.kind === 'needs') A.readNeed = c.need;
+      A.readError = 'Non sono riuscito a leggere il foglio (' + c.code + ').' + (A.cache[id] ? ' Uso la copia delle ' + C.hhmm(A.cache[id].readAt) + '.' : '');
+    }
+    A.reading = false;
+    if (A.view === 'home') render(); else renderStatus();
+  }
+
+  /* ---------- coda ---------- */
+  function onAck(it, how) {
+    const now = Date.now();
+    A.lastOkAt = now; A.acks.set(C.keyOf(it), { how, at: now });
+    const c = A.cache[it.sheet];
+    if (c && c.sig && it.tab === 'Serie' && it.sig) { c.sig[it.id] = it.sig; clearTimeout(onAck.t); onAck.t = setTimeout(saveCache, 2000); }
+    for (const k of ['d1', 'd2']) {
+      const r = A.prove[k];
+      if (r && !r.doneAt && it.id.indexOf(r.sid) === 0) { r.acks = r.acks || []; r.acks.push({ at: now, how }); if (r.acks.length >= r.n) { r.doneAt = now; afterD(r); } }
+    }
+    save();
+    if (it.tab === 'Sedute') pushDiag();
+    if ((it.tab === 'Sedute' || it.tab === 'Scheda') && A.view === 'home') { clearTimeout(onAck.r); onAck.r = setTimeout(refresh, 900); }
+  }
+  function onState() {
+    const s = sync.state;
+    for (const k of ['d1', 'd2']) { const r = A.prove[k]; if (r && !r.doneAt) { r.phases = r.phases || []; const l = r.phases[r.phases.length - 1]; if (!l || l.p !== s.phase) r.phases.push({ p: s.phase, c: s.code || '', at: Date.now() }); } }
+    renderStatus();
+    if (A.view === 'prove') renderProveLive();
+  }
+  function autoKick() { if (sync.state.phase === 'needs') { renderStatus(); return; } sync.flush('auto'); }
+  function statusModel() {
+    const D = A.data[sheetId()], s = sync.state;
+    let phase = s.phase, need = s.need;
+    if (!online() && phase !== 'needs') phase = 'offline';
+    else if (A.readNeed && phase !== 'needs' && phase !== 'writing') { phase = 'needs'; need = A.readNeed; }
+    else if (mcpSettled && !mcp && phase !== 'needs') { phase = 'needs'; need = 'nomcp'; }
+    return C.statusLine({ phase, need, standalone: SOLO, code: s.code, detail: s.detail, queue: A.queue, reading: A.reading, readError: A.readError, readAt: D && D.readAt, lastOkAt: A.lastOkAt });
+  }
+  function statusHtml() {
+    const m = statusModel();
+    return '<div class="status ' + m.tone + '" role="status"><span class="dot" aria-hidden="true"></span><span class="st">' + esc(m.text) + '</span>' + (m.action ? '<button type="button" class="sbtn" data-a="retry">' + esc(m.action) + '</button>' : '') + '</div>' + (m.help ? '<p class="shelp">' + esc(m.help) + '</p>' : '');
+  }
+  function renderStatus() { const el = $('#statusbox'); if (el) el.innerHTML = statusHtml(); }
+
+  /* ---------- seduta ---------- */
+  const R = C.coach;
+  const today = () => C.isoDay(new Date());
+  const cap = (s) => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+  const work = (ex) => ex.sets.filter((s) => !s.risc && !s.void);
+  const planned = (ex) => ex.oggi || ex.def.serie;
+  const complete = (ex) => work(ex).length >= planned(ex);
+  const exName = (ex) => ex.variante || ex.def.nome;
+  const sesData = () => (A.ses ? A.data[A.ses.sheet] : null);
+  const stepFor = (ex) => C.stepOf(ex.def, C.unitOf(ex.def, ex.variante));
+  const minutiSes = (s) => Math.max(1, Math.round((Date.now() - s.startedAt) / 60000));
+  /* Le sedute lette dal foglio, più quella appena chiusa se la sua riga è ancora in viaggio. */
+  function seduteNote(id) {
+    const D = A.data[id]; if (!D) return [];
+    const c = A.closed;
+    return c && c.sheet === id && c.data && !D.sedute.some((x) => x.id === c.id) ? D.sedute.concat([{ data: c.data, seduta: c.lettera, sede: c.sede, serie: c.serie, durata: c.min, fatica: c.fatica, note: c.note, id: c.id }]) : D.sedute;
+  }
+  /* Da dove si riparte oggi: pausa lunga, settimana di scarico, scelta di tenere le serie in più. */
+  function contesto(id, lettera) {
+    const sed = seduteNote(id), oggi = today();
+    let prima = null;
+    for (let i = sed.length - 1; i >= 0; i--) if (sed[i].seduta === lettera) { prima = sed[i]; break; }
+    return { sed, oggi, pausa: R.pausa(sed, oggi, lettera), scarico: R.scaricoFinoA(sed, oggi), prima, tieni: !!prima && R.scelte(prima.note)['serie della scheda'] === 'no' };
+  }
+  function serieDiOggi(D, exs, cx) {
+    if (cx.scarico) return R.serieScarico(exs.map((e) => e.serie));
+    return exs.map((e) => {
+      return cx.tieni ? Math.max(e.serie, D.serie.filter((r) => r.idSeduta === cx.prima.id && r.exId === e.id && !r.risc && !r.annullata).length) : e.serie;
+    });
+  }
+  function lastFor(ex) { const D = sesData(); return D ? C.lastTime(D.serie, ex.def, ex.variante, A.ses.id) : null; }
+  /* Il carico di oggi lo decide il coach (coach.js), dall'ultima volta di questa variante in questa sede. */
+  function bersaglio(ex) {
+    const s = A.ses, t = R.carico(ex.def, lastFor(ex), { passo: stepFor(ex), rientro: s.rientro || 0, scarico: !!s.scarico }), rips = [];
+    for (let i = 0; i < planned(ex) + 4; i++) rips.push(t.rip(i));
+    ex.target = { tipo: t.tipo, kg: t.kg, da: t.da, testo: t.testo, rips };
+    return ex.target;
+  }
+  function proposal(ex, risc) {
+    const lt = lastFor(ex), w = work(ex);
+    if (risc) { const done = ex.sets.filter((s) => s.risc && !s.void).length, lr = (lt ? lt.sets : []).filter((s) => s.risc), r = lr[done] || lr[0]; return r ? { kg: r.kg, rip: r.rip } : { kg: null, rip: null }; }
+    const t = ex.target || bersaglio(ex), p = w[w.length - 1];
+    if (p) return { kg: p.kg, rip: p.kg === t.kg && t.rips[w.length] != null ? t.rips[w.length] : p.rip };
+    return { kg: t.kg, rip: t.rips[0] };
+  }
+  function resetEd() {
+    const ex = A.ses.esercizi[A.ses.cur], p = proposal(ex, false);
+    A.ui.ed = { kg: p.kg == null ? (/aggiunti/.test(C.unitOf(ex.def, ex.variante)) ? '0' : '') : C.fmtKg(p.kg), rip: p.rip == null ? '' : String(p.rip), risc: false, edit: null };
+    A.ui.swap = false;
+  }
+  function nextOpen(from) {
+    const e = A.ses.esercizi;
+    for (let k = 1; k <= e.length; k++) { const i = (from + k) % e.length; if (!complete(e[i])) return i; }
+    return -1;
+  }
+  function startSession() {
+    const id = sheetId(), D = A.data[id], L = A.sel.lettera, sede = A.sel.sede, sed = D && D.scheda.sedute[L], exs = sed && sed.sedi[sede];
+    if (!exs || !exs.length) return;
+    const now = new Date(), cx = contesto(id, L), quante = serieDiOggi(D, exs, cx);
+    A.ses = {
+      id: C.sessionId(now, rnd4()), sheet: id, data: C.isoDay(now), lettera: L, nome: sed.nome || '', sede, scheda: D.scheda.nome, startedAt: now.getTime(), stato: 'in corso', cur: 0,
+      rientro: cx.pausa.rientro || 0, scarico: cx.scarico || '', rest: null,
+      diag: { build: BUILD, ua: navigator.userAgent, vw: innerWidth, vh: innerHeight, taps: 1, scrolled: 0, wake: '', rests: [] },
+      esercizi: exs.map((e, i) => ({ def: { id: e.id, nome: e.nome, sede: e.sede, varDef: e.varDef, varianti: e.varianti, serie: e.serie, ripMin: e.ripMin, ripMax: e.ripMax, pausa: e.pausa, unita: e.unita, passo: e.passo, perLato: e.perLato, nota: e.nota, margine: e.margine }, variante: e.varDef, oggi: quante[i], sets: [] }))
+    };
+    A.ses.esercizi.forEach(bersaglio);
+    A.closed = null; A.ui.altra = false; resetEd(); A.view = 'seduta'; save(); render(); scrollTo(0, 0);
+    const sid = A.ses.id;
+    keepAwake(false).then((r) => { if (A.ses && A.ses.id === sid && A.ses.diag) { A.ses.diag.wake = r.wake; save(); } });
+  }
+  function queueSet(ex, set, op) {
+    const s = A.ses;
+    C.enqueue(A.queue, { sheet: s.sheet, tab: 'Serie', id: C.rowId(s.id, ex.def.id, set.n), op, row: C.serieRow(s, ex.def, set), t: set.t, sig: set.void ? C.sig(null, null, '', set.variante) : C.sig(set.kg, set.rip, set.margine, set.variante) });
+  }
+  function doSet() {
+    const s = A.ses, ex = s.esercizi[s.cur], ed = A.ui.ed, kg = C.num(ed.kg), rip = C.num(ed.rip);
+    if (kg == null || kg < 0 || rip == null || rip < 0 || rip !== Math.round(rip)) return;
+    /* Un doppio tocco involontario non deve diventare due serie. */
+    if (Date.now() - (A.ui.lastSetAt || 0) < 900) return;
+    A.ui.lastSetAt = Date.now();
+    if (ed.edit != null) {
+      const set = ex.sets[ed.edit]; set.kg = kg; set.rip = rip;
+      queueSet(ex, set, 'fix');
+    } else {
+      /* Una serie annullata lascia libero il suo posto: la prossima lo riusa, nella stessa riga del foglio. */
+      const reuse = ex.sets.find((x) => x.void && !!x.risc === !!ed.risc);
+      const set = reuse || { n: C.nextN(ex.sets, ed.risc), risc: !!ed.risc, t: Date.now() };
+      Object.assign(set, { kg, rip, variante: ex.variante || '', unita: C.unitOf(ex.def, ex.variante), margine: null, nota: '', void: false });
+      if (!reuse) ex.sets.push(set);
+      queueSet(ex, set, reuse ? 'fix' : 'new');
+      if (!set.risc) {
+        const done = complete(ex), nx = done ? nextOpen(s.cur) : s.cur;
+        beginRest(s.cur, ex.sets.indexOf(set), done && nx < 0 ? 0 : ex.def.pausa);
+        if (done && nx >= 0) s.cur = nx;
+        scrollTo(0, 0);
+      }
+    }
+    resetEd(); save(); render(); autoKick();
+  }
+  function voidSet(k) {
+    const s = A.ses, ex = s.esercizi[s.cur], set = ex.sets[k];
+    if (!set) return;
+    set.void = true; set.margine = null; queueSet(ex, set, 'fix');
+    if (s.rest && s.rest.ex === s.cur && s.rest.k === k) { s.rest = null; cancelBeeps(); }
+    resetEd(); save(); render(); autoKick();
+  }
+  function setMargin(v) {
+    const s = A.ses, r = s.rest, ex = r && s.esercizi[r.ex], set = ex && ex.sets[r.k];
+    if (!set || set.void) return;
+    set.margine = set.margine === v ? null : v; A.ui.margOpen = false;
+    queueSet(ex, set, 'fix'); save(); render(); autoKick();
+  }
+
+  /* Recupero: parte da solo dopo ogni serie allenante, conta dall'orologio, a fine tempo suona e vibra (a schermo acceso). */
+  let actx = null, beeps = [];
+  function cancelBeeps() { for (const b of beeps) { try { b.o.onended = null; b.g.disconnect(); b.o.stop(); } catch (e) { /* già fermo */ } } beeps = []; }
+  function beepIn(sec, d) {
+    cancelBeeps();
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      for (let k = 0; k < 3; k++) {
+        const t = actx.currentTime + Math.max(0.05, sec) + k * 0.36, o = actx.createOscillator(), g = actx.createGain();
+        o.frequency.value = k === 2 ? 880 : 620; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.32, t + 0.02); g.gain.setValueAtTime(0.32, t + (k === 2 ? 0.5 : 0.2)); g.gain.linearRampToValueAtTime(0, t + (k === 2 ? 0.58 : 0.26));
+        o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.7); beeps.push({ o, g });
+        if (k === 2 && d) o.onended = () => { d.sound = 'finito'; d.soundLate = Date.now() - d.end; save(); };
+      }
+      if (d) d.ctx = actx.state;
+    } catch (e) { if (d) d.ctx = 'errore ' + ((e && e.name) || ''); }
+  }
+  function beginRest(exI, k, sec) {
+    const now = Date.now();
+    A.ui.margOpen = false;
+    A.ses.rest = { ex: exI, k, dur: sec, end: sec ? now + sec * 1000 : 0, fired: sec ? 0 : now };
+    let d = null;
+    if (sec && A.ses.diag) { d = { dur: sec, end: now + sec * 1000, late: null, sound: '', vib: '', vis: '', ctx: '' }; A.ses.diag.rests.push(d); if (A.ses.diag.rests.length > 30) A.ses.diag.rests.shift(); }
+    if (sec) beepIn(sec, d); else cancelBeeps();
+  }
+  function moreRest() {
+    const r = A.ses && A.ses.rest; if (!r || !r.end) return;
+    const now = Date.now();
+    r.end = Math.max(r.end, now) + 30000; r.fired = 0;
+    const dg = A.ses.diag && A.ses.diag.rests[A.ses.diag.rests.length - 1]; if (dg) { dg.end = r.end; dg.dur += 30; dg.late = null; }
+    beepIn((r.end - now) / 1000, dg);
+    save(); render();
+  }
+
+  /* Fine seduta: cosa propone il coach, con il perché. Le risposte finiscono nel foglio. */
+  function proposte() {
+    const s = A.ses, f = A.ui.fin, D = sesData(), out = [];
+    const sed = seduteNote(s.sheet).filter((x) => x.id !== s.id), prev = sed[sed.length - 1];
+    const fatte = s.esercizi.reduce((t, e) => t + work(e).length, 0), scheda = s.esercizi.reduce((t, e) => t + e.def.serie, 0);
+    const v = R.volume({ lettera: s.lettera, serieFatte: fatte, serieScheda: scheda, durataMin: minutiSes(s), fatica: f.fatica || 0, faticaPrima: prev ? prev.fatica || 0 : 0 });
+    if (v) out.push(v);
+    if (!s.scarico) {
+      const rows = D ? D.serie.filter((r) => r.idSeduta !== s.id) : [];
+      const cali = s.esercizi.filter((e) => work(e).length).map((e) => { const st = R.storia(rows, e.def, e.variante); st.push({ data: s.data, sets: work(e) }); return { nome: exName(e), n: R.cali(st, e.def.serie) }; });
+      const sc = R.scarico({ sedute: sed, oggi: s.data, cali });
+      if (sc) out.push(sc);
+    }
+    const dove = s.sede === 'casa' ? 'a casa' : 'in ' + s.sede;
+    for (const e of s.esercizi) {
+      const w = work(e); if (!e.def.varDef || !w.length) continue;
+      const used = w[w.length - 1].variante;
+      if (!used || C.normVar(used) === C.normVar(e.def.varDef) || C.unitOf(e.def, used) !== e.def.unita) continue;
+      out.push({ id: '«' + used + '» predefinito ' + dove, tipo: 'variante', exId: e.def.id, variante: used, pre: e.ricorda ? 'si' : '', titolo: '«' + used + '» diventa la scelta fissa ' + dove, perche: 'Oggi al posto di «' + e.def.varDef + '». Se dici sì lo scrivo nella scheda del foglio e la prossima volta ti propongo questo.', si: 'Sì, ricordalo', no: 'Solo oggi' });
+    }
+    for (const p of out) if (f.scelte[p.id] === undefined && p.pre) f.scelte[p.id] = p.pre;
+    return out;
+  }
+  /* I carichi della prossima volta, calcolati con la stessa regola sulle serie di oggi. */
+  function prossimi() {
+    const s = A.ses, out = [];
+    for (const e of s.esercizi) {
+      const w = work(e); if (!w.length) continue;
+      const t = R.carico(e.def, { sets: w.map((x) => ({ kg: x.kg, rip: x.rip, rir: x.margine })) }, { passo: stepFor(e) });
+      out.push({ nome: exName(e), da: t.da, kg: t.kg, parola: t.tipo === 'sale' ? 'sale' : t.tipo === 'consolida' ? 'da consolidare' : t.tipo === 'limite' ? 'resta, con più margine' : 'resta' });
+    }
+    return out;
+  }
+  function closeSession() {
+    const s = A.ses, f = A.ui.fin, now = Date.now(), props = proposte(), scelte = {};
+    for (const p of props) if (f.scelte[p.id]) scelte[p.id] = f.scelte[p.id];
+    s.stato = f.stato; s.fatica = f.fatica; s.stretching = !!f.stretching; s.nota = R.notaConScelte(f.nota, scelte);
+    s.durataMin = minutiSes(s); s.serieFatte = s.esercizi.reduce((t, e) => t + work(e).length, 0);
+    C.enqueue(A.queue, { sheet: s.sheet, tab: 'Sedute', id: s.id, op: 'new', row: C.sedutaRow(s), t: now });
+    /* La variante scelta come fissa va nella scheda Scheda, nella riga di quell'esercizio e di quella sede. */
+    for (const p of props) if (p.tipo === 'variante' && scelte[p.id] === 'si') C.enqueue(A.queue, { sheet: s.sheet, tab: 'Scheda', id: s.lettera + '/' + s.sede + '/' + p.exId, op: 'fix', patch: { seduta: s.lettera, sede: s.sede, exId: p.exId, variante: p.variante }, t: now + 1 });
+    A.closed = { at: now, id: s.id, sheet: s.sheet, data: s.data, sede: s.sede, lettera: s.lettera, serie: s.serieFatte, min: s.durataMin, fatica: s.fatica, note: s.nota, righe: s.esercizi.reduce((t, e) => t + e.sets.length, 0) + 1 };
+    if (s.diag) {
+      const ws = s.esercizi.reduce((t, e) => t.concat(work(e)), []);
+      A.diagOut = (A.diagOut || []).concat([Object.assign({}, s.diag, { id: s.id, foglio: sheetName(s.sheet), data: s.data, lettera: s.lettera, sede: s.sede, serie: ws.length, margini: ws.filter((x) => x.margine).length, minuti: s.durataMin, fatica: s.fatica, chiusaAlle: now })]).slice(-5);
+    }
+    A.ses = null; A.ui.fin = null; A.sel.lettera = ''; A.view = 'home'; cancelBeeps(); save(); render(); scrollTo(0, 0); releaseAwake(); autoKick(); pushDiag();
+  }
+
+  /* ---------- schermo acceso ---------- */
+  let wl = null, wlWanted = false, nosleep = null;
+  async function keepAwake(withVideo) {
+    wlWanted = true;
+    const r = { wake: '', video: '' };
+    try { if (!('wakeLock' in navigator)) throw { name: 'assente' }; wl = await navigator.wakeLock.request('screen'); r.wake = 'attivo'; wl.addEventListener('release', () => { wl = null; }); } catch (e) { r.wake = 'rifiutato (' + ((e && e.name) || 'errore') + ')'; }
+    if (r.wake !== 'attivo' && withVideo) {
+      try {
+        if (!nosleep) { nosleep = document.createElement('video'); nosleep.muted = true; nosleep.loop = true; nosleep.setAttribute('playsinline', ''); nosleep.setAttribute('aria-hidden', 'true'); nosleep.src = 'data:video/mp4;base64,' + window.TINY_MP4; nosleep.className = 'nosleep'; document.body.appendChild(nosleep); }
+        await nosleep.play(); r.video = 'avviato';
+      } catch (e) { r.video = 'rifiutato (' + ((e && e.name) || 'errore') + ')'; }
+    }
+    return r;
+  }
+  function releaseAwake() { wlWanted = false; try { if (wl) wl.release(); } catch (e) { /* già rilasciato */ } wl = null; try { if (nosleep) nosleep.pause(); } catch (e) { /* fermo */ } }
+
+  /* ---------- prove sul telefono ---------- */
+  let restAudio = null;
+  function wav(silence, beeps) {
+    const sr = 8000, total = silence + beeps.reduce((t, b) => t + b.gap + b.dur, 0) + 0.3, n = Math.round(total * sr), buf = new ArrayBuffer(44 + n), dv = new DataView(buf), u8 = new Uint8Array(buf);
+    const str = (o, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i)); };
+    str(0, 'RIFF'); dv.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true); str(36, 'data'); dv.setUint32(40, n, true);
+    u8.fill(128, 44);
+    let t = silence;
+    for (const b of beeps) { t += b.gap; const a = Math.round(t * sr), e = Math.round((t + b.dur) * sr); for (let i = a; i < e && i < n; i++) u8[44 + i] = 128 + Math.round(100 * Math.sin((2 * Math.PI * b.hz * (i - a)) / sr)); t += b.dur; }
+    return buf;
+  }
+  function startRest(mode) {
+    const sec = 30, t0 = Date.now(), r = { mode, start: t0, end: t0 + sec * 1000, fired: 0, late: null, ctx: '', audioPlay: '', audioEnded: 0, hiddenAt: 0, visibleAt: 0, vibApi: '', heard: '', vib: '', music: '' };
+    A.prove.a = A.prove.a || {}; A.prove.a[mode] = r; A.ui.rest = mode;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      const t = actx.currentTime + sec, o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = 880; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.03); g.gain.setValueAtTime(0.3, t + 0.8); g.gain.linearRampToValueAtTime(0, t + 0.9);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 1); r.ctx = actx.state;
+    } catch (e) { r.ctx = 'errore (' + ((e && e.name) || '') + ')'; }
+    try {
+      if (restAudio) restAudio.pause();
+      const url = URL.createObjectURL(new Blob([wav(sec + 1.3, [{ gap: 0, dur: 0.22, hz: 520 }, { gap: 0.16, dur: 0.22, hz: 520 }, { gap: 0.16, dur: 0.22, hz: 520 }])], { type: 'audio/wav' }));
+      restAudio = new Audio(url);
+      restAudio.onended = () => { r.audioEnded = Date.now(); save(); if (A.view === 'prove') render(); };
+      restAudio.play().then(() => { r.audioPlay = 'avviato'; save(); }, (e) => { r.audioPlay = 'rifiutato (' + ((e && e.name) || '') + ')'; save(); });
+    } catch (e) { r.audioPlay = 'errore'; }
+    save(); render();
+  }
+  function tick() {
+    netCheck();
+    const el = $('#el'); if (el && A.ses) el.textContent = C.mmss((Date.now() - A.ses.startedAt) / 1000);
+    const q = A.ses && A.ses.rest;
+    if (q && q.end) {
+      const lf = (q.end - Date.now()) / 1000, qt = A.view === 'seduta' ? $('#rt') : null;
+      if (qt) qt.textContent = lf > 0 ? C.mmss(lf) : 'Vai';
+      if (lf <= 0 && !q.fired) {
+        q.fired = Date.now();
+        const dg = A.ses.diag && A.ses.diag.rests[A.ses.diag.rests.length - 1];
+        let vb = 'assente';
+        try { if (navigator.vibrate) vb = String(navigator.vibrate([300, 120, 300])); } catch (e) { vb = 'errore'; }
+        if (dg && dg.late == null) { dg.late = q.fired - q.end; dg.vib = vb; dg.vis = document.hidden ? 'nascosta' : 'visibile'; }
+        const bx = $('#restbox'), lb = $('#rlab'); if (bx) bx.classList.add('go'); if (lb) lb.textContent = 'Recupero finito';
+        save();
+      }
+    }
+    const mode = A.ui.rest, r = mode && A.prove.a && A.prove.a[mode];
+    if (!r) return;
+    const left = (r.end - Date.now()) / 1000, rt = $('#rt');
+    if (rt) rt.textContent = left > 0 ? C.mmss(left) : 'Vai';
+    if (left <= 0 && !r.fired) {
+      r.fired = Date.now(); r.late = r.fired - r.end;
+      try { r.vibApi = navigator.vibrate ? String(navigator.vibrate([300, 120, 300])) : 'assente'; } catch (e) { r.vibApi = 'errore'; }
+      A.ui.rest = null; save(); if (A.view === 'prove') render();
+    }
+  }
+  async function verifyProva(r) {
+    try {
+      const ps = C.parseSerie(await getValues(SHEETS.prova.id, 'Serie!A:N')), mine = ps.rows.filter((x) => x.idSeduta === r.sid), k2 = mine.find((x) => x.n === '2'), k3 = mine.find((x) => x.n === '3');
+      r.count = mine.length; r.dups = ps.dup.filter((d) => d.id.indexOf(r.sid) === 0).length; r.kg2 = k2 ? k2.kg : null; r.kg3 = k3 ? k3.kg : null; r.verified = Date.now(); r.verifyErr = '';
+    } catch (e) { r.verifyErr = (e && e.code) || 'errore'; }
+    save(); if (A.view === 'prove') render();
+  }
+  /* Dopo l'arrivo della coda: un doppione (non va riscritto) e una correzione (va aggiornata la stessa riga), poi si rilegge il foglio. */
+  async function afterD(r) {
+    await verifyProva(r);
+    if (r !== A.prove.d1 || r.extra) return;
+    r.extra = 'in corso'; save(); if (A.view === 'prove') render();
+    const d = await pushAndWait(fakeItem(r.sid, 3, 33, 'new')); r.dup = d.how || 'nessun esito (' + d.phase + (d.code ? '/' + d.code : '') + ')';
+    const f = await pushAndWait(fakeItem(r.sid, 2, 22.5, 'fix')); r.fix = f.how || 'nessun esito (' + f.phase + (f.code ? '/' + f.code : '') + ')';
+    r.extra = 'fatto'; await verifyProva(r);
+  }
+  const dOk = (r) => r && r.doneAt && r.extra === 'fatto' && !r.verifyErr && r.wasOffline && r.count === r.n && r.dups === 0 && r.dup === 'skip' && r.fix === 'update' && r.kg2 === 22.5 && r.kg3 === 15;
+  function fakeItem(sid, n, kg, op) {
+    const ses = { id: sid, data: C.isoDay(new Date()), lettera: 'P', sede: 'prova' }, def = { id: 'prova', nome: 'Riga di prova (si può ignorare)' };
+    const set = { n: String(n), risc: false, kg, rip: n, variante: '', unita: 'kg totali', margine: null, nota: 'prova V3', t: Date.now() + n };
+    return { sheet: SHEETS.prova.id, tab: 'Serie', id: C.rowId(sid, 'prova', n), op, row: C.serieRow(ses, def, set), t: set.t, sig: C.sig(kg, n, '', '') };
+  }
+  async function waitAck(key, ms) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      const a = A.acks.get(key); if (a) return a;
+      if (Date.now() - t0 > 4000 && !sync.state.busy && (sync.state.phase === 'needs' || sync.state.phase === 'error')) return null;
+      await sleep(250);
+    }
+    return null;
+  }
+  async function pushAndWait(it) { const k = C.keyOf(it); A.acks.delete(k); const t = Date.now(); C.enqueue(A.queue, it); save(); sync.flush('user'); const a = await waitAck(k, 75000); return { how: a ? a.how : '', ms: Date.now() - t, phase: sync.state.phase, code: sync.state.code || '' }; }
+  async function runC() {
+    if (A.ui.cBusy) return;
+    const sid = 'p-' + stamp(), r = (A.prove.c = { sid, start: Date.now(), steps: [], done: false, asked: (A.prove.c && A.prove.c.asked) || '' });
+    A.ui.cBusy = true; render();
+    for (let n = 1; n <= 5; n++) {
+      const x = await pushAndWait(fakeItem(sid, n, 10 * n, 'new')); x.n = n; r.steps.push(x); save(); render();
+      if (!x.how) break;
+      await sleep(1200);
+    }
+    if (r.steps.length === 5 && r.steps.every((s) => s.how === 'write')) {
+      const d = await pushAndWait(fakeItem(sid, 3, 33, 'new')); r.dup = d.how; r.dupInfo = d.phase + (d.code ? '/' + d.code : '') + ' ' + sec1(d.ms);
+      const f = await pushAndWait(fakeItem(sid, 2, 22.5, 'fix')); r.fix = f.how; r.fixInfo = f.phase + (f.code ? '/' + f.code : '') + ' ' + sec1(f.ms);
+      try { const ps = C.parseSerie(await getValues(SHEETS.prova.id, 'Serie!A:N')), mine = ps.rows.filter((x) => x.idSeduta === sid), r2 = mine.find((x) => x.n === '2'), r3 = mine.find((x) => x.n === '3'); r.count = mine.length; r.kg2 = r2 ? r2.kg : null; r.kg3 = r3 ? r3.kg : null; r.dups = ps.dup.filter((d) => d.id.indexOf(sid) === 0).length; }
+      catch (e) { r.verifyErr = (e && e.code) || 'errore'; }
+    }
+    r.done = true; r.end = Date.now(); A.ui.cBusy = false; save(); render();
+  }
+  /* Prima di mettere in coda controlla che il telefono sia davvero senza rete: su Android la modalità aereo può lasciare acceso il Wi-Fi. */
+  async function runD(part) {
+    if (A.ui.dBusy) return;
+    A.ui.dBusy = true; A.ui.dMsg = 'Controllo se il telefono è davvero senza rete…'; A.ui.dPart = part; render();
+    let reachable = false;
+    if (online()) { try { await gs('get_values', { spreadsheetId: SHEETS.prova.id, range: 'Serie!A1:A1' }, 7000); reachable = true; } catch (e) { reachable = C.classify(normErr(e)).kind !== 'retry'; } }
+    A.ui.dBusy = false;
+    if (reachable) { A.ui.dMsg = 'Il telefono è ancora in rete, quindi non ho messo niente in coda. Attiva la modalità aereo, controlla che anche il Wi-Fi sia spento e tocca di nuovo il pulsante.'; render(); return; }
+    A.ui.dMsg = '';
+    const sid = (part === 1 ? 'd-' : 'e-') + stamp(), n = part === 1 ? 3 : 2;
+    A.prove['d' + part] = { sid, n, queuedAt: Date.now(), onLineAtTap: online(), wasOffline: true, phases: [], onlineAt: 0, acks: [], asked: '' };
+    for (let i = 1; i <= n; i++) C.enqueue(A.queue, fakeItem(sid, i, 5 * i, 'new'));
+    save(); render(); autoKick();
+  }
+  function reportText() {
+    const P = A.prove, L = ['ESITO PROVE V3 · ' + C.dayIt(C.isoDay(new Date())) + ' ' + C.hhmm(Date.now()) + ' · ' + BUILD];
+    const a = P.a || {};
+    L.push('(a) Schermo acceso: blocco ' + (a.wake || 'non provato') + (a.video ? ', video ' + a.video : '') + '; rimasto acceso: ' + (a.stayed || '?'));
+    for (const m of ['on', 'off']) { const r = a[m]; L.push('    Recupero a schermo ' + (m === 'on' ? 'acceso' : 'spento') + ': ' + (r ? (r.fired ? 'timer in ritardo di ' + sec1(r.late) : 'timer non ancora scattato') + '; audio ' + (r.ctx || '?') + ' / file ' + (r.audioPlay || '?') + (r.audioEnded ? ', finito ' + sec1(r.audioEnded - r.end) + ' dopo la fine' : ', mai finito') + '; vibrazione API ' + (r.vibApi || '?') + '; sentito: ' + (r.heard || '?') + '; vibrazione: ' + (r.vib || '?') + '; musica: ' + (r.music || '?') : 'non provato')); }
+    const b = P.b || {};
+    L.push('(b) Dettatura dell’app: ' + (dictSettled ? (dict ? 'presente' : 'assente in questa vista') : 'in verifica') + (b.err ? ', errore ' + b.err : '') + (b.chars ? ', ' + b.chars + ' caratteri dettati' : '') + '; riuscita con: ' + (b.asked || '?'));
+    const c = P.c;
+    L.push('(c) Scritture ripetute: ' + (c ? c.steps.filter((s) => s.how === 'write').length + '/5 scritte (' + c.steps.map((s) => sec1(s.ms)).join(', ') + ')' + (c.steps.some((s) => !s.how) ? '; fermata su ' + c.steps.filter((s) => !s.how).map((s) => s.phase + ' ' + s.code).join(', ') : '') + '; doppione ' + (c.dup === 'skip' ? 'saltato' : (c.dup || 'nessun esito') + (c.dupInfo ? ' [' + c.dupInfo + ']' : '')) + '; correzione ' + (c.fix === 'update' ? 'aggiornata' : (c.fix || 'nessun esito') + (c.fixInfo ? ' [' + c.fixInfo + ']' : '')) + '; nel foglio ' + (c.count == null ? '?' : c.count) + ' righe, serie 2 a ' + (c.kg2 == null ? '?' : C.fmtKg(c.kg2)) + ' kg e serie 3 a ' + (c.kg3 == null ? '?' : C.fmtKg(c.kg3)) + ' kg (attesi 22,5 e 30), doppioni ' + (c.dups == null ? '?' : c.dups) + (c.verifyErr ? ', verifica fallita ' + c.verifyErr : '') + '; permesso chiesto: ' + (c.asked || '?') : 'non provata'));
+    for (const k of ['d1', 'd2']) {
+      const r = P[k];
+      L.push('(' + (k === 'd1' ? 'd) Coda senza rete' : 'd2) Coda dopo riavvio') + ': ' + (r ? (k === 'd1' ? (dOk(r) ? 'RIUSCITA' : r.doneAt && r.extra === 'fatto' ? 'NON RIUSCITA' : 'in corso') + '; ' : '') + 'senza rete al tocco: ' + (r.wasOffline ? 'sì, verificato' : 'no') + '; stati ' + (r.phases || []).map((p) => p.p + (p.c ? '/' + p.c : '')).join(' → ') + '; arrivate ' + (r.acks || []).length + '/' + r.n + (r.doneAt && r.onlineAt ? ' in ' + sec1(r.doneAt - r.onlineAt) + ' dal ritorno della rete' : '') + '; nel foglio ' + (r.count == null ? '?' : r.count) + ' righe, doppioni ' + (r.dups == null ? '?' : r.dups) + (k === 'd1' ? '; doppione ' + (r.dup === 'skip' ? 'saltato' : r.dup || '?') + '; correzione ' + (r.fix === 'update' ? 'aggiornata' : r.fix || '?') + '; serie 2 a ' + (r.kg2 == null ? '?' : C.fmtKg(r.kg2)) + ' e serie 3 a ' + (r.kg3 == null ? '?' : C.fmtKg(r.kg3)) + ' kg (attesi 22,5 e 15)' : '; riaperture ' + (r.reloads || 0) + ', in coda alla riapertura ' + (r.pendingAtLoad == null ? '?' : r.pendingAtLoad)) + (r.verifyErr ? '; verifica fallita ' + r.verifyErr : '') : 'non provata'));
+    }
+    L.push('Memoria del telefono: ' + (A.lsOk === false ? 'NON scrivibile' : 'ok') + (A.restored ? ' (coda recuperata dall’archivio)' : '') + ' · archivio app: ' + (db ? 'sì' : 'no') + ' · connettori: ' + (mcpSettled ? (mcp ? 'sì' : 'no') : '…'));
+    L.push('Dispositivo: ' + navigator.userAgent);
+    return L.join('\n');
+  }
+
+  /* ---------- schermate ---------- */
+  const ICON = {
+    back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
+    minus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
+    plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+    ok: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Fatta"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    x: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+  };
+  const seg = (name, opts, cur, cls) => '<div class="seg ' + (cls || '') + '" role="group" aria-label="' + esc(name) + '">' + opts.map((o) => '<button type="button" data-a="' + o.a + '" data-v="' + esc(o.v) + '" aria-pressed="' + (o.v === cur) + '"' + (o.dis ? ' disabled' : '') + '>' + esc(o.t) + '</button>').join('') + '</div>';
+
+  function weekStrip(sed) {
+    const d = new Date(), dow = (d.getDay() + 6) % 7, names = ['L', 'M', 'M', 'G', 'V', 'S', 'D'], full = ['lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato', 'domenica'];
+    let h = '<ol class="week" aria-label="Questa settimana">';
+    for (let i = 0; i < 7; i++) {
+      const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - dow + i), iso = C.isoDay(x), fatte = sed.filter((s) => s.data === iso).map((s) => s.seduta).join(' ');
+      h += '<li' + (i === dow ? ' class="oggi" aria-current="date"' : '') + '><span class="wd" aria-hidden="true">' + names[i] + '</span><span class="vh">' + full[i] + ': </span><span class="wl n">' + (fatte ? esc(fatte) : '<span aria-hidden="true">·</span><span class="vh">nessuna seduta</span>') + '</span>' + (i === dow ? '<span class="wo">oggi</span>' : '') + '</li>';
+    }
+    return h + '</ol>';
+  }
+  function vHome() {
+    const id = sheetId(), D = A.data[id], d = new Date(), giorno = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+    let h = '<header class="top"><h1 class="day">' + esc(cap(giorno)) + '</h1></header><div id="statusbox">' + statusHtml() + '</div>';
+    if (D) h += weekStrip(seduteNote(id));
+    if (A.ses) {
+      const s = A.ses, n = s.esercizi.reduce((t, e) => t + work(e).length, 0);
+      h += '<section class="card" aria-labelledby="sh"><h2 id="sh" class="big">Seduta ' + esc(s.lettera) + ' in corso</h2><p class="sub">' + esc(s.nome) + ' · ' + esc(s.sede) + ' · ' + n + (n === 1 ? ' serie registrata' : ' serie registrate') + ' · iniziata alle ' + C.hhmm(s.startedAt) + ' · ' + esc(sheetName(s.sheet)) + '</p><button type="button" class="cta" data-a="resume">Riprendi</button></section>';
+    } else if (D && D.scheda.lettere.length) {
+      const L = A.sel.lettera, sed = D.scheda.sedute[L], sedi = Object.keys(sed.sedi).sort(), exs = sed.sedi[A.sel.sede] || [], nx = C.nextLetter(D.scheda.lettere, seduteNote(id)), cx = contesto(id, L);
+      const quante = serieDiOggi(D, exs, cx), serie = quante.reduce((t, n) => t + n, 0), scheda = exs.reduce((t, e) => t + e.serie, 0), min = Math.max(5, Math.round(R.minuti(exs, quante) / 5) * 5);
+      if (A.closed && Date.now() - (A.closed.at || 0) < 15 * 60000) { const left = A.queue.filter((q) => q.id.indexOf(A.closed.id) === 0).length; h += '<p class="note">Seduta ' + esc(A.closed.lettera) + ' chiusa: ' + A.closed.serie + ' serie in ' + A.closed.min + ' min. ' + (left ? left + (left === 1 ? ' riga ancora in coda.' : ' righe ancora in coda.') : 'Tutte le ' + A.closed.righe + ' righe sono nel foglio «' + esc(sheetName(A.closed.sheet)) + '».') + '</p>'; }
+      h += '<section class="card" aria-labelledby="sh"><div><p class="lab0">' + (L === nx ? 'Tocca a' : 'Hai scelto') + '</p><h2 id="sh" class="big">Seduta ' + esc(L) + '</h2><p class="sub">' + esc(sed.nome || '') + (exs.length ? ' <span class="mut">· ' + serie + ' serie · circa ' + min + ' min</span>' : '') + '</p></div>';
+      const nota = exs.length ? R.notaOggi({ sedute: cx.sed, oggi: cx.oggi, lettera: L, serieScheda: scheda, pausa: cx.pausa, scarico: cx.scarico }) : null;
+      if (nota) h += '<p class="coach' + (nota.tono === 'warn' ? ' warn' : '') + '">' + esc(nota.testo) + '</p>';
+      if (A.target === 'prova') h += '<p class="coach warn"><strong>Foglio di prova.</strong> Le serie di questa seduta non vanno nel diario: per una seduta vera scegli «Diario» qui sotto.</p>';
+      h += seg('Dove ti alleni', sedi.map((x) => ({ a: 'sede', v: x, t: cap(x) })), A.sel.sede);
+      h += '<button type="button" class="cta" data-a="start"' + (exs.length ? '' : ' disabled') + '>Inizia</button>';
+      if (A.ui.altra) h += '<p class="lab0">Un’altra seduta. La rotazione poi riprende da quella che fai.</p>' + seg('Seduta', D.scheda.lettere.map((x) => ({ a: 'pick', v: x, t: x })), L, 'letters');
+      else h += '<button type="button" class="link2" data-a="altra">Altra seduta</button>';
+      h += '</section>';
+    } else {
+      h += '<section class="card"><h2 class="big">' + (A.reading ? 'Leggo il foglio…' : 'Scheda non ancora letta') + '</h2><p class="sub">La scheda arriva dal foglio: serve una prima lettura con la rete.</p><button type="button" class="btn2" data-a="reread">Rileggi il foglio</button></section>';
+    }
+    if (D) {
+      if (D.changes.length) h += '<ul class="changes" aria-label="Cambiato nel foglio fuori dall’app">' + D.changes.slice(0, 4).map((c) => '<li>' + esc(c.testo) + '</li>').join('') + (D.changes.length > 4 ? '<li>E altre ' + (D.changes.length - 4) + ' righe cambiate.</li>' : '') + '</ul>';
+      if (D.avvisi.length) h += '<ul class="warns" aria-label="Da sistemare">' + D.avvisi.map((w) => '<li><strong>Da sistemare.</strong> ' + esc(w) + '</li>').join('') + '</ul>';
+      if (A.note) h += '<ul class="warns"><li><strong>Da sistemare.</strong> ' + esc(A.note) + '</li></ul>';
+      if (A.restored) h += '<p class="hint">Coda recuperata dall’archivio dell’app: la memoria del telefono era vuota.</p>';
+    }
+    h += '<p class="lab">Dove leggo e scrivo</p>' + seg('Dove leggo e scrivo', [{ a: 'target', v: 'prova', t: 'Foglio di prova', dis: !!A.ses }, { a: 'target', v: 'diario', t: 'Diario', dis: !!A.ses }], A.target);
+    h += '<p class="hint">' + (A.ses ? 'Seduta aperta: la destinazione si cambia dopo averla chiusa.' : A.target === 'prova' ? 'Una copia del diario per i dati finti: il diario vero non viene toccato.' : 'Il foglio vero, quello che leggono anche ChatGPT e Claude.') + '</p>';
+    h += '<div class="two eq"><button type="button" class="btn2" data-a="reread">Rileggi il foglio</button><button type="button" class="btn2" data-a="prove">Prove tecniche</button></div><p class="foot">' + (SOLO ? 'Allenamento · app' : 'Allenamento Giacomo V3 (prova)') + ' · ' + BUILD + '</p>';
+    return h;
+  }
+
+  function restHtml() {
+    const s = A.ses, r = s.rest, ex = r && s.esercizi[r.ex], set = ex && ex.sets[r.k];
+    if (!set || set.void) return '';
+    const left = r.end ? (r.end - Date.now()) / 1000 : 0, go = r.end && left <= 0;
+    let h = '<section class="restbox' + (go ? ' go' : '') + '" id="restbox" aria-label="Recupero">';
+    if (r.end) h += '<div class="rtop"><span class="rl" id="rlab">' + (go ? 'Recupero finito' : 'Recupero') + '</span><span class="n rt" id="rt" role="timer">' + (go ? 'Vai' : C.mmss(left)) + '</span><button type="button" class="ghost" data-a="plus30">+30 s</button></div>';
+    /* Dopo la risposta il riquadro si accorcia: resta il timer, il margine scelto e la frase del coach. */
+    if (set.margine && !A.ui.margOpen) return h + '<div class="rdone"><button type="button" class="mchip" data-a="margopen" aria-label="Margine ' + esc(set.margine) + ': cambia la risposta"><span class="n">' + esc(set.margine.replace('-', '–')) + '</span><small>cambia</small></button><p class="rmsg">' + esc(R.dopoSerie(set, ex.def, C.stepOf(ex.def, set.unita))) + '</p></div></section>';
+    h += '<p class="rq">' + (r.ex === s.cur ? 'Serie ' + esc(set.n) : esc(exName({ variante: set.variante, def: ex.def })) + ', serie ' + esc(set.n)) + ' · ' + C.fmtKg(set.kg) + ' × ' + set.rip + '. <strong>Quante ne avevi ancora?</strong></p>';
+    h += '<div class="marg" role="group" aria-label="Margine della serie">' + [['0', '0', 'al limite'], ['1-2', '1–2', ''], ['3+', '3+', '']].map((m) => '<button type="button" data-a="marg" data-v="' + m[0] + '" aria-pressed="' + (set.margine === m[0]) + '"><span class="n">' + m[1] + '</span>' + (m[2] ? '<small>' + m[2] + '</small>' : '') + '</button>').join('') + '</div>';
+    return h + '</section>';
+  }
+  function vSeduta() {
+    const s = A.ses, ex = s.esercizi[s.cur], def = ex.def, ed = A.ui.ed, w = work(ex), lt = lastFor(ex), unita = C.unitOf(def, ex.variante), step = C.stepOf(def, unita), tg = ex.target || bersaglio(ex);
+    const allDone = s.esercizi.every(complete), curDone = complete(ex), editing = ed.edit != null;
+    const lw = lt ? lt.sets.filter((x) => !x.risc) : [], lr = lt ? lt.sets.filter((x) => x.risc) : [], tr = ex.sets.filter((x) => x.risc && !x.void);
+    let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="home" aria-label="Torna all’inizio: la seduta resta aperta">' + ICON.back + '</button><p class="stitle">Seduta ' + esc(s.lettera) + ' · ' + esc(cap(s.sede)) + ' <span class="n el" id="el"></span></p><button type="button" class="link" data-a="fine">Fine</button></header><div id="statusbox">' + statusHtml() + '</div></div>';
+    h += restHtml();
+    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(exName(ex)) + '</h1><p class="plan">' + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + (s.rest && s.rest.end ? '' : ' · pausa ' + C.mmss(def.pausa)) + '</p></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
+    if (!w.some((x) => C.normVar(x.variante) === C.normVar(ex.variante))) h += '<p class="coach' + (tg.tipo === 'rientro' ? ' warn' : '') + '">' + esc(tg.testo) + '</p>';
+    const rows = [];
+    const cell = (x) => (x ? C.fmtKg(x.kg) + ' × ' + x.rip : '–');
+    for (let i = 0; i < Math.max(lr.length, tr.length); i++) rows.push({ n: 'R', last: cell(lr[i]), set: tr[i], k: tr[i] ? ex.sets.indexOf(tr[i]) : -1, now: false, delta: '' });
+    for (let i = 0; i < Math.max(planned(ex), w.length); i++) {
+      const l = lw[i], t = w[i];
+      let delta = '';
+      if (t && l && l.kg != null) delta = t.kg !== l.kg ? (t.kg > l.kg ? '+' : '−') + C.fmtKg(Math.abs(t.kg - l.kg)) + ' kg' : t.rip !== l.rip ? (t.rip > l.rip ? '+' : '−') + Math.abs(t.rip - l.rip) + ' rip.' : 'uguale';
+      if (t && t.margine) delta += (delta ? ' · ' : '') + 'margine ' + t.margine.replace('-', '–');
+      rows.push({ n: String(i + 1), last: cell(l), set: t, k: t ? ex.sets.indexOf(t) : -1, now: !t && i === w.length && !editing && !ed.risc, delta });
+    }
+    h += '<ol class="sets" aria-label="Serie di questo esercizio"><li class="sh" aria-hidden="true"><span></span><span>' + (lt ? 'Ultima · ' + C.dayIt(lt.data) : 'Ultima volta') + '</span><span>Oggi</span><span></span></li>';
+    for (const r of rows) {
+      const inner = '<span class="sn">' + r.n + '</span><span class="sl n">' + esc(r.last) + '</span><span class="st2 n ' + (r.set ? 'done' : r.now ? 'now' : 'todo') + '">' + (r.set ? cell(r.set) : r.now ? 'adesso' : '–') + (r.delta ? '<small>' + esc(r.delta) + '</small>' : '') + '</span><span class="sk">' + (r.set ? ICON.ok : '') + '</span>';
+      h += r.set ? '<li><button type="button" class="srow' + (editing && ed.edit === r.k ? ' cur' : '') + '" data-a="edit" data-k="' + r.k + '" aria-label="Correggi la serie ' + r.n + ': ' + esc(cell(r.set)) + '">' + inner + '</button></li>' : '<li><div class="srow">' + inner + '</div></li>';
+    }
+    h += '</ol>';
+    if (editing) h += '<p class="plan"><strong>Correggi la serie ' + esc(ex.sets[ed.edit].n) + '.</strong> Nel foglio aggiorno la stessa riga.</p>';
+    else if (w.length && !s.rest) h += '<p class="plan">Per correggere una serie fatta, toccala.</p>';
+    /* Carico, ripetizioni e pulsante restano agganciati al fondo dello schermo: la serie si registra sempre con un tocco, senza scorrere. */
+    h += '<div class="dock"><div class="steps"><div class="step" role="group" aria-label="Carico"><button type="button" data-a="kg-" aria-label="Meno ' + C.fmtKg(step) + ' chili">' + ICON.minus + '</button><label for="kg"><input id="kg" class="n" inputmode="decimal" autocomplete="off" placeholder="–" value="' + esc(ed.kg) + '"><span>kg</span></label><button type="button" data-a="kg+" aria-label="Più ' + C.fmtKg(step) + ' chili">' + ICON.plus + '</button></div>';
+    h += '<div class="step" role="group" aria-label="Ripetizioni"><button type="button" data-a="rip-" aria-label="Una ripetizione in meno">' + ICON.minus + '</button><label for="rip"><input id="rip" class="n" inputmode="numeric" autocomplete="off" placeholder="–" value="' + esc(ed.rip) + '"><span>ripetizioni</span></label><button type="button" data-a="rip+" aria-label="Una ripetizione in più">' + ICON.plus + '</button></div></div>';
+    if (editing) h += '<div class="two"><button type="button" class="btn2" data-a="cancel">Lascia com’è</button><button type="button" class="cta" id="go" data-a="set">Aggiorna</button></div></div><button type="button" class="link2" data-a="void" data-k="' + ed.edit + '">Registrata per sbaglio: annullala</button>';
+    else if (allDone && curDone && !ed.risc) h += '<button type="button" class="cta" data-a="fine">Tutto fatto: chiudi la seduta</button></div><button type="button" class="btn2" id="go" data-a="set">Aggiungi la serie ' + (w.length + 1) + '</button>';
+    else h += '<button type="button" class="' + (curDone && !ed.risc ? 'btn2' : 'cta') + '" id="go" data-a="set">' + (ed.risc ? 'Riscaldamento fatto' : curDone ? 'Aggiungi la serie ' + (w.length + 1) : 'Serie ' + (w.length + 1) + ' fatta') + '</button></div>';
+    /* Sotto il pulsante, così la serie resta sempre a portata di pollice: riscaldamento e nota tecnica. */
+    if (!editing && !w.length) h += '<button type="button" class="pill" data-a="risc" aria-pressed="' + !!ed.risc + '">' + (ed.risc ? 'Riscaldamento: tocca per tornare alle serie' : 'Prima una serie di riscaldamento') + '</button>';
+    if (def.nota && !w.length) h += '<p class="cue">' + esc(def.nota) + '</p>';
+    h += '</section>';
+    h += '<section aria-labelledby="poi" class="others"><h2 id="poi" class="lab15">Gli altri, nell’ordine che vuoi</h2><ul>';
+    s.esercizi.forEach((e, i) => {
+      if (i === s.cur) return;
+      const ww = work(e), fin = complete(e), t = e.target || bersaglio(e);
+      const meta = fin ? ww.map((x) => C.fmtKg(x.kg) + '×' + x.rip).join(' · ') : (ww.length ? ww.length + '/' + planned(e) : planned(e) + ' serie') + (t.kg != null ? ' · ' + C.fmtKg(t.kg) + ' kg' : '');
+      h += '<li><button type="button" data-a="goto" data-i="' + i + '" class="orow' + (fin ? ' fin' : '') + '"><span class="on">' + esc(exName(e)) + (e.dopo && !fin ? ' <span class="tag">dopo</span>' : '') + '</span><span class="om n">' + esc(meta) + (fin ? ' <span class="vh">fatto</span>' : '') + '</span></button></li>';
+    });
+    h += '</ul></section>';
+    if (A.ui.swap) {
+      const dove = s.sede === 'casa' ? 'per casa' : 'per la ' + s.sede;
+      h += '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sw"><div class="exh"><h2 id="sw">Cambia: ' + esc(def.nome) + '</h2><button type="button" class="icon" data-a="swapx" aria-label="Chiudi">' + ICON.x + '</button></div>';
+      if (def.varDef) h += '<label class="chk"><input type="checkbox" id="ric"' + (A.ui.ricorda ? ' checked' : '') + '><span>Ricorda la scelta ' + esc(dove) + '</span></label>';
+      for (const v of def.varianti.length ? def.varianti : ex.variante ? [{ nome: '' }] : []) { const l = sesData() ? C.lastTime(sesData().serie, def, v.nome, s.id) : null; h += '<button type="button" class="alt" data-a="var" data-v="' + esc(v.nome) + '" aria-pressed="' + (C.normVar(v.nome) === C.normVar(ex.variante)) + '"><span>' + esc(v.nome || def.nome) + '</span><small>' + (l ? 'Usata il ' + C.dayIt(l.data) : 'Mai registrata: il carico lo trovi oggi') + '</small></button>'; }
+      h += '<label class="fld" for="altro">Un altro esercizio<span class="inrow"><input id="altro" type="text" autocomplete="off" placeholder="Per esempio: pressa orizzontale" value="' + esc(A.ui.altro || '') + '"><button type="button" class="ghost" data-a="altro">Usa questo</button></span></label>';
+      if (nextOpen(s.cur) >= 0 && !curDone) h += '<button type="button" class="btn2" data-a="dopo">Macchina occupata: lo faccio dopo</button>';
+      h += '</section></div>';
+    }
+    return h;
+  }
+
+  function vFine() {
+    const s = A.ses, f = A.ui.fin, ns = s.esercizi.reduce((t, e) => t + work(e).length, 0), np = s.esercizi.reduce((t, e) => t + planned(e), 0), ne = s.esercizi.filter((e) => work(e).length).length, nm = s.esercizi.reduce((t, e) => t + work(e).filter((x) => x.margine).length, 0);
+    let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="resume" aria-label="Torna alla seduta">' + ICON.back + '</button><p class="stitle">Fine seduta ' + esc(s.lettera) + '</p><span></span></header><div id="statusbox">' + statusHtml() + '</div></div>';
+    h += '<dl class="tiles"><div><dd class="n">' + minutiSes(s) + '</dd><dt>minuti</dt></div><div><dd class="n">' + ns + '</dd><dt>serie su ' + np + ' previste</dt></div><div><dd class="n">' + nm + '</dd><dt>con il margine</dt></div></dl>';
+    if (ne < s.esercizi.length) h += seg('Stato della seduta', [{ a: 'stato', v: 'completa', t: 'Completa' }, { a: 'stato', v: 'parziale', t: 'Parziale' }], f.stato);
+    h += '<fieldset class="fs"><legend class="lab15">Quanto è stata dura?</legend><div class="five">' + [1, 2, 3, 4, 5].map((n) => '<button type="button" class="n" data-a="fat" data-v="' + n + '" aria-pressed="' + (f.fatica === n) + '">' + n + '</button>').join('') + '</div><div class="ends"><span>Leggera</span><span>Al limite</span></div></fieldset>';
+    const props = proposte();
+    for (const p of props) {
+      const cur = f.scelte[p.id] || '';
+      h += '<section class="prop" aria-label="Proposta del coach"><p class="pk">Il coach propone</p><h2 class="pt2">' + esc(p.titolo) + '</h2><p class="pw">' + esc(p.perche) + '</p><div class="two eq" role="group"><button type="button" class="btn2" data-a="prop" data-k="' + esc(p.id) + '" data-v="no" aria-pressed="' + (cur === 'no') + '">' + esc(p.no) + '</button><button type="button" class="btn2" data-a="prop" data-k="' + esc(p.id) + '" data-v="si" aria-pressed="' + (cur === 'si') + '">' + esc(p.si) + '</button></div></section>';
+    }
+    const nx = prossimi();
+    if (nx.length) h += '<section aria-labelledby="nxh"><h2 id="nxh" class="lab15">Carichi per la prossima ' + esc(s.lettera) + '</h2><ul class="next">' + nx.map((x) => '<li><span class="on">' + esc(x.nome) + '</span><span class="nk n">' + (x.kg == null ? '–' : x.kg !== x.da ? C.fmtKg(x.da) + ' → ' + C.fmtKg(x.kg) : C.fmtKg(x.kg)) + ' kg</span><span class="nw">' + esc(x.parola) + '</span></li>').join('') + '</ul></section>';
+    h += '<label class="chk"><input type="checkbox" id="str"' + (f.stretching ? ' checked' : '') + '><span>Stretching fatto</span><span class="mut">4 min</span></label>';
+    h += '<label class="fld" for="fnota">Note o fastidi<textarea id="fnota" rows="2" placeholder="Scrivi, o detta dal microfono della tastiera">' + esc(f.nota) + '</textarea></label>';
+    h += '<button type="button" class="cta" data-a="close">Salva e chiudi</button>';
+    if (!s.esercizi.some((e) => e.sets.some((x) => !x.void))) h += '<button type="button" class="btn2" data-a="discard">Nessuna serie: chiudi senza salvare</button>';
+    return h;
+  }
+
+  const ask = (k, f, opts, cur) => '<div class="ask" role="group">' + opts.map((o) => '<button type="button" data-a="ans" data-k="' + k + '" data-f="' + f + '" data-v="' + esc(o) + '" aria-pressed="' + (o === cur) + '">' + esc(o) + '</button>').join('') + '</div>';
+  function vProve() {
+    const P = A.prove, a = P.a || {}, b = P.b || {}, c = P.c, d1 = P.d1, d2 = P.d2;
+    let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="home" aria-label="Torna all’inizio">' + ICON.back + '</button><p class="stitle">Quattro prove sul telefono</p><span></span></header><div id="statusbox">' + statusHtml() + '</div></div>';
+    h += '<p class="hint">Le prove scrivono solo righe finte nel foglio di prova. Alla fine tocca «Copia esito» e incollalo in chat.</p>';
+    /* a */
+    h += '<section class="card" aria-labelledby="pa"><h2 id="pa" class="ph">a · Recupero e schermo</h2>';
+    h += '<p class="pt"><strong>1.</strong> Tocca il pulsante e lascia fermo il telefono più a lungo del suo spegnimento automatico.</p><button type="button" class="btn2" data-a="awake">Tieni acceso lo schermo</button>';
+    if (a.wake) h += '<p class="res">Blocco dello spegnimento: ' + esc(a.wake) + (a.video ? '. Video di servizio: ' + esc(a.video) : '') + '.</p><p class="q">Lo schermo è rimasto acceso?</p>' + ask('a', 'stayed', ['sì', 'no'], a.stayed);
+    for (const m of ['on', 'off']) {
+      const r = a[m], run = A.ui.rest === m;
+      h += '<p class="pt"><strong>' + (m === 'on' ? '2.' : '3.') + '</strong> ' + (m === 'on' ? 'Recupero di 30 secondi restando sulla pagina, con il volume alzato.' : 'Di nuovo 30 secondi: appena parte, spegni lo schermo e aspetta il segnale.') + '</p>';
+      h += run ? '<div class="rest" role="timer" aria-label="Recupero di prova"><span>Recupero</span><span class="n rt" id="rt"></span></div>' : '<button type="button" class="btn2" data-a="rest" data-v="' + m + '"' + (A.ui.rest ? ' disabled' : '') + '>' + (m === 'on' ? 'Recupero a schermo acceso' : 'Recupero a schermo spento') + '</button>';
+      if (r && r.fired) {
+        h += '<p class="res">Timer scattato con ' + sec1(r.late) + ' di ritardo.' + (r.audioEnded ? ' File audio finito ' + sec1(r.audioEnded - r.end) + ' dopo la fine.' : ' File audio non ancora finito.') + '</p>';
+        h += '<p class="q">Cosa hai sentito?</p>' + ask('a.' + m, 'heard', ['un bip lungo', 'tre bip corti', 'tutti e due', 'niente'], r.heard);
+        h += '<p class="q">Hai sentito la vibrazione?</p>' + ask('a.' + m, 'vib', ['sì', 'no'], r.vib);
+        h += '<p class="q">Se ascoltavi musica, si è fermata?</p>' + ask('a.' + m, 'music', ['sì', 'no', 'niente musica'], r.music);
+      }
+    }
+    h += '</section>';
+    /* b */
+    h += '<section class="card" aria-labelledby="pb"><h2 id="pb" class="ph">b · Dettatura</h2>';
+    if (!dictSettled) h += '<p class="res">Controllo se la dettatura dell’app è disponibile…</p>';
+    else if (!dict) h += '<p class="res">In questa vista la dettatura dell’app non c’è. Nell’app Android di Claude è normale: resta il microfono della tastiera.</p>';
+    else h += '<button type="button" class="btn2" data-a="dict" aria-pressed="' + !!A.ui.dictOn + '">' + (A.ui.dictOn ? 'Ferma la dettatura' : 'Detta una frase') + '</button>' + (b.err ? '<p class="res">La dettatura non è partita (' + esc(b.err) + ').</p>' : '');
+    h += '<label class="fld" for="dtext">Prova qui: detta con il pulsante sopra, oppure con il microfono della tastiera<textarea id="dtext" rows="3" placeholder="Per esempio: cavi occupati, faccio la crunch machine">' + esc(A.ui.dtext || '') + '</textarea></label>';
+    h += '<p class="q">Con che cosa sei riuscito a dettare?</p>' + ask('b', 'asked', ['pulsante dell’app', 'tastiera', 'nessuno dei due'], b.asked) + '</section>';
+    /* c */
+    h += '<section class="card" aria-labelledby="pc"><h2 id="pc" class="ph">c · Scritture ripetute nel foglio</h2><p class="pt">Scrivo cinque righe una alla volta, poi provo un doppione e una correzione. Conta quante volte Claude ti chiede il permesso.</p>';
+    h += '<button type="button" class="btn2" data-a="runc"' + (A.ui.cBusy ? ' disabled' : '') + '>' + (A.ui.cBusy ? 'Sto scrivendo…' : c ? 'Ripeti la prova' : 'Scrivi cinque righe di prova') + '</button>';
+    if (c) {
+      h += '<ol class="log">' + c.steps.map((s) => '<li>Riga ' + s.n + ': ' + (s.how === 'write' ? 'scritta in ' + sec1(s.ms) : 'non scritta (' + esc(s.phase + (s.code ? ', ' + s.code : '')) + ')') + '</li>').join('') + '</ol>';
+      if (c.done && c.dup !== undefined) h += '<p class="res">Doppione: ' + (c.dup === 'skip' ? 'riconosciuto, non riscritto.' : 'esito inatteso (' + esc(c.dup || 'nessuno') + ').') + ' Correzione: ' + (c.fix === 'update' ? 'riga aggiornata.' : 'esito inatteso (' + esc(c.fix || 'nessuno') + ').') + (c.verifyErr ? ' Verifica nel foglio non riuscita (' + esc(c.verifyErr) + ').' : ' Nel foglio: ' + c.count + ' righe, serie 2 a ' + C.fmtKg(c.kg2) + ' kg, ' + (c.dups ? c.dups + ' ID doppi.' : 'nessun ID doppio.')) + '</p>';
+      h += '<p class="q">Quante volte ti ha chiesto il permesso?</p>' + ask('c', 'asked', ['mai', 'una volta', 'più volte'], c.asked);
+    }
+    h += '</section>';
+    /* d */
+    h += '<section class="card" aria-labelledby="pd"><h2 id="pd" class="ph">d · Coda senza rete</h2><p class="pt"><strong>1.</strong> Attiva la modalità aereo e controlla che anche il Wi-Fi sia spento. <strong>2.</strong> Tocca il pulsante: ti dico subito se sei davvero senza rete. <strong>3.</strong> Quando te lo dico, riattiva la rete e aspetta: il resto lo faccio io.</p>';
+    h += '<button type="button" class="btn2" data-a="rund" data-v="1"' + ((d1 && !d1.doneAt) || A.ui.dBusy ? ' disabled' : '') + '>Registra tre serie finte</button><div id="d1live">' + dLive(d1, 1) + '</div>';
+    h += '<p class="pt"><strong>Facoltativa, con riavvio.</strong> Di nuovo senza rete, tocca il pulsante qui sotto, chiudi del tutto Claude dalle app recenti, riattiva la rete, riapri Claude e questa pagina.</p>';
+    h += '<button type="button" class="btn2" data-a="rund" data-v="2"' + ((d2 && !d2.doneAt) || A.ui.dBusy ? ' disabled' : '') + '>Registra due serie finte prima di chiudere</button><div id="d2live">' + dLive(d2, 2) + '</div>';
+    h += '</section>';
+    const sim = A.ui.sim || {};
+    h += '<section class="card" aria-labelledby="ps"><h2 id="ps" class="ph">Guasti finti</h2><p class="pt">Servono a Claude per provare la coda da solo, senza toccare la rete vera. Si spengono da soli quando chiudi l’app.</p>';
+    h += '<button type="button" class="btn2" data-a="simoff" aria-pressed="' + !!sim.off + '">' + (sim.off ? 'Rete finta SPENTA: tocca per riaccenderla' : 'Spegni la rete per finta') + '</button>';
+    h += '<button type="button" class="btn2" data-a="simlose">Perdi la risposta della prossima scrittura' + (sim.lose ? ' (armato: ' + sim.lose + ')' : '') + '</button></section>';
+    h += '<section class="card" aria-labelledby="pe"><h2 id="pe" class="ph">Esito da incollare in chat</h2><pre class="rep" id="rep">' + esc(reportText()) + '</pre><button type="button" class="cta" data-a="copy" id="cp">Copia esito</button></section>';
+    return h;
+  }
+  function dLive(r, part) {
+    if (A.ui.dMsg && A.ui.dPart === part) return '<p class="res">' + esc(A.ui.dMsg) + '</p>';
+    if (!r) return '';
+    const got = (r.acks || []).length;
+    if (!r.doneAt) return '<p class="res"><strong>Sei senza rete: ' + (r.n - got) + ' serie in coda sul telefono.</strong> ' + (part === 1 ? 'Ora togli la modalità aereo e aspetta senza toccare.' : 'Ora chiudi del tutto Claude, togli la modalità aereo, riapri Claude e torna qui.') + '</p>';
+    let t = 'Arrivate ' + got + ' su ' + r.n + (r.onlineAt ? ' in ' + sec1(r.doneAt - r.onlineAt) + ' dal ritorno della rete' : '') + '. ';
+    if (r.verifyErr) t += 'Non sono riuscito a rileggere il foglio (' + r.verifyErr + ').';
+    else if (r.count == null || (part === 1 && r.extra !== 'fatto')) t += 'Controllo il foglio, il doppione e la correzione…';
+    else t += 'Nel foglio: ' + r.count + ' righe, ' + (r.dups ? r.dups + ' ID doppi' : 'nessun ID doppio') + (part === 1 ? '. Doppione: ' + (r.dup === 'skip' ? 'riconosciuto, non riscritto' : r.dup) + '. Correzione: ' + (r.fix === 'update' ? 'stessa riga aggiornata' : r.fix) + '.' : '.');
+    const ok = part === 1 ? dOk(r) : r.count === r.n && r.dups === 0 && !r.verifyErr;
+    const fin = r.verifyErr || (r.count != null && (part !== 1 || r.extra === 'fatto'));
+    return '<p class="res">' + (fin ? '<strong>' + (ok ? 'Prova riuscita.' : 'Prova non riuscita.') + '</strong> ' : '') + esc(t) + '</p>';
+  }
+  function renderProveLive() { for (const k of ['d1', 'd2']) { const el = $('#' + k + 'live'); if (el) el.innerHTML = dLive(A.prove[k], k === 'd1' ? 1 : 2); } const rep = $('#rep'); if (rep) rep.textContent = reportText(); }
+
+  function render() {
+    const D = A.data[sheetId()];
+    if (D && D.scheda.lettere.length) {
+      if (D.scheda.lettere.indexOf(A.sel.lettera) < 0) A.sel.lettera = C.nextLetter(D.scheda.lettere, seduteNote(sheetId()));
+      const sedi = Object.keys(D.scheda.sedute[A.sel.lettera].sedi);
+      if (sedi.indexOf(A.sel.sede) < 0) A.sel.sede = sedi.indexOf('palestra') >= 0 ? 'palestra' : sedi[0];
+    }
+    if ((A.view === 'seduta' || A.view === 'fine') && !A.ses) A.view = 'home';
+    if (A.view === 'seduta' && !A.ui.ed) resetEd();
+    if (A.view === 'fine' && !A.ui.fin) A.ui.fin = { stato: A.ses.esercizi.every(complete) ? 'completa' : 'parziale', fatica: null, stretching: false, nota: '', scelte: {} };
+    const app = $('#app');
+    app.className = 'app v-' + A.view;
+    app.innerHTML = A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : vHome();
+    updGo(); tick();
+  }
+  function updGo() { const g = $('#go'); if (!g || !A.ui.ed) return; const kg = C.num(A.ui.ed.kg), rip = C.num(A.ui.ed.rip); g.disabled = !(kg != null && kg >= 0 && rip != null && rip >= 0 && rip === Math.round(rip)); }
+
+  /* ---------- gesti ---------- */
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.id === 'kg' && A.ui.ed) A.ui.ed.kg = t.value; else if (t.id === 'rip' && A.ui.ed) A.ui.ed.rip = t.value;
+    else if (t.id === 'fnota' && A.ui.fin) A.ui.fin.nota = t.value; else if (t.id === 'str' && A.ui.fin) A.ui.fin.stretching = t.checked;
+    else if (t.id === 'dtext') A.ui.dtext = t.value; else if (t.id === 'altro') A.ui.altro = t.value; else if (t.id === 'ric') A.ui.ricorda = t.checked;
+    updGo();
+  });
+  document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; });
+  document.addEventListener('click', (e) => {
+    /* Ogni tocco su un comando durante la seduta si conta: serve a verificare il criterio dei 30 tocchi senza contarli a mano. */
+    const hit = e.target.closest('button,input,textarea');
+    if (A.ses && A.ses.diag && hit && !hit.disabled) { A.ses.diag.taps += 1; if ((hit.dataset.a === 'set' || hit.dataset.a === 'marg') && scrollY > 4) A.ses.diag.scrolled += 1; }
+    const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+    const a = b.dataset.a, v = b.dataset.v;
+    if (a === 'dict') { toggleDict(); return; }
+    if (a === 'retry' && SOLO && window.v3Google.needsUser()) { window.v3Google.signIn(); return; }
+    if (a === 'retry') { (async () => { if (A.readNeed || A.readError || !A.data[sheetId()]) await refresh(); sync.flush('user'); renderStatus(); })(); }
+    else if (a === 'target') { if (!A.ses && SHEETS[v]) { A.target = v; A.readError = ''; A.readNeed = ''; A.closed = null; save(); render(); refresh(); } }
+    else if (a === 'pick') { A.sel.lettera = v; save(); render(); }
+    else if (a === 'altra') { A.ui.altra = true; render(); }
+    else if (a === 'marg') setMargin(v);
+    else if (a === 'margopen') { A.ui.margOpen = true; render(); }
+    else if (a === 'plus30') moreRest();
+    else if (a === 'void') voidSet(+b.dataset.k);
+    else if (a === 'dopo') { const s = A.ses, nx = nextOpen(s.cur); s.esercizi[s.cur].dopo = true; if (nx >= 0) s.cur = nx; resetEd(); save(); render(); scrollTo(0, 0); }
+    else if (a === 'prop') { const f = A.ui.fin; f.scelte[b.dataset.k] = f.scelte[b.dataset.k] === v ? '' : v; render(); }
+    else if (a === 'sede') { A.sel.sede = v; save(); render(); }
+    else if (a === 'start') {
+      /* Nell'app staccata l'accesso a Google dura un'ora: se ne resta poca si rinnova prima di iniziare, così non scade a metà seduta. */
+      const g = SOLO ? window.v3Google : null;
+      if (g && g.expiresIn() < 50 * 60000 && !A.ui.renewing) {
+        A.ui.renewing = true;
+        try { localStorage.setItem(LS + '-autostart', A.sel.lettera + '|' + A.sel.sede); } catch (e2) { /* si parte lo stesso */ }
+        g.renew().then(() => { A.ui.renewing = false; try { localStorage.removeItem(LS + '-autostart'); } catch (e2) { /* niente */ } startSession(); });
+      } else if (!A.ui.renewing) startSession();
+    }
+    else if (a === 'resume') { A.view = 'seduta'; A.ui.fin = null; if (!A.ui.ed) resetEd(); render(); scrollTo(0, 0); keepAwake(false); }
+    else if (a === 'home') { A.view = 'home'; A.ui.swap = false; A.ui.altra = false; render(); scrollTo(0, 0); if (!A.ses) releaseAwake(); }
+    else if (a === 'reread') refresh();
+    else if (a === 'prove') { A.view = 'prove'; render(); scrollTo(0, 0); }
+    else if (a === 'goto') { A.ses.cur = +b.dataset.i; resetEd(); save(); render(); scrollTo(0, 0); }
+    else if (a === 'swap') { A.ui.swap = true; A.ui.ricorda = false; render(); }
+    else if (a === 'swapx') { A.ui.swap = false; render(); }
+    else if (a === 'var' || a === 'altro') {
+      const ex = A.ses.esercizi[A.ses.cur], name = a === 'var' ? v : (A.ui.altro || '').replace(/\s+/g, ' ').trim();
+      if (a === 'altro' && !name) return;
+      ex.variante = name; ex.ricorda = !!A.ui.ricorda && !!name && C.normVar(name) !== C.normVar(ex.def.varDef); ex.dopo = false; bersaglio(ex);
+      A.ui.altro = ''; A.ui.ricorda = false; resetEd(); save(); render();
+    }
+    else if (a === 'risc') { const ex = A.ses.esercizi[A.ses.cur], on = !A.ui.ed.risc, p = proposal(ex, on); A.ui.ed = { kg: p.kg == null ? '' : C.fmtKg(p.kg), rip: p.rip == null ? '' : String(p.rip), risc: on, edit: null }; render(); }
+    else if (a === 'kg-' || a === 'kg+') { const ex = A.ses.esercizi[A.ses.cur], st = C.stepOf(ex.def, C.unitOf(ex.def, ex.variante)), cur = C.num(A.ui.ed.kg) || 0; A.ui.ed.kg = C.fmtKg(Math.max(0, cur + (a === 'kg+' ? st : -st))); const i = $('#kg'); if (i) i.value = A.ui.ed.kg; updGo(); }
+    else if (a === 'rip-' || a === 'rip+') { const ex = A.ses.esercizi[A.ses.cur], cur = C.num(A.ui.ed.rip); A.ui.ed.rip = String(Math.max(0, cur == null ? ex.def.ripMin || 1 : cur + (a === 'rip+' ? 1 : -1))); const i = $('#rip'); if (i) i.value = A.ui.ed.rip; updGo(); }
+    else if (a === 'set') doSet();
+    else if (a === 'edit') { const x = A.ses.esercizi[A.ses.cur].sets[+b.dataset.k]; if (x) { A.ui.ed = { kg: C.fmtKg(x.kg), rip: String(x.rip), risc: false, edit: +b.dataset.k }; render(); } }
+    else if (a === 'cancel') { resetEd(); render(); }
+    else if (a === 'fine') { A.view = 'fine'; A.ui.fin = null; render(); scrollTo(0, 0); }
+    else if (a === 'stato') { A.ui.fin.stato = v; render(); }
+    else if (a === 'fat') { A.ui.fin.fatica = A.ui.fin.fatica === +v ? null : +v; render(); }
+    else if (a === 'close') closeSession();
+    else if (a === 'discard') { if (A.ses && !A.ses.esercizi.some((x) => x.sets.some((y) => !y.void))) { A.ses = null; A.ui.fin = null; A.view = 'home'; cancelBeeps(); save(); render(); scrollTo(0, 0); releaseAwake(); } }
+    else if (a === 'awake') { keepAwake(true).then((r) => { A.prove.a = A.prove.a || {}; A.prove.a.wake = r.wake; A.prove.a.video = r.video; save(); render(); }); }
+    else if (a === 'rest') startRest(v);
+    else if (a === 'simoff') { A.ui.sim = A.ui.sim || {}; A.ui.sim.off = !A.ui.sim.off; render(); if (!A.ui.sim.off) sync.flush('user'); }
+    else if (a === 'simlose') { A.ui.sim = A.ui.sim || {}; A.ui.sim.lose = (A.ui.sim.lose || 0) + 1; render(); }
+    else if (a === 'runc') runC();
+    else if (a === 'rund') runD(+v);
+    else if (a === 'ans') {
+      const path = b.dataset.k.split('.'); let o = A.prove[path[0]] || (A.prove[path[0]] = {}); if (path[1]) o = o[path[1]] || (o[path[1]] = {});
+      o[b.dataset.f] = o[b.dataset.f] === v ? '' : v; save();
+      for (const x of b.parentNode.querySelectorAll('button')) x.setAttribute('aria-pressed', String(x.dataset.v === o[b.dataset.f]));
+      const rep = $('#rep'); if (rep) rep.textContent = reportText();
+    }
+    else if (a === 'copy') {
+      const txt = reportText();
+      const done = () => { b.textContent = 'Copiato: incollalo in chat'; };
+      const fallback = () => { const el = $('#rep'), r = document.createRange(); r.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = 'Testo selezionato: tieni premuto e copia'; };
+      try { navigator.clipboard.writeText(txt).then(done, fallback); } catch (err) { fallback(); }
+    }
+  });
+  /* La dettatura va avviata nello stesso gesto, senza attese prima. */
+  function toggleDict() {
+    if (!dict) return;
+    A.prove.b = A.prove.b || {};
+    if (A.ui.dictOn) { dict.stop().catch(() => {}); return; }
+    A.prove.b.err = '';
+    dict.start().catch((e) => { A.prove.b.err = (e && e.code) || 'errore'; A.ui.dictOn = false; save(); if (A.view === 'prove') render(); });
+  }
+  function wireDict() {
+    dict.onState((e) => { A.ui.dictOn = e.state !== 'idle'; A.prove.b = A.prove.b || {}; if (e.state === 'idle' && e.reason && e.reason !== 'stopped' && e.reason !== 'viewer_stopped') A.prove.b.err = e.reason; if (A.view === 'prove') render(); });
+    dict.onFinal((e) => { const add = e.text || ''; A.ui.dtext = (A.ui.dtext || '') + (A.ui.dtext ? add : add.replace(/^\s+/, '')); A.prove.b = A.prove.b || {}; A.prove.b.chars = (A.prove.b.chars || 0) + add.trim().length; save(); const t = $('#dtext'); if (t) t.value = A.ui.dtext; });
+  }
+
+  /* ---------- avvio ---------- */
+  /* La rete che torna o che cade: l'evento del browser, e in più un controllo a ogni battito perché l'evento non sempre arriva. */
+  let wasOnline = online();
+  function netCheck() {
+    const on = online(); if (on === wasOnline) return; wasOnline = on;
+    if (on) { for (const k of ['d1', 'd2']) { const r = A.prove[k]; if (r && !r.doneAt && !r.onlineAt) r.onlineAt = Date.now(); } renderStatus(); (async () => { if (!A.data[sheetId()] || A.readError) await refresh(); autoKick(); })(); }
+    else { renderStatus(); if (A.queue.length) sync.flush('auto'); }
+  }
+  window.addEventListener('online', netCheck);
+  window.addEventListener('offline', netCheck);
+  document.addEventListener('visibilitychange', () => {
+    const r = A.prove.a && A.prove.a.off;
+    if (document.hidden) { if (r && !r.hiddenAt && A.ui.rest === 'off') r.hiddenAt = Date.now(); return; }
+    if (r && r.hiddenAt && !r.visibleAt) { r.visibleAt = Date.now(); save(); }
+    if (wlWanted && !wl) keepAwake(false);
+    tick(); autoKick();
+  });
+  setInterval(tick, 250);
+
+  function init() {
+    load();
+    sync = C.makeSync({ io, queue: () => A.queue, mem: () => A.mem, save, now: Date.now, isOnline: online, setTimer: (f, ms) => setTimeout(f, ms), clearTimer: (t) => clearTimeout(t), onState, onAck });
+    if (A.ses) A.view = 'seduta';
+    render();
+    /* Rientro dal rinnovo dell'accesso chiesto con «Inizia»: la seduta parte da sola. */
+    try {
+      const auto = localStorage.getItem(LS + '-autostart');
+      if (auto) { localStorage.removeItem(LS + '-autostart'); const p = auto.split('|'), D = A.data[sheetId()]; if (!A.ses && D && D.scheda.sedute[p[0]] && (D.scheda.sedute[p[0]].sedi[p[1]] || []).length) { A.sel.lettera = p[0]; A.sel.sede = p[1]; startSession(); } }
+    } catch (e) { /* si resta nella schermata iniziale */ }
+    mcpWait = (async () => { try { mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { mcp = null; } mcpSettled = true; })();
+    mcpWait.then(async () => { renderStatus(); await refresh(); autoKick(); });
+    initDb();
+    (async () => { try { dict = window.claude && window.claude.use ? await window.claude.use('dictation') : null; } catch (e) { dict = null; } dictSettled = true; if (dict) { try { wireDict(); } catch (e) { dict = null; } } if (A.view === 'prove') render(); })();
+  }
+  window.__v3 = { A, reportText, pushDiag, get sync() { return sync; } };
+  init();
+})();
+
+</script>
+<script>if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); }); }</script>
+</body>
+</html>
