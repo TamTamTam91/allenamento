@@ -791,14 +791,24 @@ const Core = (() => {
   };
 
   /* SCARICO · dopo due sedute di calo sullo stesso esercizio, o 5 settimane dall'ultimo scarico, si propone una settimana
-     con un terzo di serie in meno. Il calo si misura sulle serie previste: chili per ripetizioni (solo ripetizioni a corpo libero). */
+     con un terzo di serie in meno. Il calo si misura sulle serie previste: stesso carico con meno ripetizioni, oppure carico più basso. */
   R.resa = (sets, n) => valide(sets).slice(0, n).reduce((t, s) => t + (s.kg > 0 ? s.kg * s.rip : s.rip), 0);
+  /* Confronto tra due sedute dello stesso esercizio, sulle serie previste: -1 calo, 0 pari o non valutabile, 1 meglio.
+     Salire di carico con meno ripetizioni è un progresso, non un calo. Un esercizio lasciato a metà non si valuta. */
+  R.confronto = (oggi, prima, n) => {
+    const a = valide(oggi).slice(0, n), b = valide(prima).slice(0, n);
+    if (!b.length || a.length < Math.min(n, b.length)) return 0;
+    const top = (x) => Math.max.apply(null, x.map((s) => s.kg)), Wa = top(a), Wb = top(b);
+    if (Wa !== Wb) return Wa > Wb ? 1 : -1;
+    const rip = (x, W) => x.filter((s) => s.kg === W).reduce((t, s) => t + s.rip, 0), ra = rip(a, Wa), rb = rip(b, Wb);
+    return ra < rb ? -1 : ra > rb ? 1 : 0;
+  };
   R.cali = (storia, n) => {
     /* storia: sedute di quell'esercizio e variante, dalla più vecchia a oggi: [{data, sets}] */
     let k = 0;
     for (let i = storia.length - 1; i > 0; i--) {
       if (R.giorni(storia[i - 1].data, storia[i].data) > K.PAUSA_GIORNI) break;
-      if (R.resa(storia[i].sets, n) < R.resa(storia[i - 1].sets, n)) k++; else break;
+      if (R.confronto(storia[i].sets, storia[i - 1].sets, n) < 0) k++; else break;
     }
     return k;
   };
@@ -861,7 +871,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'fase 1 · build 7';
+  const BUILD = 'fase 1 · build 8';
   /* Vero nell'app staccata da Claude (stessa pagina, con Google al posto del connettore). */
   const SOLO = !!window.v3Google;
   const SHEETS = {
