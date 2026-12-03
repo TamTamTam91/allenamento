@@ -209,6 +209,82 @@ fieldset{border:0}
 .v-fine .cta{position:sticky;bottom:10px;z-index:2;box-shadow:0 0 0 10px var(--bg),0 -18px 16px 0 rgba(14,15,17,.9)}
 .nosleep{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 @media (prefers-reduced-motion:no-preference){.cta,.btn2,.seg button{transition:background-color .12s,color .12s}}
+
+/* fasi 2 e 3: cibo, peso, progressi */
+.app.has-nav{padding-bottom:104px}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:4;background:rgba(14,15,17,.97);border-top:1px solid var(--line2);padding:6px 12px calc(8px + env(safe-area-inset-bottom))}
+.nav div{max-width:480px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.nav button{min-height:52px;border:0;border-radius:12px;background:transparent;color:var(--mut);font-size:15px;font-weight:600}
+.nav button[aria-current=page]{background:var(--s1);color:var(--ink)}
+.rows li{border-bottom:1px solid var(--line2)}
+.orow .om .n{font-size:21px;color:var(--ink)}
+.amb{color:var(--amber)!important}
+.mt{font-size:15px;color:var(--mut)}
+.mac{gap:14px}
+.mh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:15px;font-weight:500}
+.mvv{margin-top:2px}
+.mv{font-size:30px;font-weight:600;line-height:1}
+.kc{font-size:22px;font-weight:600;color:var(--ink)}
+.bar{height:8px;border-radius:4px;background:var(--s2);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:4px;background:var(--ink)}
+.bar i.over,.vb i.over{background:var(--amber)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{display:flex;align-items:baseline;gap:8px;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--edge);background:transparent;font-size:15px;text-align:left}
+.chip small{font-size:17px;color:var(--mut)}
+.meals{margin-top:4px}
+.meals li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.mi{flex:1;display:flex;flex-direction:column;gap:2px}
+.mn{font-size:16px;font-weight:500;line-height:1.25}
+.mm{font-size:19px;color:var(--ink)}
+.mf{font-size:13px;color:var(--mut2)}
+.obs{display:flex;flex-direction:column;gap:6px}
+.ob{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:2px 2px 2px 12px;border-radius:14px;background:var(--bg)}
+.obn{font-size:15px;color:var(--mut)}
+.obc{display:flex;align-items:center;gap:2px}
+.obc button{width:48px;height:48px;border:0;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center}
+.obc .n{min-width:52px;text-align:center;font-size:28px;font-weight:600}
+.mgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.mgrid.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mfld{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:14px;background:var(--s2);font-size:14px;color:var(--mut)}
+.card .mfld{background:var(--bg)}
+.mfld input{width:100%;padding:0;border:0;outline:none;background:transparent;font-size:30px;font-weight:600;line-height:1.1;color:var(--ink)}
+.mfld input::placeholder{color:var(--mut2)}
+.mfld:focus-within{box-shadow:inset 0 0 0 1.5px var(--lime)}
+.voci li{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line2)}
+.vi{flex:1;display:flex;flex-direction:column;gap:2px}
+.vn{font-size:15px;font-weight:500;line-height:1.25}
+.vm{font-size:17px;color:var(--mut)}
+.vq{display:flex;align-items:center}
+.vq button{width:44px;height:44px;border:0;border-radius:10px;background:transparent;display:flex;align-items:center;justify-content:center}
+.vq .n{min-width:58px;text-align:center;font-size:20px;font-weight:600}
+.tot{font-size:26px;font-weight:600}
+.kbars{position:relative;height:150px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end}
+.kb{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.kbv{width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:var(--mut2)}
+.kb.oggi .kbv{background:var(--ink)}
+.kbl{height:20px;font-size:13px;color:var(--mut)}
+.kline{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ink);pointer-events:none}
+.card .tiles div{background:var(--s2)}
+.tiles.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tiles.four dd{font-size:28px}
+.spark{display:block;width:100%;height:84px}
+.spark .sd{fill:var(--mut2)}
+.sl2{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.mini{flex:none;width:64px;height:26px}
+.wks li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line2);font-size:15px}
+.wks .n{font-size:20px;font-weight:600}
+.vol li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 48px;gap:10px;align-items:center;min-height:34px;font-size:15px}
+.vb{position:relative;height:10px;border-radius:5px;background:var(--s2)}
+.vb i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ink)}
+.vb b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--mut)}
+.vv{font-size:20px;font-weight:600;text-align:right}
+.vv small{font-size:15px;color:var(--mut);font-weight:500}
+.car li{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 0;border-bottom:1px solid var(--line2)}
+.car li.cs{min-height:0;padding:10px 0 2px;border:0;font-size:14px;font-weight:600;color:var(--mut)}
+.cn{flex:1;display:flex;flex-direction:column;gap:1px;font-size:16px;font-weight:500;line-height:1.25}
+.cn small{font-size:14px;font-weight:400;color:var(--mut)}
+.cb{font-size:22px;font-weight:600;white-space:nowrap}
+.seg.four button{font-size:14px;padding:4px 2px}
 </style>
 </head>
 <body>
@@ -404,7 +480,7 @@ const Core = (() => {
         varDef: varianti.length ? varianti[0].nome : '', varianti,
         serie: Math.max(1, C.num(r.get('Serie')) || 1), ripMin: C.num(r.get('Rip min')), ripMax: C.num(r.get('Rip max')),
         margine: r.get('Margine'), pausa: C.num(r.get('Pausa (s)')) || 90, unita, passo: C.num(r.get('Passo kg')),
-        perLato: /^s/i.test(r.get('Per lato')), nota: r.get('Nota tecnica'), dal: C.isoDate(r.get('Attiva dal')), nomeSeduta: r.get('Nome seduta')
+        perLato: /^s/i.test(r.get('Per lato')), nota: r.get('Nota tecnica'), muscoli: C.parseMuscoli(r.get('Muscoli')), dal: C.isoDate(r.get('Attiva dal')), nomeSeduta: r.get('Nome seduta')
       });
     }
     const valide = all.filter((e) => !e.dal || e.dal <= todayIso);
@@ -693,6 +769,120 @@ const Core = (() => {
     return { tone: 'busy', text: 'Collegamento al foglio…' };
   };
 
+
+  /* ---------- Cibo, peso, obiettivi e misure (fase 2) ----------
+     Stesse regole delle serie: ogni riga ha un «ID riga» in fondo, così la coda non crea doppioni e una correzione riscrive la stessa riga. */
+  C.TABS.Macro = { cols: ['Data', 'Pasto', 'Descrizione', 'Proteine (g)', 'Carboidrati (g)', 'Grassi (g)', 'kcal', 'Fonte', 'ID riga'], key: 8, last: 'I' };
+  C.TABS.Peso = { cols: ['Data', 'Peso (kg)', 'Massa grassa (%)', 'Nota', 'ID riga'], key: 4, last: 'E' };
+  C.TABS.Obiettivi = { cols: ['Dal', 'Proteine', 'Carboidrati', 'Grassi', 'kcal', 'Nota', 'ID riga'], key: 6, last: 'G' };
+  C.TABS.Misure = { cols: ['Data', 'Vita', 'Petto', 'Braccio', 'Coscia', 'Foto (link Drive)', 'Nota', 'ID riga'], key: 7, last: 'H' };
+  C.TABS_EXTRA = ['Macro', 'Peso', 'Obiettivi', 'Misure'];
+  C.kcal = (p, c, g) => Math.round(4 * (p || 0) + 4 * (c || 0) + 9 * (g || 0));
+  C.fmtInt = (n) => { const s = String(Math.round(n || 0)); return s.length > 3 ? s.slice(0, -3) + '.' + s.slice(-3) : s; };
+  C.shiftDay = (iso, n) => { const p = String(iso).split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)); return d.getUTCFullYear() + '-' + C.pad2(d.getUTCMonth() + 1) + '-' + C.pad2(d.getUTCDate()); };
+  C.lunedi = (iso) => { const p = String(iso).split('-'), dow = (new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay() + 6) % 7; return C.shiftDay(iso, -dow); };
+  /* Un pasto tolto resta nel foglio senza macro, con la descrizione che inizia per «annullato». */
+  C.parseMacro = (values) => {
+    const t = C.table(values), rows = [];
+    for (const r of t.rows) {
+      const descr = r.get('Descrizione'), p = C.num(r.get('Proteine (g)')), c = C.num(r.get('Carboidrati (g)')), g = C.num(r.get('Grassi (g)'));
+      const annullato = /^annullat/i.test(descr) && p == null && c == null && g == null;
+      if (annullato) continue;
+      const k = C.num(r.get('kcal'));
+      rows.push({ row: r.row, data: C.isoDate(r.get('Data')), pasto: r.get('Pasto'), descr, p: p || 0, c: c || 0, g: g || 0, kcal: k != null ? k : C.kcal(p, c, g), fonte: r.get('Fonte'), id: r.get('ID riga') });
+    }
+    return rows;
+  };
+  /* Una pesata al giorno: se nel foglio ce ne sono due, vale l'ultima riga. */
+  C.parsePeso = (values) => {
+    const t = C.table(values), by = new Map();
+    for (const r of t.rows) { const data = C.isoDate(r.get('Data')), kg = C.num(r.get('Peso (kg)')); if (!data || kg == null) continue; by.set(data, { row: r.row, data, kg, bf: C.num(r.get('Massa grassa (%)')), nota: r.get('Nota'), id: r.get('ID riga') }); }
+    return [...by.values()].sort((a, b) => (a.data < b.data ? -1 : 1));
+  };
+  C.parseMisure = (values) => {
+    const t = C.table(values), rows = [];
+    for (const r of t.rows) { const data = C.isoDate(r.get('Data')); if (!data) continue; rows.push({ row: r.row, data, vita: C.num(r.get('Vita')), petto: C.num(r.get('Petto')), braccio: C.num(r.get('Braccio')), coscia: C.num(r.get('Coscia')), nota: r.get('Nota'), id: r.get('ID riga') }); }
+    return rows.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.row - b.row));
+  };
+  const n1 = (v) => (v == null || v === '' ? '' : Math.round(v * 10) / 10);
+  C.macroRow = (m) => [m.data, C.txt(m.pasto), C.txt(m.descr), m.void ? '' : n1(m.p), m.void ? '' : n1(m.c), m.void ? '' : n1(m.g), m.void ? '' : C.kcal(m.p, m.c, m.g), C.txt(m.fonte || ''), C.txt(m.id)];
+  C.pesoRow = (x) => [x.data, n1(x.kg), n1(x.bf), C.txt(x.nota || ''), C.txt(x.id)];
+  C.obiettiviRow = (o) => [o.dal, o.p, o.c, o.g, C.kcal(o.p, o.c, o.g), C.txt(o.nota || ''), C.txt(o.id)];
+  C.misureRow = (m) => [m.data, n1(m.vita), n1(m.petto), n1(m.braccio), n1(m.coscia), '', C.txt(m.nota || ''), C.txt(m.id)];
+  /* La colonna «Muscoli» della scheda: «Quadricipiti | Glutei». */
+  C.parseMuscoli = (s) => String(s || '').split('|').map((x) => x.trim()).filter(Boolean);
+
+  /* ---------- Progressi (fase 3): solo calcoli sui dati del foglio ---------- */
+  const P = {};
+  const media = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  /* Media del peso sui `giorni` che finiscono a `fine` (compreso). */
+  P.mediaPeso = (pesi, fine, giorni) => { const da = C.shiftDay(fine, -(giorni - 1)), xs = pesi.filter((p) => p.data >= da && p.data <= fine).map((p) => p.kg); return xs.length ? { kg: media(xs), n: xs.length } : null; };
+  /* Andamento: media degli ultimi 7 giorni contro i 7 prima. Serve almeno qualche pesata in entrambe le settimane. */
+  P.andamento = (pesi, oggi) => {
+    const a = P.mediaPeso(pesi, oggi, 7), b = P.mediaPeso(pesi, C.shiftDay(oggi, -7), 7);
+    return { m7: a, prima: b, sett: a && b && a.n >= 3 && b.n >= 3 ? a.kg - b.kg : null, ultimo: pesi.length ? pesi[pesi.length - 1] : null };
+  };
+  P.giorniCibo = (macro, oggi, n) => {
+    const out = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = C.shiftDay(oggi, -i), xs = macro.filter((m) => m.data === d);
+      out.push({ data: d, pasti: xs.length, p: xs.reduce((a, m) => a + m.p, 0), c: xs.reduce((a, m) => a + m.c, 0), g: xs.reduce((a, m) => a + m.g, 0), kcal: xs.reduce((a, m) => a + m.kcal, 0) });
+    }
+    return out;
+  };
+  /* I pasti che ripeti: stessa descrizione, presi con le macro dell'ultima volta. Esclusi quelli già mangiati oggi. */
+  P.soliti = (macro, oggi, max) => {
+    const m = new Map();
+    for (const x of macro) {
+      if (!x.descr || x.data > oggi) continue;
+      const k = x.descr.trim().toLowerCase(), o = m.get(k) || { n: 0, last: null, oggi: false };
+      o.n += 1; if (!o.last || x.data >= o.last.data) o.last = x; if (x.data === oggi) o.oggi = true; m.set(k, o);
+    }
+    return [...m.values()].filter((o) => !o.oggi).sort((a, b) => b.n - a.n || (a.last.data < b.last.data ? 1 : -1)).slice(0, max || 6).map((o) => o.last);
+  };
+  const ORD_MUSCOLI = ['Petto', 'Dorso', 'Spalle', 'Trapezi', 'Bicipiti', 'Tricipiti', 'Quadricipiti', 'Femorali', 'Glutei', 'Interno ed esterno coscia', 'Polpacci', 'Addome'];
+  const valida = (r) => !r.risc && !r.annullata && (r.kg != null || r.rip != null);
+  /* Serie allenanti per gruppo muscolare nella settimana di `oggi`, contro quelle di un giro A/B/C della scheda.
+     Per il giro si usa la sede dell'ultima seduta di ogni lettera (palestra se non c'è). */
+  P.volume = (serie, scheda, sedute, oggi) => {
+    const lun = C.lunedi(oggi), dom = C.shiftDay(lun, 6), fatte = {}, piano = {}, byId = new Map(scheda.esercizi.map((e) => [e.id, e]));
+    for (const r of serie) { if (!valida(r) || r.data < lun || r.data > dom) continue; const e = byId.get(r.exId); if (!e) continue; for (const mu of e.muscoli || []) fatte[mu] = (fatte[mu] || 0) + 1; }
+    for (const L of scheda.lettere) {
+      const s = scheda.sedute[L]; let sede = '';
+      for (let i = sedute.length - 1; i >= 0; i--) if (sedute[i].seduta === L) { sede = sedute[i].sede; break; }
+      if (!s.sedi[sede]) sede = s.sedi.palestra ? 'palestra' : Object.keys(s.sedi)[0];
+      for (const e of s.sedi[sede] || []) for (const mu of e.muscoli || []) piano[mu] = (piano[mu] || 0) + e.serie;
+    }
+    const nomi = Object.keys(Object.assign({}, piano, fatte)).sort((a, b) => { const i = ORD_MUSCOLI.indexOf(a), j = ORD_MUSCOLI.indexOf(b); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || (a < b ? -1 : 1); });
+    return { lun, dom, righe: nomi.map((n) => ({ nome: n, fatte: fatte[n] || 0, piano: piano[n] || 0 })) };
+  };
+  /* Carichi: per ogni esercizio, variante e sede, la serie migliore di ogni seduta (ripetizioni massime stimate con Epley). */
+  P.e1 = (kg, rip) => (kg > 0 ? kg * (1 + rip / 30) : rip);
+  P.carichi = (serie, scheda) => {
+    const byId = new Map(scheda.esercizi.map((e) => [e.id, e])), gr = new Map();
+    for (const r of serie) {
+      if (!valida(r) || r.kg == null || r.rip == null || !r.exId) continue;
+      const e = byId.get(r.exId), v = C.normVar(r.variante) || C.normVar(e ? e.varDef : ''), k = r.exId + '|' + r.sede + '|' + v;
+      const o = gr.get(k) || { exId: r.exId, sede: r.sede, ordine: e ? e.seduta + String(e.ordine).padStart(2, '0') : 'Z', nome: (r.variante ? r.variante.replace(/\s*\([^)]*\)/g, '').trim() : '') || (e && (e.varDef || e.nome)) || r.esercizio, sedute: new Map() };
+      const sk = r.idSeduta || r.data, s = o.sedute.get(sk) || { data: r.data, best: null };
+      const x = { kg: r.kg, rip: r.rip, e1: P.e1(r.kg, r.rip) };
+      if (!s.best || x.e1 > s.best.e1) s.best = x;
+      o.sedute.set(sk, s); gr.set(k, o);
+    }
+    return [...gr.values()].map((o) => {
+      const punti = [...o.sedute.values()].sort((a, b) => (a.data < b.data ? -1 : 1)), u = punti[punti.length - 1], pr = punti.length > 1 ? punti[punti.length - 2] : null;
+      let delta = '';
+      if (pr) delta = u.best.kg !== pr.best.kg ? (u.best.kg > pr.best.kg ? '+' : '−') + C.fmtKg(Math.abs(u.best.kg - pr.best.kg)) + ' kg' : u.best.rip !== pr.best.rip ? (u.best.rip > pr.best.rip ? '+' : '−') + Math.abs(u.best.rip - pr.best.rip) + ' rip.' : 'uguale';
+      return { nome: o.nome, sede: o.sede, ordine: o.ordine, ultimo: u, delta, punti: punti.map((p) => ({ data: p.data, e1: p.best.e1 })) };
+    }).sort((a, b) => (a.sede < b.sede ? 1 : a.sede > b.sede ? -1 : a.ordine < b.ordine ? -1 : 1));
+  };
+  P.settimaneSedute = (sedute, oggi, n) => {
+    const out = [], lun = C.lunedi(oggi);
+    for (let i = n - 1; i >= 0; i--) { const a = C.shiftDay(lun, -7 * i), b = C.shiftDay(a, 6), xs = sedute.filter((s) => s.data >= a && s.data <= b); out.push({ lun: a, n: xs.length, min: xs.reduce((t, s) => t + (s.durata || 0), 0), lettere: xs.map((s) => s.seduta).join(' ') }); }
+    return out;
+  };
+  C.prog = P;
+
   return C;
 })();
 
@@ -861,6 +1051,42 @@ const Core = (() => {
     return null;
   };
 
+
+  /* CIBO · obiettivi di partenza e revisione ogni due settimane, solo dal peso e dalle macro del foglio.
+     Fonti del progetto: Helms (Pyramid: Nutrition), Iraki e colleghi 2019. Per aumentare la massa con poco grasso:
+     proteine circa 2 g per kg, grassi circa 1 g per kg, il resto carboidrati; aumento di peso di circa 0,25 kg a settimana.
+     Il coach propone, Giacomo decide: niente cambia senza il suo tocco. */
+  Object.assign(K, {
+    PROTEINE_KG: 2.0,     /* g di proteine per kg di peso */
+    GRASSI_KG: 1.1,       /* g di grassi per kg */
+    KCAL_KG: 41,          /* kcal di partenza per kg: si corregge con il peso */
+    RITMO: 0.25,          /* kg a settimana voluti */
+    RITMO_MIN: 0.1,       /* sotto: più carboidrati */
+    RITMO_MAX: 0.45,      /* sopra: meno carboidrati */
+    PIU_CARBO: 40,        /* g di carboidrati in più al giorno (circa 160 kcal) */
+    MENO_CARBO: 30,       /* g in meno (circa 120 kcal) */
+    GIORNI_REVISIONE: 14, /* tra due cambi di obiettivi */
+    GIORNI_SEGNATI: 5     /* giorni su 7 con i pasti segnati per giudicare */
+  });
+  const tondo = (x, p) => Math.round(x / p) * p;
+  R.obiettiviPartenza = (kg) => {
+    const p = tondo(kg * K.PROTEINE_KG, 5), g = tondo(kg * K.GRASSI_KG, 5), kcal = tondo(kg * K.KCAL_KG, 50), c = Math.max(100, tondo((kcal - 4 * p - 9 * g) / 4, 5));
+    return { p, c, g, kcal: C.kcal(p, c, g), perche: 'Proteine ' + K.PROTEINE_KG.toString().replace('.', ',') + ' g per kg, grassi circa 1 g per kg, il resto carboidrati: circa ' + C.fmtInt(C.kcal(p, c, g)) + ' kcal. Si corregge ogni due settimane guardando la media del peso.' };
+  };
+  /* Revisione: { tipo: 'su'|'giu'|'mangia'|'ok'|'presto', testo, c (nuovi carboidrati) }. */
+  R.revisioneCibo = (o) => {
+    const ob = o.obiettivi, a = o.andamento, gg = o.giorni.filter((d) => d.pasti > 0);
+    if (!ob) return null;
+    if (ob.dal && R.giorni(ob.dal, o.oggi) < K.GIORNI_REVISIONE) return { tipo: 'presto', testo: 'Obiettivi in vigore dal ' + C.dayIt(ob.dal) + ': la prossima revisione è dal ' + C.dayIt(C.shiftDay(ob.dal, K.GIORNI_REVISIONE)) + '.' };
+    if (a.sett == null) return { tipo: 'presto', testo: 'Per giudicare servono almeno tre pesate in ciascuna delle ultime due settimane.' };
+    if (gg.length < K.GIORNI_SEGNATI) return { tipo: 'presto', testo: 'Pasti segnati in ' + gg.length + ' giorni su 7: per cambiare gli obiettivi ne servono almeno ' + K.GIORNI_SEGNATI + '.' };
+    const kcal = gg.reduce((t, d) => t + d.kcal, 0) / gg.length, target = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), ritmo = C.fmtKg(Math.round(a.sett * 100) / 100);
+    if (kcal < target * 0.9) return { tipo: 'mangia', testo: 'Peso ' + (a.sett >= 0 ? '+' : '') + ritmo + ' kg a settimana, ma mangi in media ' + C.fmtInt(kcal) + ' kcal su ' + C.fmtInt(target) + ': prima arriva agli obiettivi, poi si cambia.' };
+    if (a.sett < K.RITMO_MIN) return { tipo: 'su', c: ob.carboidrati + K.PIU_CARBO, titolo: K.PIU_CARBO + ' g di carboidrati in più al giorno', testo: 'Peso ' + (a.sett >= 0 ? '+' : '') + ritmo + ' kg a settimana, il piano ne chiede ' + C.fmtKg(K.RITMO) + '. Proposta: ' + K.PIU_CARBO + ' g di carboidrati in più al giorno, circa ' + K.PIU_CARBO * 4 + ' kcal, da domani.' };
+    if (a.sett > K.RITMO_MAX) return { tipo: 'giu', c: Math.max(100, ob.carboidrati - K.MENO_CARBO), titolo: K.MENO_CARBO + ' g di carboidrati in meno al giorno', testo: 'Peso +' + ritmo + ' kg a settimana: più veloce del previsto (' + C.fmtKg(K.RITMO) + '), rischi di prendere grasso. Proposta: ' + K.MENO_CARBO + ' g di carboidrati in meno al giorno, da domani.' };
+    return { tipo: 'ok', testo: 'Peso +' + ritmo + ' kg a settimana: è il ritmo giusto. Obiettivi invariati.' };
+  };
+
   C.coach = R;
 })(Core);
 
@@ -871,7 +1097,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'fase 1 · build 9';
+  const BUILD = 'fasi 2 e 3 · build 10';
   /* Vero nell'app staccata da Claude (stessa pagina, con Google al posto del connettore). */
   const SOLO = !!window.v3Google;
   const SHEETS = {
@@ -1033,6 +1259,7 @@ const Core = (() => {
     for (const d of full.dup || []) avvisi.push('Serie: l’ID riga «' + d.id + '» compare due volte (righe ' + d.righe.join(' e ') + '). Dimmelo in chat.');
     if (full.blank) avvisi.push('Serie: c’è una riga vuota in mezzo ai dati (riga ' + full.blank + '). Conviene toglierla dal foglio.');
     for (const tab of ['Serie', 'Sedute']) { const h = C.headerOk(tab, (v[tab] || [])[0]); if (!h.ok) avvisi.push('La scheda ' + tab + ' ha un’intestazione diversa dal previsto (colonna ' + (h.col + 1) + ': «' + h.got + '» invece di «' + h.want + '»). Finché resta così, non scrivo.'); }
+    for (const tab of C.TABS_EXTRA) { const x = v[tab]; if (x && x.length) { const h = C.headerOk(tab, x[0]); if (!h.ok) avvisi.push('La scheda ' + tab + ' ha un’intestazione diversa dal previsto (colonna ' + (h.col + 1) + ': «' + h.got + '» invece di «' + h.want + '»). Finché resta così, lì non scrivo.'); } }
     if (!scheda.esercizi.length) avvisi.push('La scheda Scheda è vuota o non ha righe valide per oggi.');
     A.data[id] = { readAt: c.readAt, scheda, serie: ps.rows, senzaId: ps.senzaId, sedute, obiettivi: C.parseObiettivi(v.Obiettivi || [], today), avvisi, changes: prevSig ? C.diffSerie(prevSig, ps.rows) : (A.data[id] && A.data[id].changes) || [] };
   }
@@ -1046,11 +1273,15 @@ const Core = (() => {
       v.Scheda = await getValues(id, 'Scheda!A:Z');
       v.Serie = await getValues(id, 'Serie!A:N');
       v.Sedute = await getValues(id, 'Sedute!A:K');
-      try { v.Obiettivi = await getValues(id, 'Obiettivi!A:F'); } catch (e) { if (C.classify(e).kind !== 'error') throw e; v.Obiettivi = []; }
+      /* Schede facoltative: se mancano nel foglio, l'app va avanti senza. */
+      const opt = async (r) => { try { return await getValues(id, r); } catch (e) { if (C.classify(normErr(e)).kind !== 'error') throw e; return []; } };
+      v.Obiettivi = await opt('Obiettivi!A:G');
+      const ex = await Promise.all([opt('Macro!A:I'), opt('Peso!A:E'), opt('Misure!A:H')]);
+      v.Macro = ex[0]; v.Peso = ex[1]; v.Misure = ex[2];
       const prev = A.cache[id], iS = C.inspect('Serie', { start: 1, rows: v.Serie }), iD = C.inspect('Sedute', { start: 1, rows: v.Sedute });
       A.known[id + '|Serie'] = iS.lastRow; A.known[id + '|Sedute'] = iD.lastRow;
       const tail = (rows, n) => (rows.length > n + 1 ? [rows[0]].concat(rows.slice(-n)) : rows);
-      A.cache[id] = { readAt: Date.now(), values: { Scheda: v.Scheda, Serie: tail(v.Serie, 600), Sedute: tail(v.Sedute, 200), Obiettivi: v.Obiettivi }, full: { blank: iS.blankRow, dup: C.parseSerie(v.Serie).dup, righe: Math.max(0, iS.lastRow - 1) } };
+      A.cache[id] = { readAt: Date.now(), values: { Scheda: v.Scheda, Serie: tail(v.Serie, 600), Sedute: tail(v.Sedute, 200), Obiettivi: v.Obiettivi, Macro: tail(v.Macro, 1500), Peso: tail(v.Peso, 400), Misure: v.Misure }, full: { blank: iS.blankRow, dup: C.parseSerie(v.Serie).dup, righe: Math.max(0, iS.lastRow - 1) } };
       rebuild(id, prev ? prev.sig : null);
       A.cache[id].sig = C.sigMap(A.data[id].serie);
       saveCache(); save();
@@ -1066,6 +1297,7 @@ const Core = (() => {
   /* ---------- coda ---------- */
   function onAck(it, how) {
     const now = Date.now();
+    inCopia(it);
     A.lastOkAt = now; A.acks.set(C.keyOf(it), { how, at: now });
     const c = A.cache[it.sheet];
     if (c && c.sig && it.tab === 'Serie' && it.sig) { c.sig[it.id] = it.sig; clearTimeout(onAck.t); onAck.t = setTimeout(saveCache, 2000); }
@@ -1471,6 +1703,7 @@ const Core = (() => {
     const id = sheetId(), D = A.data[id], d = new Date(), giorno = d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
     let h = '<header class="top"><h1 class="day">' + esc(cap(giorno)) + '</h1></header><div id="statusbox">' + statusHtml() + '</div>';
     if (D) h += weekStrip(seduteNote(id));
+    if (D && mostraPeso(extra(id))) h += pesoCard(extra(id), 'home');
     if (A.ses) {
       const s = A.ses, n = s.esercizi.reduce((t, e) => t + work(e).length, 0);
       h += '<section class="card" aria-labelledby="sh"><h2 id="sh" class="big">Seduta ' + esc(s.lettera) + ' in corso</h2><p class="sub">' + esc(s.nome) + ' · ' + esc(s.sede) + ' · ' + n + (n === 1 ? ' serie registrata' : ' serie registrate') + ' · iniziata alle ' + C.hhmm(s.startedAt) + ' · ' + esc(sheetName(s.sheet)) + '</p><button type="button" class="cta" data-a="resume">Riprendi</button></section>';
@@ -1490,6 +1723,7 @@ const Core = (() => {
     } else {
       h += '<section class="card"><h2 class="big">' + (A.reading ? 'Leggo il foglio…' : 'Scheda non ancora letta') + '</h2><p class="sub">La scheda arriva dal foglio: serve una prima lettura con la rete.</p><button type="button" class="btn2" data-a="reread">Rileggi il foglio</button></section>';
     }
+    if (D) h += rigaCibo(id);
     if (D) {
       if (D.changes.length) h += '<ul class="changes" aria-label="Cambiato nel foglio fuori dall’app">' + D.changes.slice(0, 4).map((c) => '<li>' + esc(c.testo) + '</li>').join('') + (D.changes.length > 4 ? '<li>E altre ' + (D.changes.length - 4) + ' righe cambiate.</li>' : '') + '</ul>';
       if (D.avvisi.length) h += '<ul class="warns" aria-label="Da sistemare">' + D.avvisi.map((w) => '<li><strong>Da sistemare.</strong> ' + esc(w) + '</li>').join('') + '</ul>';
@@ -1654,6 +1888,383 @@ const Core = (() => {
   }
   function renderProveLive() { for (const k of ['d1', 'd2']) { const el = $('#' + k + 'live'); if (el) el.innerHTML = dLive(A.prove[k], k === 'd1' ? 1 : 2); } const rep = $('#rep'); if (rep) rep.textContent = reportText(); }
 
+
+  /* ---------- Cibo, peso e progressi (fasi 2 e 3) ----------
+     Stessa regola delle serie: tutto va nel foglio passando dalla coda, con un ID riga. Il peso non compare mai durante la seduta. */
+  const PP = C.prog;
+  const AI_MODEL = 'claude-sonnet-5-5';
+  let sample = null;
+  const un = (v) => (typeof v === 'string' && v.charAt(0) === "'" ? v.slice(1) : v);
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const segno = (x) => (x >= 0 ? '+' : '−') + C.fmtKg(Math.abs(Math.round(x * 100) / 100)) + ' kg';
+  const corto = (s) => { const t = String(s || '').split(':')[0].trim(); return t.length > 42 ? t.slice(0, 40).trim() + '…' : t; };
+  const fonteTxt = (f) => (/^solito/i.test(f) ? 'Solito' : /^stima/i.test(f) ? 'Stima di Sonnet' + (/foto/i.test(f) ? ' dalla foto' : '') : /^a mano/i.test(f) ? 'Scritto da te' : f || '');
+  const pastoOra = () => { const h = new Date().getHours(); return h < 11 ? 'Colazione' : h < 15 ? 'Pranzo' : h < 18 ? 'Spuntino' : 'Cena'; };
+  const giornoBreve = (iso) => ['D', 'L', 'M', 'M', 'G', 'V', 'S'][new Date(iso + 'T12:00:00').getDay()];
+  /* Le righe di cibo, peso, obiettivi e misure ancora in coda si vedono subito, come se fossero già nel foglio. */
+  function conCoda(id, tab, values) {
+    const key = C.TABS[tab].key, out = (values && values.length ? values : [C.TABS[tab].cols]).map((r) => r.slice());
+    for (const it of A.queue) {
+      if (it.sheet !== id || it.tab !== tab) continue;
+      const row = it.row.map(un), i = out.findIndex((r, j) => j > 0 && String(r[key] == null ? '' : r[key]).trim() === it.id);
+      if (i > 0) out[i] = row; else out.push(row);
+    }
+    return out;
+  }
+  function extra(id) {
+    const c = A.cache[id], v = (c && c.values) || {}, oggi = today();
+    return { macro: C.parseMacro(conCoda(id, 'Macro', v.Macro)), peso: C.parsePeso(conCoda(id, 'Peso', v.Peso)), misure: C.parseMisure(conCoda(id, 'Misure', v.Misure)), obiettivi: C.parseObiettivi(conCoda(id, 'Obiettivi', v.Obiettivi), oggi) };
+  }
+  /* Una riga scritta da noi entra nella copia del foglio appena il foglio la conferma: niente sfarfallii in attesa della prossima lettura. */
+  function inCopia(it) {
+    if (C.TABS_EXTRA.indexOf(it.tab) < 0) return;
+    const c = A.cache[it.sheet]; if (!c || !c.values) return;
+    const v = c.values[it.tab] && c.values[it.tab].length ? c.values[it.tab] : (c.values[it.tab] = [C.TABS[it.tab].cols.slice()]), key = C.TABS[it.tab].key, row = it.row.map(un);
+    const i = v.findIndex((r, j) => j > 0 && String(r[key] == null ? '' : r[key]).trim() === it.id);
+    if (i > 0) v[i] = row; else v.push(row);
+    clearTimeout(inCopia.t); inCopia.t = setTimeout(saveCache, 1500);
+  }
+  function metti(tab, rid, row, op) { C.enqueue(A.queue, { sheet: sheetId(), tab, id: rid, op: op || 'fix', row, t: Date.now() }); save(); render(); autoKick(); }
+  const pesoOggi = (X) => X.peso.find((p) => p.data === today());
+  const mostraPeso = (X) => !A.ses && !pesoOggi(X) && A.sel.pesoNo !== today() && new Date().getHours() < 13;
+  function revisione(X) {
+    const oggi = today();
+    return R.revisioneCibo({ obiettivi: X.obiettivi, andamento: PP.andamento(X.peso, oggi), giorni: PP.giorniCibo(X.macro, C.shiftDay(oggi, -1), 7), oggi });
+  }
+
+  /* ---------- peso ---------- */
+  function pesoCard(X, dove) {
+    const u = A.ui.peso || (A.ui.peso = { kg: X.peso.length ? C.fmtKg(X.peso[X.peso.length - 1].kg) : '', bf: '', err: '' });
+    const a = PP.andamento(X.peso, today());
+    let h = '<section class="card" aria-labelledby="ph"><h2 id="ph" class="lab0">' + (dove === 'home' ? 'Peso di stamattina' : 'Peso di oggi') + '</h2>';
+    h += '<div class="step" role="group" aria-label="Peso"><button type="button" data-a="pkg-" aria-label="Meno 0,1 chili">' + ICON.minus + '</button><label for="pkg"><input id="pkg" class="n" inputmode="decimal" autocomplete="off" placeholder="–" value="' + esc(u.kg) + '"><span>kg</span></label><button type="button" data-a="pkg+" aria-label="Più 0,1 chili">' + ICON.plus + '</button></div>';
+    if (a.m7) h += '<p class="pw">Media 7 giorni ' + C.fmtKg(r1(a.m7.kg)) + ' kg' + (a.sett != null ? ' · ' + segno(a.sett) + ' a settimana' : '') + '</p>';
+    h += '<label class="fld" for="pbf">Massa grassa della bilancia, se la segna<span class="inrow"><input id="pbf" inputmode="decimal" autocomplete="off" placeholder="%, facoltativo" value="' + esc(u.bf) + '"></span></label>';
+    if (u.err) h += '<p class="coach warn">' + esc(u.err) + '</p>';
+    h += '<button type="button" class="cta" data-a="peso">Salva peso</button>';
+    if (dove === 'home') h += '<button type="button" class="link2" data-a="nopeso">Oggi non mi peso</button>';
+    else if (dove === 'prog') h += '<button type="button" class="link2" data-a="pesox">Non ora</button>';
+    return h + '</section>';
+  }
+  function salvaPeso() {
+    const u = A.ui.peso || {}, kg = C.num(u.kg), bf = C.num(u.bf);
+    if (kg == null || kg < 30 || kg > 250) { A.ui.peso = Object.assign({}, u, { err: 'Scrivi il peso in chili, per esempio 70,5.' }); render(); return; }
+    const d = today(), rid = 'peso/' + d;
+    A.ui.peso = null; A.ui.pesoForm = false;
+    metti('Peso', rid, C.pesoRow({ data: d, kg, bf: bf != null && bf > 2 && bf < 60 ? bf : null, nota: '', id: rid }));
+  }
+
+  /* ---------- schermata Oggi: le righe in più ---------- */
+  function rigaCibo(id) {
+    const X = extra(id), ob = X.obiettivi, g = PP.giorniCibo(X.macro, today(), 1)[0];
+    let h = '<ul class="rows" aria-label="Il resto della giornata">';
+    h += '<li><button type="button" class="orow" data-a="tab" data-v="cibo"><span class="on">Cibo</span><span class="om">' + (ob ? 'Proteine <span class="n">' + Math.round(g.p) + '</span> di <span class="n">' + esc(ob.proteine) + '</span> g' : 'Obiettivi da fissare') + '</span></button></li>';
+    const rv = revisione(X);
+    if (rv && (rv.tipo === 'su' || rv.tipo === 'giu') && A.sel.revNo !== today()) h += '<li><button type="button" class="orow" data-a="tab" data-v="settimana"><span class="on">Revisione del cibo</span><span class="om amb">1 decisione</span></button></li>';
+    h += '<li><button type="button" class="orow" data-a="tab" data-v="progressi"><span class="on">Progressi</span><span class="om">' + (D_serie(id) ? 'carichi e serie' : '') + '</span></button></li>';
+    return h + '</ul>';
+  }
+  const D_serie = (id) => { const D = A.data[id]; return D && D.serie.length; };
+  function nav(cur) {
+    return '<nav class="nav" aria-label="Sezioni"><div>' + [['home', 'Oggi'], ['cibo', 'Cibo'], ['progressi', 'Progressi']].map((x) => '<button type="button" data-a="tab" data-v="' + x[0] + '"' + (x[0] === cur ? ' aria-current="page"' : '') + '>' + x[1] + '</button>').join('') + '</div></nav>';
+  }
+
+  /* ---------- Cibo ---------- */
+  const barra = (nome, v, t) => {
+    const r = t - v, pct = t ? Math.min(100, Math.round((v / t) * 100)) : 0;
+    return '<div class="mrow"><div class="mh"><span>' + nome + '</span><span class="mt">' + (r > 0.5 ? 'mancano ' + Math.round(r) + ' g' : r < -0.5 ? Math.round(-r) + ' g oltre' : 'in pari') + '</span></div><p class="mvv"><span class="n mv">' + Math.round(v) + '</span><span class="mt"> / ' + t + ' g</span></p><div class="bar" role="img" aria-label="' + Math.round(v) + ' grammi su ' + t + '"><i style="width:' + pct + '%"' + (v > t * 1.1 ? ' class="over"' : '') + '></i></div></div>';
+  };
+  function obiettiviCard(X, titolo) {
+    const u = X.peso.length ? X.peso[X.peso.length - 1].kg : null;
+    let h = '<section class="prop" aria-label="' + esc(titolo) + '"><p class="pk">' + esc(titolo) + '</p>';
+    if (u == null && !A.ui.ob) return h + '<p class="pw">Per proporteli mi serve il tuo peso: segnalo qui sotto.</p></section>' + pesoCard(X, 'cibo');
+    const o = A.ui.ob || (A.ui.ob = R.obiettiviPartenza(u));
+    h += '<h2 class="pt2">Circa ' + C.fmtInt(C.kcal(o.p, o.c, o.g)) + ' kcal al giorno</h2>';
+    if (u != null && !A.ui.obEdit) h += '<p class="pw">' + esc(R.obiettiviPartenza(u).perche) + '</p>';
+    h += '<div class="obs">' + [['p', 'Proteine'], ['c', 'Carboidrati'], ['g', 'Grassi']].map((x) => '<div class="ob"><span class="obn">' + x[1] + '</span><div class="obc"><button type="button" data-a="ob-" data-v="' + x[0] + '" aria-label="Meno 5 grammi di ' + x[1].toLowerCase() + '">' + ICON.minus + '</button><span class="n">' + o[x[0]] + '</span><button type="button" data-a="ob+" data-v="' + x[0] + '" aria-label="Più 5 grammi di ' + x[1].toLowerCase() + '">' + ICON.plus + '</button></div></div>').join('') + '</div>';
+    h += '<p class="pw">Grammi al giorno. Decidi tu: puoi cambiarli prima di confermare.</p>';
+    h += '<button type="button" class="cta" data-a="obok">Usa questi</button>';
+    if (A.ui.obEdit) h += '<button type="button" class="link2" data-a="obx">Lascia quelli di prima</button>';
+    return h + '</section>';
+  }
+  function vCibo() {
+    const id = sheetId(), X = extra(id), ob = X.obiettivi, oggi = today(), vista = A.ui.ciboVista || 'oggi';
+    let h = '<header class="top"><h1 class="day">' + (vista === 'oggi' ? 'Cibo di oggi' : 'Cibo, la settimana') + '</h1></header><div id="statusbox">' + statusHtml() + '</div>';
+    h += seg('Vista', [{ a: 'cvista', v: 'oggi', t: 'Oggi' }, { a: 'cvista', v: 'settimana', t: 'Settimana' }], vista);
+    if (!A.data[id]) return h + '<p class="hint">Serve una prima lettura del foglio, con la rete.</p>';
+    return h + (vista === 'oggi' ? ciboOggi(X, ob, oggi) : ciboSettimana(X, ob, oggi));
+  }
+  function ciboOggi(X, ob, oggi) {
+    let h = '';
+    const g = PP.giorniCibo(X.macro, oggi, 1)[0];
+    if (!ob || A.ui.obEdit) h += obiettiviCard(X, ob ? 'Cambia gli obiettivi' : 'Obiettivi da fissare');
+    if (ob) {
+      const tk = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi);
+      h += '<section class="card mac" aria-label="Macro di oggi">' + barra('Proteine', g.p, ob.proteine) + barra('Carboidrati', g.c, ob.carboidrati) + barra('Grassi', g.g, ob.grassi);
+      h += '<p class="pw"><span class="n kc">' + C.fmtInt(g.kcal) + '</span> di ' + C.fmtInt(tk) + ' kcal</p></section>';
+      const restoP = ob.proteine - g.p;
+      h += '<p class="coach">' + esc(restoP > 0.5 ? 'Mancano ' + Math.round(restoP) + ' g di proteine.' : 'Proteine a posto per oggi.') + '</p>';
+    } else if (g.pasti) h += '<p class="pw">Oggi: P ' + Math.round(g.p) + ' · C ' + Math.round(g.c) + ' · G ' + Math.round(g.g) + ' · ' + C.fmtInt(g.kcal) + ' kcal</p>';
+    const sol = PP.soliti(X.macro, oggi, 6);
+    if (sol.length) h += '<section aria-labelledby="sth2"><h2 id="sth2" class="lab15">I tuoi soliti, un tocco</h2><div class="chips">' + sol.map((x, i) => '<button type="button" class="chip" data-a="solito" data-v="' + i + '"><span>' + esc(corto(x.descr)) + '</span><small class="n">P ' + Math.round(x.p) + '</small></button>').join('') + '</div></section>';
+    const oggiP = X.macro.filter((m) => m.data === oggi);
+    h += '<section aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti di oggi</h2>' + (oggiP.length ? '<ul class="meals">' + oggiP.map((x) => '<li><div class="mi"><span class="mn">' + esc(x.pasto || 'Pasto') + ' · ' + esc(corto(x.descr)) + '</span><span class="mm n">P ' + Math.round(x.p) + ' · C ' + Math.round(x.c) + ' · G ' + Math.round(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></div>' + (x.id ? '<button type="button" class="ghost" data-a="togli" data-v="' + esc(x.id) + '" aria-label="Togli ' + esc(corto(x.descr)) + '">Togli</button>' : '') + '</li>').join('') + '</ul>' : '<p class="pw">Nessun pasto segnato.</p>') + '</section>';
+    h += '<button type="button" class="cta" data-a="nuovopasto">' + (sample && !A.ui.aiOff ? 'Fotografa o racconta un pasto' : 'Aggiungi un pasto') + '</button>';
+    if (ob && !A.ui.obEdit) h += '<button type="button" class="link2" data-a="obedit">Cambia gli obiettivi</button>';
+    return h;
+  }
+  function ciboSettimana(X, ob, oggi) {
+    const gg = PP.giorniCibo(X.macro, oggi, 7), seg7 = gg.filter((d) => d.pasti), tk = ob ? ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi) : 0;
+    const max = Math.max(tk, 1, ...gg.map((d) => d.kcal)) * 1.08, H = 120;
+    let h = '<section class="card" aria-labelledby="wk"><h2 id="wk" class="lab0">Calorie dai pasti segnati, ultimi 7 giorni</h2>';
+    h += '<div class="kbars" role="img" aria-label="' + esc(gg.map((d) => C.dayIt(d.data) + ': ' + (d.pasti ? C.fmtInt(d.kcal) + ' kcal' : 'niente segnato')).join('; ')) + '">' + gg.map((d) => '<div class="kb' + (d.data === oggi ? ' oggi' : '') + '"><span class="kbv" style="height:' + Math.max(d.pasti ? 3 : 0, Math.round((d.kcal / max) * H)) + 'px"></span><span class="kbl">' + giornoBreve(d.data) + '</span></div>').join('') + (tk ? '<span class="kline" style="bottom:' + (24 + Math.round((tk / max) * H)) + 'px"></span>' : '') + '</div>';
+    if (tk) h += '<p class="pw">La linea è l’obiettivo: ' + C.fmtInt(tk) + ' kcal.</p>';
+    if (seg7.length) {
+      const m = (k) => Math.round(seg7.reduce((t, d) => t + d[k], 0) / seg7.length);
+      h += '<p class="pw">Media dei ' + (seg7.length === 1 ? 'giorno segnato' : seg7.length + ' giorni segnati') + ': P ' + m('p') + ' · C ' + m('c') + ' · G ' + m('g') + ' · ' + C.fmtInt(m('kcal')) + ' kcal' + (ob ? ' (obiettivo P ' + ob.proteine + ' · C ' + ob.carboidrati + ' · G ' + ob.grassi + ')' : '') + '.</p>';
+    } else h += '<p class="pw">Nessun pasto segnato negli ultimi 7 giorni.</p>';
+    h += '</section>';
+    if (A.ses) return h + '<p class="hint">Il peso resta nascosto durante la seduta.</p>';
+    const a = PP.andamento(X.peso, oggi);
+    h += '<section class="card" aria-labelledby="pc"><h2 id="pc" class="lab0">Peso e cibo insieme</h2>';
+    h += a.sett != null ? '<p><span class="big n">' + segno(a.sett).replace(' kg', '') + '</span> <span class="mt">kg a settimana</span></p><p class="pw">Sulla media di 7 giorni. Il piano chiede +' + C.fmtKg(R.K.RITMO) + ' kg a settimana.</p></section>' : '<p class="pw">L’andamento del peso compare con almeno tre pesate in ciascuna delle ultime due settimane. Il piano chiede +' + C.fmtKg(R.K.RITMO) + ' kg a settimana.</p></section>';
+    const rv = revisione(X);
+    if (rv && (rv.tipo === 'su' || rv.tipo === 'giu') && A.sel.revNo !== today()) h += '<section class="prop" aria-label="Proposta del coach"><p class="pk">Il coach propone</p><h2 class="pt2">' + esc(rv.titolo) + '</h2><p class="pw">' + esc(rv.testo) + '</p><div class="two eq"><button type="button" class="btn2" data-a="revno">Non ora</button><button type="button" class="btn2" data-a="revok">Applica</button></div></section>';
+    else if (rv) h += '<p class="coach">' + esc(rv.testo) + '</p>';
+    h += '<p class="hint">Nessun giorno è «sbagliato»: conta la media della settimana confrontata con il peso.</p>';
+    return h;
+  }
+
+  /* ---------- nuovo pasto ---------- */
+  const macroVoce = (v) => ({ p: Math.round((v.grammi * v.p100) / 100), c: Math.round((v.grammi * v.c100) / 100), g: Math.round((v.grammi * v.g100) / 100) });
+  const totStima = (s) => { const t = s.voci.reduce((a, v) => { const m = macroVoce(v); return { p: a.p + m.p, c: a.c + m.c, g: a.g + m.g }; }, { p: 0, c: 0, g: 0 }); t.kcal = C.kcal(t.p, t.c, t.g); return t; };
+  const kcalTxt = (u) => { const p = C.num(u.pp) || 0, c = C.num(u.pc) || 0, g = C.num(u.pg) || 0; return p || c || g ? 'Circa ' + C.fmtInt(C.kcal(p, c, g)) + ' kcal.' : 'Le calorie le calcolo io dalle macro.'; };
+  function vPasto() {
+    const u = A.ui.pasto, ai = !!sample && !A.ui.aiOff;
+    let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="tab" data-v="cibo" aria-label="Torna al cibo">' + ICON.back + '</button><p class="stitle">Nuovo pasto</p><span></span></header><div id="statusbox">' + statusHtml() + '</div></div>';
+    h += seg('Pasto', ['Colazione', 'Pranzo', 'Cena', 'Spuntino'].map((t) => ({ a: 'ptipo', v: t, t })), u.pasto, 'four');
+    h += '<label class="fld" for="pdescr">Cosa hai mangiato<textarea id="pdescr" rows="2" placeholder="Per esempio: pasta al tonno, circa 100 g di pasta, e un’insalata. Puoi dettarlo con il microfono della tastiera">' + esc(u.descr) + '</textarea></label>';
+    if (ai) {
+      h += '<div class="two eq">' + (A.ui.aiImg ? '<button type="button" class="btn2" data-a="foto"' + (u.busy ? ' disabled' : '') + '>Foto del piatto</button>' : '') + '<button type="button" class="btn2" data-a="stima"' + (u.busy ? ' disabled' : '') + '>Stima dal testo</button></div>';
+      if (A.ui.aiImg) h += '<input id="pfoto" class="vh" type="file" accept="image/jpeg,image/png,image/webp" tabindex="-1" aria-hidden="true">';
+      if (u.busy) h += '<p class="coach" role="status">Sonnet sta stimando il pasto…</p>';
+      if (u.err) h += '<p class="coach warn" role="status">' + esc(u.err) + '</p>';
+    } else h += '<p class="hint">Qui le macro le scrivi tu, o scegli un pasto solito. La foto del piatto la legge Sonnet nella versione dell’app dentro Claude.</p>';
+    if (u.stima) {
+      const s = u.stima, t = totStima(s);
+      h += '<section class="card" aria-labelledby="sth"><h2 id="sth" class="lab0">' + esc(s.titolo || 'Stima') + ': correggi le quantità</h2><ul class="voci">';
+      s.voci.forEach((v, i) => { const m = macroVoce(v); h += '<li><div class="vi"><span class="vn">' + esc(v.nome) + '</span><span class="vm n">P ' + m.p + ' · C ' + m.c + ' · G ' + m.g + '</span></div><div class="vq"><button type="button" data-a="vq-" data-v="' + i + '" aria-label="Meno ' + esc(v.nome) + '">' + ICON.minus + '</button><span class="n">' + v.grammi + ' g</span><button type="button" data-a="vq+" data-v="' + i + '" aria-label="Più ' + esc(v.nome) + '">' + ICON.plus + '</button></div></li>'; });
+      h += '</ul><p class="tot n">P ' + t.p + ' · C ' + t.c + ' · G ' + t.g + '</p><p class="pw">Circa ' + C.fmtInt(t.kcal) + ' kcal. ' + esc(s.nota || 'Una stima da foto può sbagliare del 15–20%.') + '</p></section>';
+      h += '<button type="button" class="cta" data-a="pconferma">Conferma ' + esc(u.pasto.toLowerCase()) + '</button><button type="button" class="link2" data-a="pscarta">Scarta la stima e scrivi le macro a mano</button>';
+      if (ai) h += '<p class="hint">Una richiesta a Sonnet per ogni stima. I soliti non ne usano.</p>';
+      return h;
+    }
+    h += '<fieldset class="fs"><legend class="lab15">Macro del pasto, in grammi</legend><div class="mgrid">' + [['pp', 'Proteine'], ['pc', 'Carboidrati'], ['pg', 'Grassi']].map((x) => '<label class="mfld" for="' + x[0] + '"><span>' + x[1] + '</span><input id="' + x[0] + '" class="n" inputmode="decimal" autocomplete="off" placeholder="0" value="' + esc(u[x[0]] || '') + '"></label>').join('') + '</div><p class="pw" id="pkcal">' + kcalTxt(u) + '</p></fieldset>';
+    if (u.errM) h += '<p class="coach warn">' + esc(u.errM) + '</p>';
+    h += '<button type="button" class="cta" data-a="psalva">Salva il pasto</button>';
+    return h;
+  }
+  function addPasto(m) {
+    const now = new Date(), rid = 'pasto/' + C.isoDay(now) + '-' + C.pad2(now.getHours()) + C.pad2(now.getMinutes()) + C.pad2(now.getSeconds()) + '-' + rnd4();
+    C.enqueue(A.queue, { sheet: sheetId(), tab: 'Macro', id: rid, op: 'new', row: C.macroRow(Object.assign({ data: C.isoDay(now), id: rid }, m)), t: Date.now() });
+    save(); autoKick();
+  }
+  function togliPasto(rid) {
+    const X = extra(sheetId()), x = X.macro.find((m) => m.id === rid); if (!x) return;
+    const qi = A.queue.findIndex((q) => q.tab === 'Macro' && q.id === rid && q.op === 'new' && !q.tries);
+    if (qi >= 0) A.queue.splice(qi, 1);
+    else C.enqueue(A.queue, { sheet: sheetId(), tab: 'Macro', id: rid, op: 'fix', row: C.macroRow({ data: x.data, pasto: x.pasto, descr: 'annullato: ' + x.descr, void: true, fonte: x.fonte, id: rid }), t: Date.now() });
+    save(); render(); autoKick();
+  }
+  function salvaManuale() {
+    const u = A.ui.pasto, p = C.num(u.pp) || 0, c = C.num(u.pc) || 0, g = C.num(u.pg) || 0, d = (u.descr || '').replace(/\s+/g, ' ').trim();
+    if (!d) { u.errM = 'Scrivi cosa hai mangiato: serve per ritrovarlo tra i soliti.'; render(); return; }
+    if (!(p > 0 || c > 0 || g > 0) || p < 0 || c < 0 || g < 0) { u.errM = 'Scrivi almeno una delle tre macro, in grammi.'; render(); return; }
+    addPasto({ pasto: u.pasto, descr: d, p, c, g, fonte: 'a mano' });
+    A.ui.pasto = null; A.view = 'cibo'; A.ui.ciboVista = 'oggi'; render(); scrollTo(0, 0);
+  }
+  function confermaStima() {
+    const u = A.ui.pasto, s = u.stima, t = totStima(s), voci = s.voci.filter((v) => v.grammi > 0);
+    if (!voci.length) return;
+    const titolo = (u.descr || '').trim() && !s.titolo ? u.descr.trim() : s.titolo || 'Pasto';
+    addPasto({ pasto: u.pasto, descr: titolo + ': ' + voci.map((v) => v.nome + ' ' + v.grammi + ' g').join(', '), p: t.p, c: t.c, g: t.g, fonte: s.fonte });
+    A.ui.pasto = null; A.view = 'cibo'; A.ui.ciboVista = 'oggi'; render(); scrollTo(0, 0);
+  }
+  /* Sonnet stima il pasto da una foto o dal testo. Una sola chiamata per tocco, mai in automatico. */
+  async function stima(file) {
+    const u = A.ui.pasto; if (!sample || !u || u.busy) return;
+    const testo = (u.descr || '').replace(/\s+/g, ' ').trim();
+    if (!file && !testo) { u.err = 'Scrivi o detta cosa hai mangiato, oppure usa la foto.'; render(); return; }
+    u.busy = true; u.err = ''; render();
+    const prompt = 'Sei un dietista che aiuta Giacomo a contare le macro. ' + (file ? 'Nella foto c’è un suo pasto' + (testo ? '; lui aggiunge: «' + testo + '»' : '') + '.' : 'Giacomo descrive un suo pasto: «' + testo + '».') + '\n' +
+      'Riconosci gli alimenti e stima le quantità come consumate. Per ogni voce dai i valori per 100 g dell’alimento nello stato indicato nel nome (scrivi «a crudo» o «cotto» quando conta, per esempio per pasta, riso e carne), da tabelle standard come CREA o USDA. Metti olio e condimenti come voci separate.\n' +
+      'Rispondi solo con un oggetto JSON in italiano, in questa forma: {"titolo":"Pasta al tonno","voci":[{"nome":"Pasta, a crudo","grammi":100,"p100":13,"c100":71,"g100":1.5}],"nota":"una frase su cosa può spostare di più la stima"}. Al massimo 8 voci, grammi interi.';
+    try {
+      const opts = { model: AI_MODEL, modelTier: 'default', cache: false };
+      if (file) opts.images = [file];
+      const r = await sample.json(prompt, opts);
+      const voci = (r && Array.isArray(r.voci) ? r.voci : []).slice(0, 8).map((v) => ({ nome: String((v && v.nome) || '').slice(0, 60), grammi: Math.max(0, Math.round(C.num(v && v.grammi) || 0)), p100: Math.max(0, C.num(v && v.p100) || 0), c100: Math.max(0, C.num(v && v.c100) || 0), g100: Math.max(0, C.num(v && v.g100) || 0) })).filter((v) => v.nome && v.grammi > 0);
+      if (!voci.length) throw { code: 'empty_completion' };
+      if (A.ui.pasto === u) u.stima = { titolo: String((r && r.titolo) || '').slice(0, 60), voci, nota: String((r && r.nota) || '').slice(0, 200), fonte: file ? 'stima Sonnet da foto' : 'stima Sonnet da testo' };
+    } catch (e) {
+      const c = e && e.code;
+      if (c === 'not_granted' || c === 'sampling_disabled' || c === 'not_declared' || c === 'capability_disabled' || c === 'capability_removed') { A.ui.aiOff = true; u.err = ''; }
+      else if (c === 'images_unavailable') { A.ui.aiImg = false; u.err = 'Qui la foto non si può mandare: descrivi il pasto e tocca «Stima dal testo».'; }
+      else if (c === 'image_rejected') u.err = 'Questa foto non va: prova con un’altra.';
+      else if (c === 'rate_limited') u.err = 'Troppe richieste a Claude in poco tempo: riprova tra un po’, o scrivi le macro a mano.';
+      else if (c !== 'cancelled') u.err = 'Non sono riuscito a stimare il pasto. Riprova, o scrivi le macro a mano.';
+    }
+    u.busy = false; render();
+  }
+
+  /* ---------- Progressi ---------- */
+  function sparkPeso(pts, oggi) {
+    const da = C.shiftDay(oggi, -41), W = 300, H = 84, kgs = pts.map((p) => p.kg), lo = Math.min(...kgs) - 0.3, hi = Math.max(...kgs) + 0.3;
+    const x = (d) => Math.round((R.giorni(da, d) / 41) * (W - 10) + 5), y = (kg) => Math.round(H - 6 - ((kg - lo) / (hi - lo)) * (H - 12));
+    const dots = pts.map((p) => '<circle class="sd" cx="' + x(p.data) + '" cy="' + y(p.kg) + '" r="2.6"/>').join('');
+    const avg = pts.map((p) => x(p.data) + ',' + y(PP.mediaPeso(pts, p.data, 7).kg)).join(' ');
+    return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Pesate delle ultime sei settimane, con la media di 7 giorni">' + dots + (pts.length > 1 ? '<polyline class="sl2" points="' + avg + '"/>' : '') + '</svg><div class="ends"><span>' + C.dayIt(da) + '</span><span>oggi</span></div>';
+  }
+  function mini(punti) {
+    const W = 64, H = 26, vs = punti.map((p) => p.e1), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
+    return '<svg class="mini" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline class="sl2" points="' + punti.map((p, i) => Math.round((i / (punti.length - 1)) * (W - 4) + 2) + ',' + Math.round(H - 3 - ((p.e1 - lo) / span) * (H - 6))).join(' ') + '"/></svg>';
+  }
+  function sezPeso(X, oggi) {
+    const a = PP.andamento(X.peso, oggi), pts = X.peso.filter((p) => p.data >= C.shiftDay(oggi, -41) && p.data <= oggi);
+    let h = '<section class="card" aria-labelledby="pp"><h2 id="pp" class="lab0">Peso, media di 7 giorni</h2>';
+    if (!a.m7) h += '<p class="pw">Nessuna pesata negli ultimi 7 giorni.</p>';
+    else {
+      h += '<p><span class="big n">' + C.fmtKg(r1(a.m7.kg)) + '</span> <span class="mt">kg</span></p>';
+      h += '<p class="pw">' + (a.sett != null ? segno(a.sett) + ' a settimana · il piano ne chiede +' + C.fmtKg(R.K.RITMO) : 'L’andamento compare con almeno tre pesate in due settimane di fila.') + '</p>';
+      if (pts.length >= 2) h += sparkPeso(pts, oggi);
+      const bf = X.peso.slice().reverse().find((p) => p.bf != null);
+      if (bf) h += '<p class="pw">Massa grassa della bilancia: circa ' + C.fmtKg(r1(bf.bf)) + '% (' + C.dayIt(bf.data) + '). È una stima rumorosa: conta la tendenza su quattro settimane.</p>';
+    }
+    if (!pesoOggi(X) && !A.ui.pesoForm) h += '<button type="button" class="btn2" data-a="pesoform">Segna il peso di oggi</button>';
+    h += '</section>';
+    if (!pesoOggi(X) && A.ui.pesoForm) h += pesoCard(X, 'prog');
+    return h;
+  }
+  function sezSedute(D, oggi) {
+    const w = PP.settimaneSedute(D.sedute, oggi, 4), cur = w[w.length - 1];
+    let h = '<section class="card" aria-labelledby="sd"><h2 id="sd" class="lab0">Sedute</h2>';
+    h += '<dl class="tiles"><div><dd class="n">' + cur.n + '</dd><dt>questa settimana</dt></div><div><dd class="n">' + cur.min + '</dd><dt>minuti</dt></div><div><dd class="n">' + D.sedute.length + '</dd><dt>in tutto</dt></div></dl>';
+    h += '<ol class="wks" aria-label="Ultime quattro settimane">' + w.map((x) => '<li><span>Dal ' + C.dayIt(x.lun) + '</span><span class="n">' + (x.n ? esc(x.lettere) : '–') + '</span><span class="mt">' + (x.n ? x.min + ' min' : 'nessuna') + '</span></li>').join('') + '</ol>';
+    return h + '</section>';
+  }
+  function sezVolume(D, oggi) {
+    const v = PP.volume(D.serie, D.scheda, D.sedute, oggi);
+    let h = '<section class="card" aria-labelledby="vo"><h2 id="vo" class="lab0">Serie per gruppo muscolare, settimana dal ' + C.dayIt(v.lun) + '</h2>';
+    if (!v.righe.length) return h + '<p class="pw">Nella scheda manca la colonna «Muscoli».</p></section>';
+    const max = Math.max(8, ...v.righe.map((r) => Math.max(r.fatte, r.piano)));
+    h += '<ul class="vol">' + v.righe.map((r) => '<li><span class="vn">' + esc(r.nome) + '</span><span class="vb" role="img" aria-label="' + r.fatte + ' serie su ' + r.piano + ' di un giro della scheda"><i style="width:' + Math.min(100, (r.fatte / max) * 100) + '%"' + (r.fatte > r.piano ? ' class="over"' : '') + '></i><b style="left:' + Math.min(99, (r.piano / max) * 100) + '%"></b></span><span class="vv n">' + r.fatte + '<small>/' + r.piano + '</small></span></li>').join('') + '</ul>';
+    const sopra = v.righe.filter((r) => r.fatte > r.piano).map((r) => r.nome.toLowerCase());
+    h += '<p class="pw">La tacca è un giro A, B e C della scheda.' + (sopra.length ? ' Sopra il giro: ' + esc(sopra.join(', ')) + '.' : '') + '</p>';
+    return h + '</section>';
+  }
+  function sezCarichi(D) {
+    const cs = PP.carichi(D.serie, D.scheda);
+    let h = '<section class="card" aria-labelledby="ca"><h2 id="ca" class="lab0">Carichi: la serie migliore di ogni seduta</h2>';
+    if (!cs.length) return h + '<p class="pw">Ancora nessuna serie registrata.</p></section>';
+    let sede = '';
+    h += '<ul class="car">';
+    for (const c of cs) {
+      if (c.sede !== sede) { sede = c.sede; h += '<li class="cs">' + esc(cap(sede)) + '</li>'; }
+      h += '<li><span class="cn">' + esc(c.nome) + '<small>' + C.dayIt(c.ultimo.data) + (c.punti.length > 1 ? ' · ' + c.punti.length + ' sedute' : '') + (c.delta ? ' · ' + esc(c.delta) : '') + '</small></span>' + (c.punti.length >= 3 ? mini(c.punti) : '') + '<span class="cb n">' + C.fmtKg(c.ultimo.best.kg) + ' × ' + c.ultimo.best.rip + '</span></li>';
+    }
+    h += '</ul>';
+    if (cs.every((c) => c.punti.length < 3)) h += '<p class="pw">La curva di ogni esercizio compare dalla terza seduta. Casa e palestra restano separate.</p>';
+    return h + '</section>';
+  }
+  function sezCibo(X, oggi) {
+    const ob = X.obiettivi, gg = PP.giorniCibo(X.macro, C.shiftDay(oggi, -1), 7).filter((d) => d.pasti);
+    let h = '<section class="card" aria-labelledby="cm"><h2 id="cm" class="lab0">Proteine, media degli ultimi 7 giorni</h2>';
+    if (!gg.length) return h + '<p class="pw">Nessun pasto segnato nei 7 giorni prima di oggi.</p></section>';
+    const p = Math.round(gg.reduce((t, d) => t + d.p, 0) / gg.length);
+    h += '<p><span class="big n">' + p + '</span> <span class="mt">g' + (ob ? ' su ' + ob.proteine : '') + '</span></p><p class="pw">' + (gg.length === 1 ? 'Un giorno segnato.' : gg.length + ' giorni segnati su 7.') + '</p>';
+    return h + '</section>';
+  }
+  const MIS = [['vita', 'Vita'], ['petto', 'Petto'], ['braccio', 'Braccio'], ['coscia', 'Coscia']];
+  function sezMisure(X) {
+    const u = X.misure[X.misure.length - 1], f = A.ui.mis;
+    let h = '<section class="card" aria-labelledby="mi"><h2 id="mi" class="lab0">Misure, ogni due settimane</h2>';
+    if (u) h += '<dl class="tiles four">' + MIS.map((x) => '<div><dd class="n">' + (u[x[0]] == null ? '–' : C.fmtKg(u[x[0]])) + '</dd><dt>' + x[1] + '</dt></div>').join('') + '</dl><p class="pw">Centimetri, del ' + C.dayIt(u.data) + '. Le prossime dal ' + C.dayIt(C.shiftDay(u.data, 14)) + '.</p>';
+    else h += '<p class="pw">Nessuna misura ancora. Vita, petto, braccio e coscia in centimetri, sempre allo stesso modo: la mattina, a muscoli rilassati.</p>';
+    if (f) {
+      h += '<div class="mgrid four">' + MIS.map((x) => '<label class="mfld" for="m' + x[0] + '"><span>' + x[1] + '</span><input id="m' + x[0] + '" class="n" inputmode="decimal" autocomplete="off" placeholder="cm" value="' + esc(f[x[0]] || '') + '"></label>').join('') + '</div>';
+      if (f.err) h += '<p class="coach warn">' + esc(f.err) + '</p>';
+      h += '<div class="two eq"><button type="button" class="btn2" data-a="misx">Annulla</button><button type="button" class="btn2" data-a="missalva">Salva le misure</button></div>';
+    } else h += '<button type="button" class="btn2" data-a="misform">' + (u ? 'Aggiorna le misure' : 'Prendi le misure') + '</button>';
+    return h + '</section>';
+  }
+  function vProgressi() {
+    const id = sheetId(), D = A.data[id], X = extra(id), oggi = today();
+    let h = '<header class="top"><h1 class="day">Progressi</h1></header><div id="statusbox">' + statusHtml() + '</div>';
+    if (!D) return h + '<p class="hint">Serve una prima lettura del foglio, con la rete.</p>';
+    h += A.ses ? '<p class="hint">Il peso resta nascosto durante la seduta.</p>' : sezPeso(X, oggi);
+    h += sezSedute(D, oggi) + sezVolume(D, oggi) + sezCarichi(D) + sezCibo(X, oggi) + sezMisure(X);
+    return h;
+  }
+
+  /* ---------- gesti di cibo, peso e progressi ---------- */
+  function gestoExtra(a, v, b) {
+    const id = sheetId();
+    if (a === 'tab') { A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
+    if (a === 'cvista') { A.ui.ciboVista = v; render(); return true; }
+    if (a === 'pkg-' || a === 'pkg+') { const u = A.ui.peso; if (!u) return true; const cur = C.num(u.kg); u.kg = C.fmtKg(r1(Math.max(0, (cur == null ? 70 : cur) + (a === 'pkg+' ? 0.1 : -0.1)))); const i = $('#pkg'); if (i) i.value = u.kg; return true; }
+    if (a === 'peso') { salvaPeso(); return true; }
+    if (a === 'nopeso') { A.sel.pesoNo = today(); A.ui.peso = null; save(); render(); return true; }
+    if (a === 'pesoform') { A.ui.pesoForm = true; A.ui.peso = null; render(); return true; }
+    if (a === 'pesox') { A.ui.pesoForm = false; A.ui.peso = null; render(); return true; }
+    if (a === 'ob-' || a === 'ob+') { const o = A.ui.ob; if (o) { o[v] = Math.max(0, o[v] + (a === 'ob+' ? 5 : -5)); render(); } return true; }
+    if (a === 'obedit') { const ob = extra(id).obiettivi; A.ui.obEdit = true; A.ui.ob = ob ? { p: ob.proteine, c: ob.carboidrati, g: ob.grassi } : null; render(); scrollTo(0, 0); return true; }
+    if (a === 'obx') { A.ui.obEdit = false; A.ui.ob = null; render(); return true; }
+    if (a === 'obok') {
+      const o = A.ui.ob; if (!o) return true;
+      const d = today(), rid = 'obiettivi/' + d;
+      A.ui.ob = null; const edit = A.ui.obEdit; A.ui.obEdit = false;
+      metti('Obiettivi', rid, C.obiettiviRow({ dal: d, p: o.p, c: o.c, g: o.g, nota: edit ? 'Cambiati da Giacomo' : 'Proposta del coach, scelta da Giacomo', id: rid }));
+      return true;
+    }
+    if (a === 'revok') {
+      const X = extra(id), rv = revisione(X), ob = X.obiettivi; if (!rv || !ob || rv.c == null) return true;
+      const d = C.shiftDay(today(), 1), rid = 'obiettivi/' + d;
+      metti('Obiettivi', rid, C.obiettiviRow({ dal: d, p: ob.proteine, c: rv.c, g: ob.grassi, nota: 'Revisione: ' + rv.titolo, id: rid }));
+      A.sel.revNo = today(); save(); render(); return true;
+    }
+    if (a === 'revno') { A.sel.revNo = today(); save(); render(); return true; }
+    if (a === 'solito') { const x = PP.soliti(extra(id).macro, today(), 6)[+v]; if (x) { addPasto({ pasto: pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
+    if (a === 'togli') { togliPasto(v); return true; }
+    if (a === 'nuovopasto') { A.ui.pasto = { pasto: pastoOra(), descr: '', pp: '', pc: '', pg: '', stima: null, busy: false, err: '', errM: '' }; A.view = 'pasto'; render(); scrollTo(0, 0); return true; }
+    if (a === 'ptipo') { A.ui.pasto.pasto = v; render(); return true; }
+    if (a === 'foto') { const i = $('#pfoto'); if (i) i.click(); return true; }
+    if (a === 'stima') { stima(null); return true; }
+    if (a === 'vq-' || a === 'vq+') { const s = A.ui.pasto && A.ui.pasto.stima, x = s && s.voci[+v]; if (x) { const st = x.grammi > 50 || (a === 'vq+' && x.grammi >= 50) ? 10 : 5; x.grammi = Math.max(0, x.grammi + (a === 'vq+' ? st : -st)); render(); } return true; }
+    if (a === 'pconferma') { confermaStima(); return true; }
+    if (a === 'pscarta') { A.ui.pasto.stima = null; render(); return true; }
+    if (a === 'psalva') { salvaManuale(); return true; }
+    if (a === 'misform') { const u = extra(id).misure.slice(-1)[0]; A.ui.mis = {}; for (const x of MIS) A.ui.mis[x[0]] = u && u[x[0]] != null ? C.fmtKg(u[x[0]]) : ''; render(); return true; }
+    if (a === 'misx') { A.ui.mis = null; render(); return true; }
+    if (a === 'missalva') {
+      const f = A.ui.mis; if (!f) return true;
+      const m = {}; let ok = false;
+      for (const x of MIS) { const n = C.num(f[x[0]]); if (n != null && (n < 10 || n > 200)) { f.err = 'Controlla «' + x[1] + '»: scrivi i centimetri, per esempio 78,5.'; render(); return true; } m[x[0]] = n; if (n != null) ok = true; }
+      if (!ok) { f.err = 'Scrivi almeno una misura.'; render(); return true; }
+      const d = today(), rid = 'misure/' + d;
+      A.ui.mis = null;
+      metti('Misure', rid, C.misureRow(Object.assign({ data: d, nota: '', id: rid }, m)));
+      return true;
+    }
+    return false;
+  }
+  function inputExtra(t) {
+    if (t.id === 'pkg' && A.ui.peso) A.ui.peso.kg = t.value;
+    else if (t.id === 'pbf' && A.ui.peso) A.ui.peso.bf = t.value;
+    else if (t.id === 'pdescr' && A.ui.pasto) A.ui.pasto.descr = t.value;
+    else if ((t.id === 'pp' || t.id === 'pc' || t.id === 'pg') && A.ui.pasto) { A.ui.pasto[t.id] = t.value; const k = $('#pkcal'); if (k) k.textContent = kcalTxt(A.ui.pasto); }
+    else if (/^m(vita|petto|braccio|coscia)$/.test(t.id) && A.ui.mis) A.ui.mis[t.id.slice(1)] = t.value;
+  }
+
   function render() {
     const D = A.data[sheetId()];
     if (D && D.scheda.lettere.length) {
@@ -1662,11 +2273,13 @@ const Core = (() => {
       if (sedi.indexOf(A.sel.sede) < 0) A.sel.sede = sedi.indexOf('palestra') >= 0 ? 'palestra' : sedi[0];
     }
     if ((A.view === 'seduta' || A.view === 'fine') && !A.ses) A.view = 'home';
+    if (A.view === 'pasto' && !A.ui.pasto) A.view = 'cibo';
     if (A.view === 'seduta' && !A.ui.ed) resetEd();
     if (A.view === 'fine' && !A.ui.fin) A.ui.fin = { stato: A.ses.esercizi.every(complete) ? 'completa' : 'parziale', fatica: null, stretching: false, nota: '', scelte: {} };
     const app = $('#app');
-    app.className = 'app v-' + A.view;
-    app.innerHTML = A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : vHome();
+    const navv = A.view === 'home' || A.view === 'cibo' || A.view === 'progressi';
+    app.className = 'app v-' + A.view + (navv ? ' has-nav' : '');
+    app.innerHTML = (A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : A.view === 'cibo' ? vCibo() : A.view === 'pasto' ? vPasto() : A.view === 'progressi' ? vProgressi() : vHome()) + (navv ? nav(A.view) : '');
     updGo(); tick();
   }
   function updGo() { const g = $('#go'); if (!g || !A.ui.ed) return; const kg = C.num(A.ui.ed.kg), rip = C.num(A.ui.ed.rip); g.disabled = !(kg != null && kg >= 0 && rip != null && rip >= 0 && rip === Math.round(rip)); }
@@ -1677,15 +2290,17 @@ const Core = (() => {
     if (t.id === 'kg' && A.ui.ed) A.ui.ed.kg = t.value; else if (t.id === 'rip' && A.ui.ed) A.ui.ed.rip = t.value;
     else if (t.id === 'fnota' && A.ui.fin) A.ui.fin.nota = t.value; else if (t.id === 'str' && A.ui.fin) A.ui.fin.stretching = t.checked;
     else if (t.id === 'dtext') A.ui.dtext = t.value; else if (t.id === 'altro') A.ui.altro = t.value; else if (t.id === 'ric') A.ui.ricorda = t.checked;
+    inputExtra(t);
     updGo();
   });
-  document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; });
+  document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; else if (e.target.id === 'pfoto') { const f = e.target.files && e.target.files[0]; if (f) stima(f); } });
   document.addEventListener('click', (e) => {
     /* Ogni tocco su un comando durante la seduta si conta: serve a verificare il criterio dei 30 tocchi senza contarli a mano. */
     const hit = e.target.closest('button,input,textarea');
     if (A.ses && A.ses.diag && hit && !hit.disabled) { A.ses.diag.taps += 1; if ((hit.dataset.a === 'set' || hit.dataset.a === 'marg') && scrollY > 4) A.ses.diag.scrolled += 1; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
+    if (gestoExtra(a, v, b)) return;
     if (a === 'dict') { toggleDict(); return; }
     if (a === 'retry' && SOLO && window.v3Google.needsUser()) { window.v3Google.signIn(); return; }
     if (a === 'retry') { (async () => { if (A.readNeed || A.readError || !A.data[sheetId()]) await refresh(); sync.flush('user'); renderStatus(); })(); }
@@ -1796,6 +2411,7 @@ const Core = (() => {
     mcpWait = (async () => { try { mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { mcp = null; } mcpSettled = true; })();
     mcpWait.then(async () => { renderStatus(); await refresh(); autoKick(); });
     initDb();
+    (async () => { try { sample = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { sample = null; } if (sample) { try { const l = await sample.limits(); A.ui.aiImg = !!(l && l.images); } catch (e) { A.ui.aiImg = false; } } if (A.view === 'cibo' || A.view === 'pasto') render(); })();
     (async () => { try { dict = window.claude && window.claude.use ? await window.claude.use('dictation') : null; } catch (e) { dict = null; } dictSettled = true; if (dict) { try { wireDict(); } catch (e) { dict = null; } } if (A.view === 'prove') render(); })();
   }
   window.__v3 = { A, reportText, pushDiag, get sync() { return sync; } };
