@@ -317,6 +317,19 @@ fieldset{border:0}
 @media (prefers-reduced-motion:no-preference){.cta,.btn2,.seg button{transition:background-color .12s,color .12s}}
 .brand small{font-size:var(--t-xs);font-weight:700;letter-spacing:.02em;text-transform:none;padding:1px 8px;border-radius:999px;border:1.5px solid var(--warn);color:var(--warn)}
 .links{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 12px}
+/* build 20: peso senza tastiera, come ieri, riscaldamento guidato */
+.pbig{display:flex;align-items:baseline;justify-content:center;gap:6px}
+.pbig input{width:4.4ch;min-height:var(--n-l);border:0;border-bottom:2px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font-size:84px;line-height:1;text-align:center;padding:0}
+.pbig input:focus{outline:none;border-bottom-color:var(--ink)}
+.psteps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pst{min-height:64px;border-radius:var(--r);border:1.5px solid var(--edge);background:var(--surf);color:var(--ink);font-size:26px;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pieri{align-self:center}
+.ieri{font-size:var(--t-md);line-height:1.35}
+.wu{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.wul{font-size:var(--t-sm);font-weight:600;color:var(--mut)}
+.wub{display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 14px;border-radius:12px;border:1.5px solid var(--edge);background:transparent;color:var(--ink);font-size:20px}
+.wub[aria-pressed=true]{opacity:1;border-style:dashed;color:var(--mut)}
+.wub svg{color:var(--ok)}
 /* schermi bassi (360 × 640): stessa schermata, più compatta, così Oggi sta in uno schermo */
 @media (max-height:700px){
   .app{gap:9px}
@@ -330,6 +343,8 @@ fieldset{border:0}
   .rot .ro-l{font-size:22px}
   .wkt li{padding:0}
   .wkt .tb{padding:7px 10px}
+  .pbig input{font-size:64px;min-height:64px}
+  .pst{min-height:54px}
   .top{min-height:40px}
 }
 
@@ -1403,7 +1418,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 19';
+  const BUILD = 'V4 · build 20';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1697,6 +1712,16 @@ const Core = (() => {
     const t = ex.target || bersaglio(ex), p = w[w.length - 1];
     if (p) return { kg: p.kg, rip: p.kg === t.kg && t.rips[w.length] != null ? t.rips[w.length] : p.rip };
     return { kg: t.kg, rip: t.rips[0] };
+  }
+  /* Riscaldamento guidato: solo prima del primo esercizio della seduta, due serie leggere dal carico di oggi
+     (metà per 8, tre quarti per 4), arrotondate al passo dell'esercizio. Facoltative: un tocco ciascuna, non contano nei progressi. */
+  function riscPiano(ex) {
+    if (!A.ses || A.ses.esercizi.some((e) => work(e).length)) return [];
+    const un = C.unitOf(ex.def, ex.variante); if (/aggiunti/.test(un)) return [];
+    const kg = proposal(ex, false).kg, st = C.stepOf(ex.def, un); if (!(kg > 0) || !(st > 0)) return [];
+    const r = (x) => Math.round((kg * x) / st) * st, out = [];
+    if (kg >= 4 * st) out.push({ kg: r(0.5), rip: 8 }, { kg: r(0.75), rip: 4 }); else if (kg >= 2 * st) out.push({ kg: r(0.5), rip: 8 });
+    return out.filter((x, i, xs) => x.kg > 0 && x.kg < kg && (!i || x.kg !== xs[i - 1].kg));
   }
   function resetEd() {
     const ex = A.ses.esercizi[A.ses.cur], p = proposal(ex, false);
@@ -2092,8 +2117,7 @@ const Core = (() => {
       h += settimanaHtml(D, w);
     } else if (mostraPeso(X)) {
       h += pesoCard(X, 'home');
-      h += '<p class="hint">Poi: ' + (g.fatta ? 'seduta ' + esc(g.fatta.seduta) + ' già fatta oggi.' : g.riposo ? 'riposo, ieri seduta ' + esc(g.ieri.seduta) + '.' : nx ? 'seduta ' + esc(nx) + '.' : 'la settimana è già fatta.') + '</p>';
-      h += settimanaHtml(D, w);
+      h += '<p class="hint">Poi: ' + (g.fatta ? 'seduta ' + esc(g.fatta.seduta) + ' già fatta oggi.' : g.riposo ? 'riposo, ieri seduta ' + esc(g.ieri.seduta) + '.' : nx ? 'seduta ' + esc(nx) + '. ' + resta() : 'la settimana è già fatta.') + '</p>';
     } else if (g.fatta && A.sel.ancora !== oggi) {
       const cl = A.closed && A.closed.id === g.fatta.id ? A.closed : null, left = cl ? A.queue.filter((q) => q.id.indexOf(cl.id) === 0).length : 0;
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatto</span> · oggi</p><h2 id="sh" class="big">Seduta ' + esc(g.fatta.seduta) + '</h2><p class="sub">' + (g.fatta.serie || 0) + ' serie' + (g.fatta.durata ? ' in ' + g.fatta.durata + ' min' : '') + '. ' + resta() + '</p>' + (left ? '<p class="hint">' + left + (left === 1 ? ' riga ancora in viaggio verso il foglio.' : ' righe ancora in viaggio verso il foglio.') + '</p>' : '') + '</div>';
@@ -2200,7 +2224,9 @@ const Core = (() => {
     if (editing) h += '<div class="two"><button type="button" class="btn2" data-a="cancel">Lascia com’è</button><button type="button" class="cta" id="go" data-a="set">Aggiorna</button></div></div><button type="button" class="link2" data-a="void" data-k="' + ed.edit + '">Registrata per sbaglio: annullala</button>';
     else if (allDone && curDone && !ed.risc) h += '<button type="button" class="cta" data-a="fine">Tutto fatto: chiudi la seduta</button></div><button type="button" class="btn2" id="go" data-a="set">Aggiungi la serie ' + (w.length + 1) + '</button>';
     else h += '<div class="arow">' + mic + '<button type="button" class="' + (curDone && !ed.risc ? 'btn2' : 'cta') + '" id="go" data-a="set">' + (ed.risc ? 'Riscaldamento fatto' : curDone ? 'Aggiungi la serie ' + (w.length + 1) : 'Serie ' + (w.length + 1) + ' fatta') + '</button></div></div>';
-    if (!editing && !w.length) h += '<button type="button" class="pill" data-a="risc" aria-pressed="' + !!ed.risc + '">' + (ed.risc ? 'Riscaldamento: tocca per tornare alle serie' : 'Prima una serie di riscaldamento') + '</button>';
+    const wu = !editing && !w.length && !ed.risc ? riscPiano(ex) : [];
+    if (wu.length) h += '<div class="wu" role="group" aria-label="Riscaldamento, facoltativo"><span class="wul">Riscaldamento</span>' + wu.map((x, i) => { const fatto = tr.length > i; return '<button type="button" class="wub n" data-a="wu" data-v="' + i + '" aria-pressed="' + fatto + '" aria-label="Riscaldamento ' + C.fmtKg(x.kg) + ' chili per ' + x.rip + (fatto ? ', fatto' : '') + '"' + (fatto ? ' disabled' : '') + '>' + C.fmtKg(x.kg) + ' × ' + x.rip + (fatto ? ICON.ok : '') + '</button>'; }).join('') + '</div>';
+    else if (!editing && !w.length) h += '<button type="button" class="pill" data-a="risc" aria-pressed="' + !!ed.risc + '">' + (ed.risc ? 'Riscaldamento: tocca per tornare alle serie' : 'Prima una serie di riscaldamento') + '</button>';
     if (def.nota && !w.length) h += '<p class="cue">' + esc(def.nota) + '</p>';
     h += '</section>';
     h += '<section aria-labelledby="poi" class="others"><h2 id="poi" class="lab15">Gli altri, nell’ordine che vuoi</h2><ul>';
@@ -2378,7 +2404,7 @@ const Core = (() => {
   }
   function metti(tab, rid, row, op) { C.enqueue(A.queue, { sheet: sheetId(), tab, id: rid, op: op || 'fix', row, t: Date.now() }); save(); render(); autoKick(); }
   const pesoOggi = (X) => X.peso.find((p) => p.data === today());
-  const mostraPeso = (X) => !A.ses && !pesoOggi(X) && A.sel.pesoNo !== today() && new Date().getHours() < 13;
+  const mostraPeso = (X) => !A.ses && !pesoOggi(X) && (A.ui.pesoForza === today() || (A.sel.pesoNo !== today() && new Date().getHours() < 13));
   /* Una media sola del cibo: i sette giorni interi fino a ieri, contando i giorni con almeno un pasto segnato. È la stessa in ogni schermata e nella revisione del coach. */
   function mediaCibo(X) {
     const giorni = PP.giorniCibo(X.macro, C.shiftDay(today(), -1), 7), seg = giorni.filter((d) => d.pasti), m = (k) => (seg.length ? seg.reduce((t, d) => t + d[k], 0) / seg.length : 0);
@@ -2390,20 +2416,32 @@ const Core = (() => {
   }
 
   /* ---------- peso ---------- */
+  /* Peso senza tastiera: parte dall'ultima pesata, − e + di 0,1 (tenendo premuto il numero corre), «Uguale a ieri» in un tocco.
+     Il numero resta un campo: chi vuole lo tocca e lo scrive. */
+  const salvaTxt = (u) => (C.num(u.kg) != null ? 'Salva ' + u.kg + ' kg' : 'Salva peso');
   function pesoCard(X, dove) {
-    const u = A.ui.peso || (A.ui.peso = { kg: X.peso.length ? C.fmtKg(X.peso[X.peso.length - 1].kg) : '', bf: '', err: '' });
+    const last = X.peso.length ? X.peso[X.peso.length - 1] : null;
+    const u = A.ui.peso || (A.ui.peso = { kg: last ? C.fmtKg(last.kg) : '', bf: '', err: '' });
     const a = PP.andamento(X.peso, today());
     let h = '<section class="card" aria-labelledby="ph"><h2 id="ph" class="lab0">' + (dove === 'home' ? 'Peso di stamattina' : 'Peso di oggi') + '</h2>';
-    h += '<div class="step" role="group" aria-label="Peso"><button type="button" data-a="pkg-" aria-label="Meno 0,1 chili">' + ICON.minus + '</button><label for="pkg"><input id="pkg" class="n" inputmode="decimal" autocomplete="off" placeholder="–" value="' + esc(u.kg) + '"><span>kg</span></label><button type="button" data-a="pkg+" aria-label="Più 0,1 chili">' + ICON.plus + '</button></div>';
-    if (a.m7) h += '<p class="pw">Media 7 giorni ' + C.fmtKg(r1(a.m7.kg)) + ' kg' + (a.sett != null ? ' · ' + segno(a.sett) + ' a settimana' : '') + '</p>';
+    h += '<p class="pbig"><label for="pkg" class="vh">Peso in chili</label><input id="pkg" class="n" inputmode="decimal" autocomplete="off" placeholder="–" value="' + esc(u.kg) + '"><span class="mt">kg</span></p>';
+    h += '<div class="psteps" role="group" aria-label="Correggi il peso"><button type="button" class="pst n" data-a="pkg-" aria-label="Meno 0,1 chili">− 0,1</button><button type="button" class="pst n" data-a="pkg+" aria-label="Più 0,1 chili">+ 0,1</button></div>';
+    if (last && last.data < today()) { const g = R.giorni(last.data, today()); h += '<button type="button" class="chip pieri" data-a="pieri">Uguale a ' + (g === 1 ? 'ieri' : 'il ' + C.dayIt(last.data)) + ' · <span class="n">' + C.fmtKg(last.kg) + '</span></button>'; }
+    if (a.m7 && dove !== 'home') h += '<p class="pw">Media 7 giorni ' + C.fmtKg(r1(a.m7.kg)) + ' kg' + (a.sett != null ? ' · ' + segno(a.sett) + ' a settimana' : '') + '</p>';
     /* La massa grassa è facoltativa: si apre solo se la bilancia la segna. Il peso resta un gesto solo. */
     if (u.bfOpen || u.bf) h += '<label class="fld" for="pbf">Massa grassa della bilancia<span class="inrow"><input id="pbf" inputmode="decimal" autocomplete="off" placeholder="%" value="' + esc(u.bf) + '"></span></label>';
     if (u.err) h += '<p class="coach warn">' + esc(u.err) + '</p>';
-    h += '<button type="button" class="cta" data-a="peso">Salva peso</button>';
+    h += '<button type="button" class="cta" data-a="peso">' + salvaTxt(u) + '</button>';
     if (dove === 'home') h += '<div class="links"><button type="button" class="link2" data-a="nopeso">Oggi non mi peso</button>' + (u.bfOpen || u.bf ? '' : '<button type="button" class="link2" data-a="pbfopen">Massa grassa</button>') + '</div>';
     else if (!(u.bfOpen || u.bf)) h += '<button type="button" class="link2" data-a="pbfopen">Aggiungi la massa grassa</button>';
     else if (dove === 'prog') h += '<button type="button" class="link2" data-a="pesox">Non ora</button>';
     return h + '</section>';
+  }
+  function passoPeso(d) {
+    const u = A.ui.peso; if (!u) return;
+    const cur = C.num(u.kg); u.kg = C.fmtKg(r1(Math.max(0, (cur == null ? 70 : cur) + d * 0.1)));
+    const i = $('#pkg'); if (i) i.value = u.kg;
+    const b = $('[data-a=peso]'); if (b) b.textContent = salvaTxt(u);
   }
   function salvaPeso() {
     const u = A.ui.peso || {}, kg = C.num(u.kg), bf = C.num(u.bf);
@@ -2455,10 +2493,10 @@ const Core = (() => {
   }
   function ciboOggi(X, ob, oggi) {
     let h = '';
-    const g = PP.giorniCibo(X.macro, oggi, 1)[0], sol = V4.soliti(X.macro, oggi, 6);
+    const g = PP.giorniCibo(X.macro, oggi, 1)[0], sol = V4.soliti(X.macro, oggi, 6), ieri = comeIeri(X, oggi);
     if (!ob || A.ui.obEdit) h += obiettiviCard(X, ob ? 'Cambia gli obiettivi' : 'Obiettivi da fissare');
     if (ob) {
-      const tk = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), resto = ob.proteine - g.p, vie = V4.chiudi(sol, resto);
+      const tk = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), resto = ob.proteine - g.p, vie = ieri ? [] : V4.chiudi(sol, resto);
       A.ui.vie = vie;
       h += '<section class="card mac" aria-labelledby="prh"><div><p class="kick">Proteine di oggi</p><h2 id="prh" class="sub">' + (resto > 0.5 ? '<span class="big n">' + Math.round(resto) + '</span> <span class="mut">g mancano, su ' + ob.proteine + '</span>' : '<span class="big">A posto</span> <span class="mut">' + Math.round(g.p) + ' g su ' + ob.proteine + '</span>') + '</h2></div>';
       h += '<div class="bar" role="img" aria-label="' + Math.round(g.p) + ' grammi di proteine su ' + ob.proteine + '"><i style="width:' + Math.min(100, Math.round((g.p / ob.proteine) * 100)) + '%"></i></div>';
@@ -2466,12 +2504,25 @@ const Core = (() => {
       h += '<div class="minis">' + [['Carboidrati', g.c, ob.carboidrati], ['Grassi', g.g, ob.grassi], ['kcal', g.kcal, tk]].map((x) => '<p><span class="mt">' + x[0] + '</span><span><span class="n">' + C.fmtInt(x[1]) + '</span><span class="mt"> / ' + C.fmtInt(x[2]) + '</span></span></p>').join('') + '</div></section>';
     } else if (g.pasti) h += '<p class="pw">Oggi: P ' + Math.round(g.p) + ' · C ' + Math.round(g.c) + ' · G ' + Math.round(g.g) + ' · ' + C.fmtInt(g.kcal) + ' kcal</p>';
     const oggiP = X.macro.filter((m) => m.data === oggi);
+    if (ieri) h += ieriCard(ieri);
     if (db) caricaMini(oggiP.filter((m) => /foto/i.test(m.fonte || '')).map((m) => m.id).filter(Boolean));
     h += '<section aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti di oggi' + (oggiP.length ? ' · tocca per correggere' : '') + '</h2>' + (oggiP.length ? '<ul class="meals">' + oggiP.map((x) => { const im = A.mini && A.mini[x.id]; return '<li><button type="button" class="mrow" data-a="mcorreggi" data-v="' + esc(x.id) + '"' + (x.id ? '' : ' disabled') + '>' + (im ? '<img class="mthumb" alt="" src="' + esc(im) + '">' : '') + '<span class="mi"><span class="mn">' + esc(x.pasto || 'Pasto') + ' · ' + esc(corto(x.descr)) + '</span><span class="mm n">P ' + Math.round(x.p) + ' · C ' + Math.round(x.c) + ' · G ' + Math.round(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></span></button></li>'; }).join('') + '</ul>' : '<p class="pw">Nessun pasto segnato.</p>') + '</section>';
-    if (sol.length) h += '<section aria-labelledby="sth2"><h2 id="sth2" class="lab15">I tuoi soliti, un tocco</h2><div class="chips">' + sol.map((x, i) => '<button type="button" class="chip" data-a="solito" data-v="' + i + '"><span>' + esc(corto(x.descr)) + '</span><small class="n">P ' + Math.round(x.p) + '</small></button>').join('') + '</div></section>';
-    h += '<button type="button" class="' + (!ob || A.ui.obEdit ? 'btn2' : 'cta') + '" data-a="nuovopasto">' + (ai() ? 'Fotografa o racconta un pasto' : 'Aggiungi un pasto') + '</button>';
+    /* I soliti di quest'ora prima degli altri: a colazione le colazioni. */
+    const ora = pastoOra(), ord = sol.map((x, i) => ({ x, i })).sort((a, b) => ((b.x.pasto === ora) - (a.x.pasto === ora)) || a.i - b.i);
+    if (sol.length) h += '<section aria-labelledby="sth2"><h2 id="sth2" class="lab15">I tuoi soliti, un tocco' + (ord[0].x.pasto === ora ? ' · prima quelli di ' + ora.toLowerCase() : '') + '</h2><div class="chips">' + ord.map((o) => '<button type="button" class="chip" data-a="solito" data-v="' + o.i + '"><span>' + esc(corto(o.x.descr)) + '</span><small class="n">P ' + Math.round(o.x.p) + '</small></button>').join('') + '</div></section>';
+    h += '<button type="button" class="' + (!ob || A.ui.obEdit || ieri ? 'btn2' : 'cta') + '" data-a="nuovopasto">' + (ai() ? 'Fotografa o racconta un pasto' : 'Aggiungi un pasto') + '</button>';
     if (ob && !A.ui.obEdit) h += '<button type="button" class="link2" data-a="obedit">Cambia gli obiettivi</button>';
     return h + correggiSheet(X);
+  }
+  /* Come ieri: i pasti di ieri dello stesso momento della giornata (colazione, pranzo, spuntino, cena), se oggi non ci sono ancora. */
+  function comeIeri(X, oggi) {
+    const ora = pastoOra(), ieri = C.shiftDay(oggi, -1);
+    if (X.macro.some((m) => m.data === oggi && m.pasto === ora)) return null;
+    const xs = X.macro.filter((m) => m.data === ieri && m.pasto === ora && m.descr);
+    return xs.length ? { pasto: ora, pasti: xs, p: xs.reduce((t, m) => t + m.p, 0), c: xs.reduce((t, m) => t + m.c, 0), g: xs.reduce((t, m) => t + m.g, 0), kcal: xs.reduce((t, m) => t + (m.kcal || 0), 0) } : null;
+  }
+  function ieriCard(w) {
+    return '<section class="card" aria-labelledby="cih"><h2 id="cih" class="pt2">' + esc(w.pasto) + ' come ieri</h2><p class="ieri">' + esc(w.pasti.map((m) => corto(m.descr)).join(' + ')) + '</p><p class="pw">P <strong class="n">' + Math.round(w.p) + '</strong> g · C ' + Math.round(w.c) + ' · G ' + Math.round(w.g) + ' · ' + C.fmtInt(w.kcal) + ' kcal</p><button type="button" class="cta" data-a="comeieri">Segna come ieri</button></section>';
   }
   /* Correggere un pasto: stessa riga del foglio, aggiornata. */
   function correggiSheet(X) {
@@ -2787,7 +2838,8 @@ const Core = (() => {
     const id = sheetId();
     if (a === 'tab') { if (v === 'progressi' && A.view === 'progressi') A.ui.prog = ''; A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
     if (a === 'cvista') { A.ui.ciboVista = v; render(); return true; }
-    if (a === 'pkg-' || a === 'pkg+') { const u = A.ui.peso; if (!u) return true; const cur = C.num(u.kg); u.kg = C.fmtKg(r1(Math.max(0, (cur == null ? 70 : cur) + (a === 'pkg+' ? 0.1 : -0.1)))); const i = $('#pkg'); if (i) i.value = u.kg; return true; }
+    if (a === 'pkg-' || a === 'pkg+') { if (A.ui.holdUsed) { A.ui.holdUsed = false; return true; } passoPeso(a === 'pkg+' ? 1 : -1); return true; }
+    if (a === 'pieri') { const X = extra(id), last = X.peso[X.peso.length - 1]; if (last) { A.ui.peso = Object.assign({}, A.ui.peso || {}, { kg: C.fmtKg(last.kg), err: '' }); salvaPeso(); } return true; }
     if (a === 'peso') { salvaPeso(); return true; }
     if (a === 'pbfopen') { if (A.ui.peso) A.ui.peso.bfOpen = true; render(); const i = $('#pbf'); if (i) i.focus(); return true; }
     if (a === 'nopeso') { A.sel.pesoNo = today(); A.ui.peso = null; save(); render(); return true; }
@@ -2813,6 +2865,7 @@ const Core = (() => {
     }
     if (a === 'revno') { A.sel.revNo = today(); save(); render(); return true; }
     if (a === 'solito') { const x = V4.soliti(extra(id).macro, today(), 6)[+v]; if (x) { addPasto({ pasto: pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
+    if (a === 'comeieri') { const w = comeIeri(extra(id), today()); if (w) { for (const x of w.pasti) addPasto({ pasto: w.pasto, descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'come ieri' }); vibra('serie'); render(); } return true; }
     if (a === 'chiudi') { const w = (A.ui.vie || [])[+v]; if (w) { for (const x of w.pasti) addPasto({ pasto: pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
     if (a === 'mcorreggi') { const x = extra(id).macro.find((m) => m.id === v); if (x) { A.ui.mfix = { id: x.id, pasto: x.pasto || pastoOra(), descr: x.descr, p: C.fmtKg(Math.round(x.p * 10) / 10), c: C.fmtKg(Math.round(x.c * 10) / 10), g: C.fmtKg(Math.round(x.g * 10) / 10), err: '' }; render(); } return true; }
     if (a === 'mfixx') { A.ui.mfix = null; render(); return true; }
@@ -2846,7 +2899,7 @@ const Core = (() => {
     return false;
   }
   function inputExtra(t) {
-    if (t.id === 'pkg' && A.ui.peso) A.ui.peso.kg = t.value;
+    if (t.id === 'pkg' && A.ui.peso) { A.ui.peso.kg = t.value; const b = $('[data-a=peso]'); if (b) b.textContent = salvaTxt(A.ui.peso); }
     else if (t.id === 'pbf' && A.ui.peso) A.ui.peso.bf = t.value;
     else if (t.id === 'pdescr' && A.ui.pasto) A.ui.pasto.descr = t.value;
     else if (t.id === 'pnsol' && A.ui.pasto) A.ui.pasto.nomeSolito = t.value;
@@ -2892,6 +2945,15 @@ const Core = (() => {
     updGo();
   });
   document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; else if (e.target.id === 'pfoto') { const f = e.target.files && e.target.files[0]; if (f && A.ui.pasto) { A.ui.pasto.busy = true; render(); miniatura(f).then((m) => { if (A.ui.pasto) { A.ui.pasto.foto = m; A.ui.pasto.busy = false; stima(f); } }); } } });
+  /* Peso: tenendo premuto − o + il numero corre; il clic che chiude la pressione lunga non aggiunge un altro passo. */
+  let holdT = null, holdI = null;
+  const holdStop = () => { clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null; };
+  document.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('[data-a="pkg-"],[data-a="pkg+"]'); if (!b) return;
+    holdStop(); A.ui.holdUsed = false; const d = b.dataset.a === 'pkg+' ? 1 : -1;
+    holdT = setTimeout(() => { A.ui.holdUsed = true; passoPeso(d); holdI = setInterval(() => passoPeso(d), 110); }, 450);
+  });
+  for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(ev, holdStop, true);
   document.addEventListener('click', (e) => {
     /* Ogni tocco su un comando durante la seduta si conta: serve a verificare il criterio dei 30 tocchi senza contarli a mano. */
     const hit = e.target.closest('button,input,textarea');
@@ -2943,6 +3005,7 @@ const Core = (() => {
       ex.variante = name; ex.ricorda = !!A.ui.ricorda && !!name && C.normVar(name) !== C.normVar(ex.def.varDef); ex.dopo = false; bersaglio(ex);
       A.ui.altro = ''; A.ui.ricorda = false; resetEd(); save(); render();
     }
+    else if (a === 'wu') { const ex = A.ses.esercizi[A.ses.cur], x = riscPiano(ex)[+v]; if (x) { A.ui.ed = { kg: C.fmtKg(x.kg), rip: String(x.rip), risc: true, edit: null }; A.ui.lastSetAt = 0; doSet(); vibra('serie'); } }
     else if (a === 'risc') { const ex = A.ses.esercizi[A.ses.cur], on = !A.ui.ed.risc, p = proposal(ex, on); A.ui.ed = { kg: p.kg == null ? '' : C.fmtKg(p.kg), rip: p.rip == null ? '' : String(p.rip), risc: on, edit: null }; render(); }
     else if (a === 'kg-' || a === 'kg+') { const ex = A.ses.esercizi[A.ses.cur], st = C.stepOf(ex.def, C.unitOf(ex.def, ex.variante)), cur = C.num(A.ui.ed.kg) || 0; A.ui.ed.kg = C.fmtKg(Math.max(0, cur + (a === 'kg+' ? st : -st))); const i = $('#kg'); if (i) i.value = A.ui.ed.kg; updGo(); }
     else if (a === 'rip-' || a === 'rip+') { const ex = A.ses.esercizi[A.ses.cur], cur = C.num(A.ui.ed.rip); A.ui.ed.rip = String(Math.max(0, cur == null ? ex.def.ripMin || 1 : cur + (a === 'rip+' ? 1 : -1))); const i = $('#rip'); if (i) i.value = A.ui.ed.rip; updGo(); }
@@ -3008,7 +3071,13 @@ const Core = (() => {
   function init() {
     load();
     sync = C.makeSync({ io, queue: () => A.queue, mem: () => A.mem, save, now: Date.now, isOnline: online, setTimer: (f, ms) => setTimeout(f, ms), clearTimer: (t) => clearTimeout(t), onState, onAck });
+    /* Scorciatoie dall'icona (manifest): ?azione=seduta | peso | pasto. Il parametro si toglie subito dall'indirizzo. */
+    let azione = '';
+    try { const q = new URLSearchParams(location.search); azione = q.get('azione') || ''; if (azione) { q.delete('azione'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } } catch (e) { azione = ''; }
     if (A.ses) A.view = 'seduta';
+    else if (azione === 'seduta') { A.view = 'home'; A.sel.alleno = today(); }
+    else if (azione === 'peso') { A.view = 'home'; A.ui.pesoForza = today(); A.sel.pesoNo = ''; }
+    else if (azione === 'pasto') { A.view = 'pasto'; A.ui.pasto = nuovoPasto(); A.ui.cosa = false; }
     /* Dentro Claude l'app si apre su «Cosa mangi?»: la seduta si fa dal telefono. Una seduta in corso ha la precedenza. */
     else if (!SOLO || location.hash === '#cosa-mangi') { A.view = 'pasto'; A.ui.pasto = nuovoPasto(); A.ui.cosa = true; }
     render();
