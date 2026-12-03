@@ -281,7 +281,7 @@ fieldset{border:0}
 .spark .sd{fill:var(--mut)}
 .sl2{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .mini{flex:none;width:64px;height:26px}
-.wks li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:var(--t-sm)}
+.wks{display:grid;grid-template-columns:max-content max-content minmax(0,1fr);column-gap:12px}.wks li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:var(--t-sm)}.wks li>span:first-child{white-space:nowrap}.wks .mt{text-align:right}
 .wks .n{font-size:20px}
 .vol li{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 48px;gap:10px;align-items:center;min-height:34px;font-size:var(--t-sm)}
 .vb{position:relative;height:10px;border-radius:5px;background:var(--surf2)}
@@ -1377,7 +1377,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · fase 5 · build 16';
+  const BUILD = 'V4 · fase 5 · build 17';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2716,7 +2716,7 @@ const Core = (() => {
   function progCostanza(P) {
     const w = PP.settimaneSedute(P.D.sedute, P.oggi, 8);
     let h = '<section class="card" aria-labelledby="pcs"><p class="kick">Ultime otto settimane</p><h2 id="pcs" class="sub"><span class="big n">' + w.reduce((t, x) => t + x.n, 0) + '</span> <span class="mt">sedute</span></h2>';
-    h += '<ol class="wks" aria-label="Settimana per settimana">' + w.slice().reverse().map((x) => '<li><span>Dal ' + C.dayIt(x.lun) + '</span><span class="n">' + (x.n ? x.n + (x.n === 1 ? ' seduta' : ' sedute') : '–') + '</span><span class="mt">' + (x.n ? x.lettere.split(' ').join(', ') + ' · ' + x.min + ' min in tutto' : 'nessuna') + '</span></li>').join('') + '</ol></section>';
+    h += '<ol class="wks" aria-label="Settimana per settimana">' + w.slice().reverse().map((x) => '<li><span>Dal ' + C.dayIt(x.lun) + '</span><span class="n">' + (x.n ? x.n + (x.n === 1 ? ' seduta' : ' sedute') : '–') + '</span><span class="mt">' + (x.n ? x.lettere.split(' ').join(', ') + ' · ' + x.min + ' min' : 'nessuna') + '</span></li>').join('') + '</ol></section>';
     return h + sezVolume(P.D, P.oggi);
   }
   function sezVolume(D, oggi) {
