@@ -377,6 +377,24 @@ a.btn2{text-decoration:none}
 label.cta{cursor:pointer}
 .kbn{height:18px;font-size:14px;color:var(--ink)}
 .kbv.sotto{background:var(--edge)}
+
+/* fase 5 · progressi: tre risposte, poi il dettaglio */
+.ans{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;padding:14px 16px;border-radius:var(--r-l);border:1px solid var(--line);background:var(--surf);color:var(--ink);text-align:left}
+.ansb{font-size:24px;font-weight:700;line-height:1.15}
+.ansb .n{font-size:32px}
+.anss{font-size:var(--t-sm);line-height:1.35;color:var(--mut)}
+.wk4{display:flex;align-items:flex-end;gap:6px;height:36px}
+.wk4 i{display:block;width:22px;border-radius:4px 4px 1px 1px;background:var(--ink)}
+.graf{display:block;width:100%;height:auto;overflow:visible}
+.gl{stroke:var(--line);stroke-width:1}
+.gt{fill:var(--mut);font-size:12px;font-family:var(--f)}
+.glab{fill:var(--ink);font-size:13px;font-weight:700;font-family:var(--f)}
+.gline{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.gdot{fill:var(--ink)}
+.gdot2{fill:var(--mut)}
+.srl{display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:var(--t-sm)}
+.srl .n{font-size:18px;text-align:right}
+@media (max-height:700px){.ans{padding:10px 14px}.ansb{font-size:20px}.ansb .n{font-size:26px}.wk4{height:28px}}
 </style>
 </head>
 <body class="room-casa">
@@ -1317,6 +1335,38 @@ const Core = (() => {
   };
   V.sicurezza = (s) => { const x = String(s || '').toLowerCase(); return /alt|sicur|high/.test(x) ? 'sicura' : /bass|incert|low/.test(x) ? 'incerta' : 'probabile'; };
 
+
+  /* ---------- Progressi (fase 5) ---------- */
+  /* Per ogni esercizio (variante e sede separate) la storia delle sedute, con la serie migliore di ciascuna (ripetizioni massime stimate). */
+  V.esercizi = (serie, scheda, e1) => {
+    const byId = new Map(scheda.esercizi.map((e) => [e.id, e])), gr = new Map();
+    for (const r of serie) {
+      if (r.risc || r.annullata || r.kg == null || r.rip == null || !r.exId) continue;
+      const e = byId.get(r.exId), v = C.normVar(r.variante) || C.normVar(e ? e.varDef : ''), k = r.exId + '|' + r.sede + '|' + v;
+      const o = gr.get(k) || { key: k, exId: r.exId, sede: r.sede, nome: V.nomeCorto(e ? e.nome : r.esercizio, r.variante || (e && e.varDef) || ''), ordine: e ? e.seduta + String(e.ordine).padStart(2, '0') : 'Z', s: new Map() };
+      const sk = r.idSeduta || r.data, x = o.s.get(sk) || { data: r.data, sets: [] };
+      x.sets.push({ kg: r.kg, rip: r.rip }); if (r.data > x.data) x.data = r.data;
+      o.s.set(sk, x); gr.set(k, o);
+    }
+    return [...gr.values()].map((o) => {
+      const sessioni = [...o.s.values()].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0)).map((x) => { let b = null; for (const st of x.sets) { const v = e1(st.kg, st.rip); if (!b || v > b.e1) b = { kg: st.kg, rip: st.rip, e1: v }; } return { data: x.data, sets: x.sets, best: b }; });
+      return { key: o.key, exId: o.exId, sede: o.sede, nome: o.nome, ordine: o.ordine, sessioni };
+    }).sort((a, b) => (a.sede < b.sede ? 1 : a.sede > b.sede ? -1 : a.ordine < b.ordine ? -1 : a.ordine > b.ordine ? 1 : 0));
+  };
+  /* Sale, fermo o scende: le ultime tre sedute (o due), con un margine dell'1% sulle ripetizioni massime stimate. */
+  V.tendenza = (sess) => {
+    if (sess.length < 2) return 'nuovo';
+    const xs = sess.slice(-3), a = xs[0].best.e1, b = xs[xs.length - 1].best.e1, d = (b - a) / Math.max(1, a);
+    return d > 0.01 ? 'sale' : d < -0.01 ? 'scende' : 'fermo';
+  };
+  /* Forza: gli esercizi fatti nelle ultime sei settimane, divisi per tendenza. */
+  V.forza = (esercizi, oggi, giorni) => {
+    const da = C.shiftDay(oggi, -(giorni || 42)), out = { sale: [], fermo: [], scende: [], nuovo: [] };
+    for (const e of esercizi) { const u = e.sessioni[e.sessioni.length - 1]; if (!u || u.data < da) continue; out[V.tendenza(e.sessioni)].push(e); }
+    return out;
+  };
+  V.elenco = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1]);
+
   C.v4 = V;
 })(Core);
 
@@ -1326,7 +1376,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · fase 4 · build 14';
+  const BUILD = 'V4 · fase 5 · build 15';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2578,102 +2628,143 @@ const Core = (() => {
   }
 
   /* ---------- Progressi ---------- */
-  function sparkPeso(pts, oggi) {
-    const da = C.shiftDay(oggi, -41), W = 300, H = 84, kgs = pts.map((p) => p.kg), lo = Math.min(...kgs) - 0.3, hi = Math.max(...kgs) + 0.3;
-    const x = (d) => Math.round((R.giorni(da, d) / 41) * (W - 10) + 5), y = (kg) => Math.round(H - 6 - ((kg - lo) / (hi - lo)) * (H - 12));
-    const dots = pts.map((p) => '<circle class="sd" cx="' + x(p.data) + '" cy="' + y(p.kg) + '" r="2.6"/>').join('');
-    const avg = pts.map((p) => x(p.data) + ',' + y(PP.mediaPeso(pts, p.data, 7).kg)).join(' ');
-    return '<svg class="spark" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Pesate delle ultime sei settimane, con la media di 7 giorni">' + dots + (pts.length > 1 ? '<polyline class="sl2" points="' + avg + '"/>' : '') + '</svg><div class="ends"><span>' + C.dayIt(da) + '</span><span>oggi</span></div>';
+  /* Un grafico vero: assi con i chili e le date, punti e, se c'è, una linea. Disegnato in SVG, niente librerie. */
+  function grafico(o) {
+    /* o: { punti: [{x: iso, y, t}], linea: [{x, y}], unita, h, testo } */
+    const W = 340, H = o.h || 190, L = 40, Rr = 10, T = 14, B = 26, pts = o.punti, all = pts.concat(o.linea || []);
+    if (!pts.length) return '';
+    const xs = all.map((p) => p.x).sort(), x0 = xs[0], x1 = xs[xs.length - 1], span = Math.max(1, R.giorni(x0, x1));
+    let lo = Math.min(...all.map((p) => p.y)), hi = Math.max(...all.map((p) => p.y));
+    const pad = Math.max(0.5, (hi - lo) * 0.15); lo -= pad; hi += pad;
+    const X = (d) => L + (R.giorni(x0, d) / span) * (W - L - Rr), Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const tick = (v) => (Math.abs(hi - lo) < 6 ? C.fmtKg(Math.round(v * 10) / 10) : String(Math.round(v)));
+    let g = '<svg class="graf" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.testo || '') + '">';
+    for (let i = 0; i <= 2; i++) { const v = lo + ((hi - lo) * i) / 2, y = Y(v); g += '<line class="gl" x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/><text class="gt" x="' + (L - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end">' + tick(v) + '</text>'; }
+    const dl = [x0, x1].concat(span > 20 ? [C.shiftDay(x0, Math.round(span / 2))] : []);
+    for (const d of dl) g += '<text class="gt" x="' + X(d).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="' + (d === x0 ? 'start' : d === x1 ? 'end' : 'middle') + '">' + C.dayIt(d) + '</text>';
+    if (o.linea && o.linea.length > 1) g += '<polyline class="gline" points="' + o.linea.map((p) => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
+    else if (o.unisci && pts.length > 1) g += '<polyline class="gline" points="' + pts.map((p) => X(p.x).toFixed(1) + ',' + Y(p.y).toFixed(1)).join(' ') + '"/>';
+    for (const p of pts) g += '<circle class="' + (o.linea ? 'gdot2' : 'gdot') + '" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (o.linea ? 3 : 4.5) + '"/>';
+    const last = pts[pts.length - 1];
+    if (o.etichetta) g += '<text class="glab" x="' + Math.min(W - Rr, X(last.x)).toFixed(1) + '" y="' + Math.max(12, Y(last.y) - 10).toFixed(1) + '" text-anchor="end">' + esc(last.t || '') + '</text>';
+    return g + '</svg>';
   }
-  function mini(punti) {
-    const W = 64, H = 26, vs = punti.map((p) => p.e1), lo = Math.min(...vs), hi = Math.max(...vs), span = hi - lo || 1;
-    return '<svg class="mini" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true"><polyline class="sl2" points="' + punti.map((p, i) => Math.round((i / (punti.length - 1)) * (W - 4) + 2) + ',' + Math.round(H - 3 - ((p.e1 - lo) / span) * (H - 6))).join(' ') + '"/></svg>';
+  const PAROLA = { sale: 'sale', fermo: 'fermo', scende: 'scende', nuovo: 'una seduta sola' };
+  function datiProg() {
+    const id = sheetId(), D = A.data[id], X = extra(id), oggi = today();
+    const es = V4.esercizi(D.serie, D.scheda, C.prog.e1), f = V4.forza(es, oggi, 42), a = PP.andamento(X.peso, oggi);
+    const sed = D.sedute.filter((x) => x.data >= C.shiftDay(oggi, -27) && x.data <= oggi), w4 = PP.settimaneSedute(D.sedute, oggi, 4);
+    return { id, D, X, oggi, es, f, a, sed, w4 };
   }
-  function sezPeso(X, oggi) {
-    const a = PP.andamento(X.peso, oggi), pts = X.peso.filter((p) => p.data >= C.shiftDay(oggi, -41) && p.data <= oggi);
-    let h = '<section class="card" aria-labelledby="pp"><h2 id="pp" class="lab0">Peso, media di 7 giorni</h2>';
-    if (!a.m7) h += '<p class="pw">Nessuna pesata negli ultimi 7 giorni.</p>';
+  const ritmo = (a) => (a.sett == null ? null : a.sett < R.K.RITMO_MIN ? 'più lento del voluto' : a.sett > R.K.RITMO_MAX ? 'più veloce del voluto' : 'in linea');
+  /* Il primo schermo: tre risposte, forza, corpo e costanza. Ognuna si apre nel dettaglio. */
+  function progHome(P) {
+    const f = P.f, nf = f.sale.length + f.fermo.length + f.scende.length;
+    let h = '';
+    h += '<button type="button" class="ans" data-a="pvai" data-v="forza"><span class="kick">Forza · ultime sei settimane</span>';
+    if (nf) h += '<span class="ansb"><span class="n">' + f.sale.length + '</span> salgono · <span class="n">' + f.fermo.length + '</span> ' + (f.fermo.length === 1 ? 'fermo' : 'fermi') + ' · <span class="n">' + f.scende.length + '</span> ' + (f.scende.length === 1 ? 'scende' : 'scendono') + '</span><span class="anss">' + (f.fermo.length ? (f.fermo.length === 1 ? 'Fermo: ' : 'Fermi: ') + esc(V4.elenco(f.fermo.map((e) => e.nome.toLowerCase()))) + '.' : f.scende.length ? 'Scende: ' + esc(V4.elenco(f.scende.map((e) => e.nome.toLowerCase()))) + '.' : 'Nessun esercizio fermo.') + (f.nuovo.length ? ' ' + f.nuovo.length + ' con una seduta sola.' : '') + '</span>';
+    else h += '<span class="ansb">' + (f.nuovo.length ? f.nuovo.length + ' esercizi con una seduta sola' : 'Ancora nessuna serie') + '</span><span class="anss">La tendenza compare dalla seconda seduta di ogni esercizio.</span>';
+    h += '</button>';
+    const a = A.ses ? { m7: null, sett: null } : P.a, rt = ritmo(a);
+    if (!A.ses) h += '<button type="button" class="ans" data-a="pvai" data-v="corpo"><span class="kick">Corpo · media del peso</span>';
+    if (a.m7 && !A.ses) h += '<span class="ansb"><span class="n">' + C.fmtKg(r1(a.m7.kg)) + '</span> kg' + (a.sett != null ? ' · <span class="n">' + segno(a.sett).replace(' kg', '') + '</span> a settimana' : '') + '</span><span class="anss">' + (rt ? 'Ritmo voluto +' + C.fmtKg(R.K.RITMO) + ': <span class="state' + (rt === 'in linea' ? ' ok' : '') + '">' + rt + '</span>.' : 'Il ritmo compare con tre pesate in due settimane di fila.') + '</span>';
+    else if (!A.ses) h += '<span class="ansb">Nessuna pesata</span><span class="anss">Pesati al mattino: la media di sette giorni dice dove vai, contro il ritmo voluto di +' + C.fmtKg(R.K.RITMO) + ' kg a settimana.</span>';
+    if (!A.ses) h += '</button>';
+    const u = P.D.sedute[P.D.sedute.length - 1];
+    h += '<button type="button" class="ans" data-a="pvai" data-v="costanza"><span class="kick">Costanza · ultime quattro settimane</span><span class="ansb"><span class="n">' + P.sed.length + '</span> ' + (P.sed.length === 1 ? 'seduta' : 'sedute') + '</span><span class="wk4" aria-hidden="true">' + P.w4.map((w) => '<i style="height:' + (6 + Math.min(4, w.n) * 7) + 'px" title="' + w.n + '"></i>').join('') + '</span><span class="anss">' + P.w4.map((w) => w.n).join(' · ') + ' a settimana' + (u ? ' · ultima ' + esc(quando(u.data)) + ', seduta ' + esc(u.seduta) : '') + '.</span></button>';
+    return h;
+  }
+  function progForza(P) {
+    let h = '';
+    for (const [k, t] of [['scende', 'Scendono'], ['fermo', 'Fermi'], ['sale', 'Salgono'], ['nuovo', 'Una seduta sola']]) {
+      const xs = P.f[k]; if (!xs.length) continue;
+      h += '<section aria-labelledby="pf' + k + '"><h2 id="pf' + k + '" class="lab15">' + t + ' · ' + xs.length + '</h2><ul class="rows">' + xs.map((e) => { const u = e.sessioni[e.sessioni.length - 1].best; return '<li><button type="button" class="orow" data-a="pex" data-v="' + esc(e.key) + '"><span class="on">' + esc(e.nome) + '<small class="mf"> · ' + esc(e.sede) + ' · ' + e.sessioni.length + (e.sessioni.length === 1 ? ' seduta' : ' sedute') + '</small></span><span class="om n">' + C.fmtKg(u.kg) + ' × ' + u.rip + '</span></button></li>'; }).join('') + '</ul></section>';
+    }
+    if (!h) h = '<p class="pw">Ancora nessuna serie nelle ultime sei settimane.</p>';
+    return h + '<p class="hint">Sale o scende di più dell’1% la migliore serie stimata (chili e ripetizioni insieme), sulle ultime tre sedute di quell’esercizio. Casa e palestra restano separate.</p>';
+  }
+  function progEsercizio(P, key) {
+    const e = P.es.find((x) => x.key === key);
+    if (!e) return '<p class="pw">Esercizio non trovato.</p>';
+    const ss = e.sessioni, t = V4.tendenza(ss);
+    let h = '<section class="card" aria-labelledby="peh"><p class="kick">' + esc(cap(e.sede)) + ' · ' + ss.length + (ss.length === 1 ? ' seduta' : ' sedute') + ' · <span class="state' + (t === 'sale' ? ' ok' : '') + '">' + PAROLA[t] + '</span></p><h2 id="peh" class="pt2">' + esc(e.nome) + '</h2>';
+    h += grafico({ punti: ss.map((x) => ({ x: x.data, y: x.best.kg, t: C.fmtKg(x.best.kg) + ' × ' + x.best.rip })), unisci: true, etichetta: true, testo: 'Chili della serie migliore di ogni seduta: ' + ss.map((x) => C.dayIt(x.data) + ' ' + C.fmtKg(x.best.kg) + ' kg per ' + x.best.rip).join('; ') });
+    h += '<p class="pw">Chili della serie migliore di ogni seduta; accanto all’ultima, chili per ripetizioni.</p></section>';
+    h += '<section aria-labelledby="pes"><h2 id="pes" class="lab15">Seduta per seduta</h2><ul class="rows">' + ss.slice().reverse().map((x) => '<li class="srl"><span class="on">' + C.dayIt(x.data) + '</span><span class="n">' + x.sets.map((y) => C.fmtKg(y.kg) + '×' + y.rip).join(' · ') + '</span></li>').join('') + '</ul></section>';
+    return h;
+  }
+  function progCorpo(P) {
+    const X = P.X, oggi = P.oggi, a = P.a, pts = X.peso.filter((p) => p.data >= C.shiftDay(oggi, -41) && p.data <= oggi), rt = ritmo(a);
+    let h = '<section class="card" aria-labelledby="pp"><p class="kick">Peso, media di sette giorni</p>';
+    if (!a.m7) h += '<h2 id="pp" class="pt2">Nessuna pesata negli ultimi sette giorni</h2>';
     else {
-      h += '<p><span class="big n">' + C.fmtKg(r1(a.m7.kg)) + '</span> <span class="mt">kg</span></p>';
-      h += '<p class="pw">' + (a.sett != null ? segno(a.sett) + ' a settimana · il piano ne chiede +' + C.fmtKg(R.K.RITMO) : 'L’andamento compare con almeno tre pesate in due settimane di fila.') + '</p>';
-      if (pts.length >= 2) h += sparkPeso(pts, oggi);
+      h += '<h2 id="pp" class="sub"><span class="big n">' + C.fmtKg(r1(a.m7.kg)) + '</span> <span class="mt">kg</span></h2>';
+      h += '<p class="pw">' + (a.sett != null ? segno(a.sett) + ' a settimana, il ritmo voluto è +' + C.fmtKg(R.K.RITMO) + ': <span class="state' + (rt === 'in linea' ? ' ok' : '') + '">' + rt + '</span>.' : 'Il ritmo compare con almeno tre pesate in ciascuna delle ultime due settimane.') + '</p>';
+      if (pts.length >= 2) h += grafico({ punti: pts.map((p) => ({ x: p.data, y: p.kg })), linea: pts.map((p) => ({ x: p.data, y: PP.mediaPeso(pts, p.data, 7).kg })), testo: 'Pesate delle ultime sei settimane con la media di sette giorni' }) + '<p class="pw">Punti: le pesate. Linea: la media di sette giorni, quella che conta.</p>';
       const bf = X.peso.slice().reverse().find((p) => p.bf != null);
       if (bf) h += '<p class="pw">Massa grassa della bilancia: circa ' + C.fmtKg(r1(bf.bf)) + '% (' + C.dayIt(bf.data) + '). È una stima rumorosa: conta la tendenza su quattro settimane.</p>';
     }
+    /* Il cibo accanto al peso: la stessa media della schermata Cibo (sette giorni interi fino a ieri). */
+    const mc = mediaCibo(X), ob = X.obiettivi;
+    if (mc.segnati) h += '<p class="pw">Proteine, media dei sette giorni fino a ieri: <strong class="n">' + Math.round(mc.p) + '</strong> g' + (ob ? ' su ' + ob.proteine : '') + ' (' + (mc.segnati === 1 ? 'un giorno segnato' : mc.segnati + ' giorni segnati') + ').</p>';
     if (!pesoOggi(X) && !A.ui.pesoForm) h += '<button type="button" class="btn2" data-a="pesoform">Segna il peso di oggi</button>';
     h += '</section>';
     if (!pesoOggi(X) && A.ui.pesoForm) h += pesoCard(X, 'prog');
-    return h;
+    return h + sezMisure(X);
   }
-  function sezSedute(D, oggi) {
-    const w = PP.settimaneSedute(D.sedute, oggi, 4), cur = w[w.length - 1];
-    let h = '<section class="card" aria-labelledby="sd"><h2 id="sd" class="lab0">Sedute</h2>';
-    h += '<dl class="tiles"><div><dd class="n">' + cur.n + '</dd><dt>questa settimana</dt></div><div><dd class="n">' + cur.min + '</dd><dt>minuti</dt></div><div><dd class="n">' + D.sedute.length + '</dd><dt>in tutto</dt></div></dl>';
-    h += '<ol class="wks" aria-label="Ultime quattro settimane">' + w.map((x) => '<li><span>Dal ' + C.dayIt(x.lun) + '</span><span class="n">' + (x.n ? esc(x.lettere) : '–') + '</span><span class="mt">' + (x.n ? x.min + ' min' : 'nessuna') + '</span></li>').join('') + '</ol>';
-    return h + '</section>';
+  function progCostanza(P) {
+    const w = PP.settimaneSedute(P.D.sedute, P.oggi, 8);
+    let h = '<section class="card" aria-labelledby="pcs"><p class="kick">Ultime otto settimane</p><h2 id="pcs" class="sub"><span class="big n">' + w.reduce((t, x) => t + x.n, 0) + '</span> <span class="mt">sedute</span></h2>';
+    h += '<ol class="wks" aria-label="Settimana per settimana">' + w.slice().reverse().map((x) => '<li><span>Dal ' + C.dayIt(x.lun) + '</span><span class="n">' + (x.n ? x.n + (x.n === 1 ? ' seduta' : ' sedute') : '–') + '</span><span class="mt">' + (x.n ? x.lettere.split(' ').join(', ') + ' · ' + x.min + ' min in tutto' : 'nessuna') + '</span></li>').join('') + '</ol></section>';
+    return h + sezVolume(P.D, P.oggi);
   }
   function sezVolume(D, oggi) {
     const v = PP.volume(D.serie, D.scheda, D.sedute, oggi);
-    let h = '<section class="card" aria-labelledby="vo"><h2 id="vo" class="lab0">Serie per gruppo muscolare, settimana dal ' + C.dayIt(v.lun) + '</h2>';
+    let h = '<section class="card" aria-labelledby="vo"><p class="kick">Muscoli · settimana dal ' + C.dayIt(v.lun) + '</p><h2 id="vo" class="lab0">Serie allenanti per gruppo muscolare</h2>';
     if (!v.righe.length) return h + '<p class="pw">Nella scheda manca la colonna «Muscoli».</p></section>';
     const max = Math.max(8, ...v.righe.map((r) => Math.max(r.fatte, r.piano)));
-    h += '<ul class="vol">' + v.righe.map((r) => '<li><span class="vn">' + esc(r.nome) + '</span><span class="vb" role="img" aria-label="' + r.fatte + ' serie su ' + r.piano + ' di un giro della scheda"><i style="width:' + Math.min(100, (r.fatte / max) * 100) + '%"' + (r.fatte > r.piano ? ' class="over"' : '') + '></i><b style="left:' + Math.min(99, (r.piano / max) * 100) + '%"></b></span><span class="vv n">' + r.fatte + '<small>/' + r.piano + '</small></span></li>').join('') + '</ul>';
-    const sopra = v.righe.filter((r) => r.fatte > r.piano).map((r) => r.nome.toLowerCase());
-    h += '<p class="pw">La tacca è un giro A, B e C della scheda.' + (sopra.length ? ' Oltre il giro: ' + esc(sopra.join(', ')) + '.' : '') + '</p>';
-    return h + '</section>';
-  }
-  function sezCarichi(D) {
-    const cs = PP.carichi(D.serie, D.scheda);
-    let h = '<section class="card" aria-labelledby="ca"><h2 id="ca" class="lab0">Carichi: la serie migliore di ogni seduta</h2>';
-    if (!cs.length) return h + '<p class="pw">Ancora nessuna serie registrata.</p></section>';
-    let sede = '';
-    h += '<ul class="car">';
-    for (const c of cs) {
-      if (c.sede !== sede) { sede = c.sede; h += '<li class="cs">' + esc(cap(sede)) + '</li>'; }
-      h += '<li><span class="cn">' + esc(c.nome) + '<small>' + C.dayIt(c.ultimo.data) + (c.punti.length > 1 ? ' · ' + c.punti.length + ' sedute' : '') + (c.delta ? ' · ' + esc(c.delta) : '') + '</small></span>' + (c.punti.length >= 3 ? mini(c.punti) : '') + '<span class="cb n">' + C.fmtKg(c.ultimo.best.kg) + ' × ' + c.ultimo.best.rip + '</span></li>';
-    }
-    h += '</ul>';
-    if (cs.every((c) => c.punti.length < 3)) h += '<p class="pw">La curva di ogni esercizio compare dalla terza seduta. Casa e palestra restano separate.</p>';
-    return h + '</section>';
-  }
-  function sezCibo(X, oggi) {
-    const ob = X.obiettivi, mc = mediaCibo(X);
-    let h = '<section class="card" aria-labelledby="cm"><h2 id="cm" class="lab0">Proteine, media dei sette giorni fino a ieri</h2>';
-    if (!mc.segnati) return h + '<p class="pw">Nessun pasto segnato nei sette giorni fino a ieri.</p></section>';
-    h += '<p><span class="big n">' + Math.round(mc.p) + '</span> <span class="mt">g' + (ob ? ' su ' + ob.proteine : '') + '</span></p><p class="pw">' + (mc.segnati === 1 ? 'Un giorno segnato su 7.' : mc.segnati + ' giorni segnati su 7.') + '</p>';
-    return h + '</section>';
+    h += '<ul class="vol">' + v.righe.map((r) => '<li><span class="vn">' + esc(r.nome) + '</span><span class="vb" role="img" aria-label="' + r.fatte + ' serie su ' + r.piano + ' di un giro della scheda"><i style="width:' + Math.min(100, (r.fatte / max) * 100) + '%"></i><b style="left:' + Math.min(99, (r.piano / max) * 100) + '%"></b></span><span class="vv n">' + r.fatte + '<small>/' + r.piano + '</small></span></li>').join('') + '</ul>';
+    return h + '<p class="pw">La tacca è un giro A, B e C della scheda. Le serie in più contano come le altre.</p></section>';
   }
   const MIS = [['vita', 'Vita'], ['petto', 'Petto'], ['braccio', 'Braccio'], ['coscia', 'Coscia']];
   function sezMisure(X) {
-    const u = X.misure[X.misure.length - 1], f = A.ui.mis;
-    let h = '<section class="card" aria-labelledby="mi"><h2 id="mi" class="lab0">Misure, ogni due settimane</h2>';
-    if (u) h += '<dl class="tiles four">' + MIS.map((x) => '<div><dd class="n">' + (u[x[0]] == null ? '–' : C.fmtKg(u[x[0]])) + '</dd><dt>' + x[1] + '</dt></div>').join('') + '</dl><p class="pw">Centimetri, del ' + C.dayIt(u.data) + '. Le prossime dal ' + C.dayIt(C.shiftDay(u.data, 14)) + '.</p>';
+    const u = X.misure[X.misure.length - 1], pr = X.misure.length > 1 ? X.misure[X.misure.length - 2] : null, f = A.ui.mis;
+    let h = '<section class="card" aria-labelledby="mi"><p class="kick">Misure, ogni due settimane</p><h2 id="mi" class="lab0">Centimetri' + (u ? ', del ' + C.dayIt(u.data) : '') + '</h2>';
+    if (u) h += '<dl class="tiles four">' + MIS.map((x) => { const d = pr && u[x[0]] != null && pr[x[0]] != null ? u[x[0]] - pr[x[0]] : null; return '<div><dd class="n">' + (u[x[0]] == null ? '–' : C.fmtKg(u[x[0]])) + '</dd><dt>' + x[1] + (d != null && Math.abs(d) >= 0.05 ? ' <span class="n">' + (d > 0 ? '+' : '−') + C.fmtKg(Math.abs(Math.round(d * 10) / 10)) + '</span>' : '') + '</dt></div>'; }).join('') + '</dl><p class="pw">' + (pr ? 'Accanto, la differenza dal ' + C.dayIt(pr.data) + '. ' : '') + 'Le prossime dal ' + C.dayIt(C.shiftDay(u.data, 14)) + '.</p>';
     else h += '<p class="pw">Nessuna misura ancora. Vita, petto, braccio e coscia in centimetri, sempre allo stesso modo: la mattina, a muscoli rilassati.</p>';
     if (f) {
       h += '<div class="mgrid four">' + MIS.map((x) => '<label class="mfld" for="m' + x[0] + '"><span>' + x[1] + '</span><input id="m' + x[0] + '" class="n" inputmode="decimal" autocomplete="off" placeholder="cm" value="' + esc(f[x[0]] || '') + '"></label>').join('') + '</div>';
-      if (f.err) h += '<p class="coach warn">' + esc(f.err) + '</p>';
+      if (f.err) h += '<p class="coach">' + esc(f.err) + '</p>';
       h += '<div class="two eq"><button type="button" class="btn2" data-a="misx">Annulla</button><button type="button" class="btn2" data-a="missalva">Salva le misure</button></div>';
     } else h += '<button type="button" class="btn2" data-a="misform">' + (u ? 'Aggiorna le misure' : 'Prendi le misure') + '</button>';
     return h + '</section>';
   }
   function vProgressi() {
-    const id = sheetId(), D = A.data[id], X = extra(id), oggi = today();
-    let h = '<header class="top"><h1 class="day">Progressi</h1></header><div id="statusbox">' + statusHtml() + '</div>';
+    const id = sheetId(), D = A.data[id], pv = A.ui.prog || '';
+    const titolo = { forza: 'Forza', corpo: 'Corpo', costanza: 'Costanza' }[pv] || (pv ? 'Esercizio' : 'Progressi');
+    let h = pv ? '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="pvai" data-v="' + (A.ui.progDa || '') + '" aria-label="Indietro">' + ICON.back + '</button><p class="stitle">' + titolo + '</p><span></span></header></div>' : '<header class="top"><h1 class="day">Progressi</h1></header>';
+    h += '<div id="statusbox">' + statusHtml() + '</div>';
     if (!D) return h + '<p class="hint">Serve una prima lettura del foglio, con la rete.</p>';
-    h += A.ses ? '<p class="hint">Il peso resta nascosto durante la seduta.</p>' : sezPeso(X, oggi);
-    h += sezSedute(D, oggi) + sezVolume(D, oggi) + sezCarichi(D) + sezCibo(X, oggi) + sezMisure(X);
-    return h;
+    if (A.ses && (pv === 'corpo' || !pv)) { if (pv === 'corpo') return h + '<p class="hint">Il peso resta nascosto durante la seduta.</p>'; }
+    const P = datiProg();
+    if (!pv) return h + progHome(P) + (A.ses ? '<p class="hint">Il peso resta nascosto durante la seduta.</p>' : '');
+    if (pv === 'forza') return h + progForza(P);
+    if (pv === 'corpo') return h + progCorpo(P);
+    if (pv === 'costanza') return h + progCostanza(P);
+    return h + progEsercizio(P, pv.replace(/^ex:/, ''));
   }
 
   /* ---------- gesti di cibo, peso e progressi ---------- */
   function gestoExtra(a, v, b) {
     const id = sheetId();
-    if (a === 'tab') { A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
+    if (a === 'tab') { if (v === 'progressi' && A.view === 'progressi') A.ui.prog = ''; A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
     if (a === 'cvista') { A.ui.ciboVista = v; render(); return true; }
     if (a === 'pkg-' || a === 'pkg+') { const u = A.ui.peso; if (!u) return true; const cur = C.num(u.kg); u.kg = C.fmtKg(r1(Math.max(0, (cur == null ? 70 : cur) + (a === 'pkg+' ? 0.1 : -0.1)))); const i = $('#pkg'); if (i) i.value = u.kg; return true; }
     if (a === 'peso') { salvaPeso(); return true; }
     if (a === 'pbfopen') { if (A.ui.peso) A.ui.peso.bfOpen = true; render(); const i = $('#pbf'); if (i) i.focus(); return true; }
     if (a === 'nopeso') { A.sel.pesoNo = today(); A.ui.peso = null; save(); render(); return true; }
+    if (a === 'pvai') { A.ui.prog = v || ''; A.ui.progDa = ''; render(); scrollTo(0, 0); return true; }
+    if (a === 'pex') { A.ui.progDa = A.ui.prog || 'forza'; A.ui.prog = 'ex:' + v; render(); scrollTo(0, 0); return true; }
     if (a === 'pesoform') { A.ui.pesoForm = true; A.ui.peso = null; render(); return true; }
     if (a === 'pesox') { A.ui.pesoForm = false; A.ui.peso = null; render(); return true; }
     if (a === 'ob-' || a === 'ob+') { const o = A.ui.ob; if (o) { o[v] = Math.max(0, o[v] + (a === 'ob+' ? 5 : -5)); render(); } return true; }
