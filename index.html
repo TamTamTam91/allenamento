@@ -335,7 +335,7 @@ fieldset{border:0}
   const CLIENT_ID = '6162256215-edf9opbhblqnkvliv0tuhuigmb1k50v0.apps.googleusercontent.com';
   const SCOPES = 'https://www.googleapis.com/auth/spreadsheets';
   const HINT = 'giac.mande91@gmail.com';
-  const K_TOK = 'allenamento.tok', K_STATE = 'allenamento.state', K_TRY = 'allenamento.try', K_WHY = 'allenamento.why';
+  const K_TOK = 'allenamento.tok', K_STATE = 'allenamento.state', K_TRY = 'allenamento.try', K_WHY = 'allenamento.why', K_RET = 'allenamento.ret';
   const box = (s) => ({
     get(k) { try { return s.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { s.setItem(k, v); } catch (e) { /* memoria non disponibile */ } },
@@ -348,6 +348,8 @@ fieldset{border:0}
   function startAuth(interactive) {
     const st = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
     ls.set(K_STATE, st);
+    /* Google torna all'indirizzo registrato, senza «?prova=1»: lo si ricorda qui e lo si rimette al ritorno, così una prova non finisce mai nel Diario. */
+    ls.set(K_RET, location.search);
     const p = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: redirectUri(), response_type: 'token', scope: SCOPES, include_granted_scopes: 'true', state: st, login_hint: HINT });
     if (!interactive) p.set('prompt', 'none');
     location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + p.toString());
@@ -358,7 +360,8 @@ fieldset{border:0}
     if (!isReturn(h)) return;
     const q = new URLSearchParams(h), st = ls.get(K_STATE);
     ls.del(K_STATE);
-    history.replaceState(null, '', location.pathname + location.search);
+    const back = ls.get(K_RET); ls.del(K_RET);
+    history.replaceState(null, '', location.pathname + (back != null ? back : location.search));
     if (!st || q.get('state') !== st) { ss.set(K_WHY, 'state_mismatch'); return; }
     if (q.get('error')) { ss.set(K_WHY, q.get('error')); return; }
     if (!/spreadsheets/.test(q.get('scope') || '')) { ss.set(K_WHY, 'scope_missing'); return; }
@@ -1135,7 +1138,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · fase 1 · build 11';
+  const BUILD = 'V4 · fase 1 · build 12';
   const NOME = 'Ghisa';
   /* Vero nell'app staccata da Claude (stessa pagina, con Google al posto del connettore). */
   const SOLO = !!window.v3Google;
@@ -1798,12 +1801,12 @@ const Core = (() => {
     } else if (mostraPeso(X)) {
       h += pesoCard(X, 'home');
       h += '<p class="hint">Poi: ' + (g.fatta ? 'seduta ' + esc(g.fatta.seduta) + ' già fatta oggi.' : g.riposo ? 'riposo, ieri seduta ' + esc(g.ieri.seduta) + '. Domani tocca a ' + esc(nx) + '.' : 'seduta ' + esc(nx) + '.') + '</p>';
-    } else if (g.fatta) {
+    } else if (g.fatta && A.sel.ancora !== oggi) {
       const ob = X.obiettivi, gp = PP.giorniCibo(X.macro, oggi, 1)[0], resto = ob ? ob.proteine - gp.p : 0, cl = A.closed && A.closed.id === g.fatta.id ? A.closed : null, left = cl ? A.queue.filter((q) => q.id.indexOf(cl.id) === 0).length : 0;
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatto</span> · oggi</p><h2 id="sh" class="big">Seduta ' + esc(g.fatta.seduta) + '</h2><p class="sub">' + (g.fatta.serie || 0) + ' serie' + (g.fatta.durata ? ' in ' + g.fatta.durata + ' min' : '') + '. Domani riposo, poi tocca a ' + esc(nx) + '.</p>' + (left ? '<p class="hint">' + left + (left === 1 ? ' riga ancora in viaggio verso il foglio.' : ' righe ancora in viaggio verso il foglio.') + '</p>' : '') + '</div>';
       if (!ob) h += '<button type="button" class="btn2" data-a="tab" data-v="cibo">Fissa gli obiettivi del cibo</button>';
       else h += '<p class="sub"><span class="big n">' + Math.max(0, Math.round(resto)) + '</span> <span class="mut">g di proteine ' + (resto > 0.5 ? 'mancano oggi' : ': a posto') + '</span></p>' + (resto > 0.5 ? '<button type="button" class="cta" data-a="nuovopasto">Segna un pasto</button>' : '');
-      h += '</section>';
+      h += '<button type="button" class="link2" data-a="ancora">Un’altra seduta oggi</button></section>';
     } else if (g.riposo) {
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick">Oggi</p><h2 id="sh" class="big">Riposo</h2><p class="sub">Ieri seduta ' + esc(g.ieri.seduta) + ', domani tocca a ' + esc(nx) + '. La scheda vuole un giorno libero tra due sedute.</p></div><button type="button" class="btn2" data-a="alleno">Mi alleno lo stesso</button></section>';
       h += rigaCiboOggi(X);
@@ -2407,6 +2410,7 @@ const Core = (() => {
     if (a === 'menu') { A.ui.menu = true; render(); return; }
     if (a === 'menux') { A.ui.menu = false; render(); return; }
     if (a === 'alleno') { A.sel.alleno = today(); save(); render(); return; }
+    if (a === 'ancora') { A.sel.ancora = today(); A.sel.alleno = today(); save(); render(); return; }
     if (a === 'reread' || a === 'prove') A.ui.menu = false;
     if (a === 'dict') { toggleDict(); return; }
     if (a === 'retry' && SOLO && window.v3Google.needsUser()) { window.v3Google.signIn(); return; }
