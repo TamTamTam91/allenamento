@@ -212,7 +212,7 @@ fieldset{border:0}
 </style>
 </head>
 <body>
-<main class="app" id="app"><h1 class="day">Allenamento Giacomo V3 (prova)</h1><p class="hint">Apro l’app…</p></main>
+<main class="app" id="app"><h1 class="day">Allenamento</h1><p class="hint">Apro l’app…</p></main>
 <script>
 /* Allenamento, app staccata da Claude: accesso con Google e chiamate a Fogli al posto del connettore di claude.ai.
    Stessa ricetta di Cortex. Differenze volute: l'app parte sempre dai dati salvati sul telefono, anche senza rete e senza accesso;
@@ -867,20 +867,25 @@ const Core = (() => {
 
 </script>
 <script>
-/* Allenamento Giacomo V3 (prova) · schermate, foglio, coda. La logica che si può provare a tavolino sta in Core. */
+/* Allenamento Giacomo V3 · schermate, foglio, coda. La logica che si può provare a tavolino sta in Core. */
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'fase 1 · build 8';
+  const BUILD = 'fase 1 · build 9';
   /* Vero nell'app staccata da Claude (stessa pagina, con Google al posto del connettore). */
   const SOLO = !!window.v3Google;
   const SHEETS = {
     prova: { id: '1za5vYiJ9o6fqIp512GKH9XlLpdbe_wxE0eNiNlct8Ro', nome: 'Foglio di prova' },
     diario: { id: '1gux-uhP4fw0oNhYUDoyZLsfsB8FlzisL4AGK2-8pHDo', nome: 'Diario' }
   };
-  const LS = 'pt-giacomo-v3-prova';
+  /* Uso reale: l'app legge e scrive solo il Diario. Il foglio di prova si apre solo con ?prova=1 nell'indirizzo,
+     con una memoria del telefono tutta sua: i dati finti non si mescolano mai con quelli veri. */
+  const PROVA = /[?&]prova=1(&|$)/.test(location.search);
+  const LS = PROVA ? 'pt-giacomo-allenamento-prova' : 'pt-giacomo-allenamento';
+  /* Memoria delle prove fatte fino alla build 8: solo dati finti, si toglie. */
+  if (!PROVA) { try { for (const k of ['pt-giacomo-v3-prova', 'pt-giacomo-v3-prova-cache', 'pt-giacomo-v3-prova-autostart']) localStorage.removeItem(k); } catch (e) { /* niente */ } }
   /* La copia di riserva della coda è una per tipo di dispositivo: le prove fatte dal computer non si mescolano con il telefono. */
-  const MIRROR = 'coda/' + (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'telefono' : 'computer');
+  const MIRROR = (PROVA ? 'coda-prova/' : 'coda-diario/') + (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) ? 'telefono' : 'computer');
   const $ = (s) => document.querySelector(s);
   const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -889,7 +894,7 @@ const Core = (() => {
   const rnd4 = () => Math.random().toString(36).slice(2, 6);
   const sec1 = (ms) => (ms == null ? '–' : String(Math.round(ms / 100) / 10).replace('.', ',') + ' s');
 
-  const A = { target: 'prova', view: 'home', cache: {}, data: {}, known: {}, mem: { rowOf: {}, high: {} }, queue: [], ses: null, sel: {}, ui: {}, prove: {}, closed: null, reading: false, readError: '', readNeed: '', lastOkAt: 0, hadLocal: false, restored: false, acks: new Map() };
+  const A = { target: PROVA ? 'prova' : 'diario', view: 'home', cache: {}, data: {}, known: {}, mem: { rowOf: {}, high: {} }, queue: [], ses: null, sel: {}, ui: {}, prove: {}, closed: null, reading: false, readError: '', readNeed: '', lastOkAt: 0, hadLocal: false, restored: false, acks: new Map() };
   let mcp = null, mcpSettled = false, db = null, dict = null, dictSettled = false, sync = null;
   let mcpWait = null;
   const sheetId = () => SHEETS[A.target].id;
@@ -905,7 +910,7 @@ const Core = (() => {
     try {
       const j = JSON.parse(localStorage.getItem(LS) || 'null');
       if (j) {
-        A.hadLocal = true; A.target = j.target === 'diario' ? 'diario' : 'prova'; A.queue = Array.isArray(j.queue) ? j.queue : []; A.ses = j.ses || null;
+        A.hadLocal = true; A.target = PROVA ? 'prova' : 'diario'; A.queue = Array.isArray(j.queue) ? j.queue : []; A.ses = j.ses || null;
         A.known = j.known || {}; A.mem = j.mem && j.mem.rowOf ? j.mem : { rowOf: {}, high: {} }; A.prove = j.prove || {}; A.lastOkAt = j.lastOkAt || 0; A.closed = j.closed || null; A.sel = j.sel || {}; A.sel.lettera = ''; A.note = j.note || ''; A.diagOut = Array.isArray(j.diagOut) ? j.diagOut : [];
         /* Gli esiti di c e d valgono solo per la build che li ha prodotti. */
         if (j.build !== BUILD) { delete A.prove.c; delete A.prove.d1; delete A.prove.d2; }
@@ -967,7 +972,7 @@ const Core = (() => {
         const snap = await withTimeout(db.doc(MIRROR).get(), 12000);
         const x = snap && snap.exists ? snap.data() : null;
         if (x && !A.queue.length && !A.ses && ((x.queue && x.queue.length) || (x.ses && x.ses.stato === 'in corso'))) {
-          A.queue = JSON.parse(JSON.stringify(x.queue || [])); if (x.ses && x.ses.stato === 'in corso') A.ses = JSON.parse(JSON.stringify(x.ses));
+          A.queue = JSON.parse(JSON.stringify(x.queue || [])).filter((q) => q.sheet === sheetId()); if (x.ses && x.ses.stato === 'in corso' && x.ses.sheet === sheetId()) A.ses = JSON.parse(JSON.stringify(x.ses));
           A.restored = true; save(); render(); autoKick();
         }
       } catch (e) { /* niente da recuperare */ }
@@ -1476,7 +1481,7 @@ const Core = (() => {
       h += '<section class="card" aria-labelledby="sh"><div><p class="lab0">' + (L === nx ? 'Tocca a' : 'Hai scelto') + '</p><h2 id="sh" class="big">Seduta ' + esc(L) + '</h2><p class="sub">' + esc(sed.nome || '') + (exs.length ? ' <span class="mut">· ' + serie + ' serie · circa ' + min + ' min</span>' : '') + '</p></div>';
       const nota = exs.length ? R.notaOggi({ sedute: cx.sed, oggi: cx.oggi, lettera: L, serieScheda: scheda, pausa: cx.pausa, scarico: cx.scarico }) : null;
       if (nota) h += '<p class="coach' + (nota.tono === 'warn' ? ' warn' : '') + '">' + esc(nota.testo) + '</p>';
-      if (A.target === 'prova') h += '<p class="coach warn"><strong>Foglio di prova.</strong> Le serie di questa seduta non vanno nel diario: per una seduta vera scegli «Diario» qui sotto.</p>';
+      if (A.target === 'prova') h += '<p class="coach warn"><strong>Foglio di prova.</strong> Le serie di questa seduta non vanno nel diario: per una seduta vera apri l’app senza «?prova=1» nell’indirizzo.</p>';
       h += seg('Dove ti alleni', sedi.map((x) => ({ a: 'sede', v: x, t: cap(x) })), A.sel.sede);
       h += '<button type="button" class="cta" data-a="start"' + (exs.length ? '' : ' disabled') + '>Inizia</button>';
       if (A.ui.altra) h += '<p class="lab0">Un’altra seduta. La rotazione poi riprende da quella che fai.</p>' + seg('Seduta', D.scheda.lettere.map((x) => ({ a: 'pick', v: x, t: x })), L, 'letters');
@@ -1491,9 +1496,8 @@ const Core = (() => {
       if (A.note) h += '<ul class="warns"><li><strong>Da sistemare.</strong> ' + esc(A.note) + '</li></ul>';
       if (A.restored) h += '<p class="hint">Coda recuperata dall’archivio dell’app: la memoria del telefono era vuota.</p>';
     }
-    h += '<p class="lab">Dove leggo e scrivo</p>' + seg('Dove leggo e scrivo', [{ a: 'target', v: 'prova', t: 'Foglio di prova', dis: !!A.ses }, { a: 'target', v: 'diario', t: 'Diario', dis: !!A.ses }], A.target);
-    h += '<p class="hint">' + (A.ses ? 'Seduta aperta: la destinazione si cambia dopo averla chiusa.' : A.target === 'prova' ? 'Una copia del diario per i dati finti: il diario vero non viene toccato.' : 'Il foglio vero, quello che leggono anche ChatGPT e Claude.') + '</p>';
-    h += '<div class="two eq"><button type="button" class="btn2" data-a="reread">Rileggi il foglio</button><button type="button" class="btn2" data-a="prove">Prove tecniche</button></div><p class="foot">' + (SOLO ? 'Allenamento · app' : 'Allenamento Giacomo V3 (prova)') + ' · ' + BUILD + '</p>';
+    h += PROVA ? '<div class="two eq"><button type="button" class="btn2" data-a="reread">Rileggi il foglio</button><button type="button" class="btn2" data-a="prove">Prove tecniche</button></div>' : '<button type="button" class="btn2" data-a="reread">Rileggi il foglio</button>';
+    h += '<p class="foot">' + (SOLO ? 'Allenamento · app' : 'Allenamento Giacomo V3') + ' · ' + BUILD + ' · ' + esc(sheetName(sheetId())) + '</p>';
     return h;
   }
 
@@ -1685,7 +1689,7 @@ const Core = (() => {
     if (a === 'dict') { toggleDict(); return; }
     if (a === 'retry' && SOLO && window.v3Google.needsUser()) { window.v3Google.signIn(); return; }
     if (a === 'retry') { (async () => { if (A.readNeed || A.readError || !A.data[sheetId()]) await refresh(); sync.flush('user'); renderStatus(); })(); }
-    else if (a === 'target') { if (!A.ses && SHEETS[v]) { A.target = v; A.readError = ''; A.readNeed = ''; A.closed = null; save(); render(); refresh(); } }
+    else if (a === 'target') { if (PROVA && !A.ses && SHEETS[v]) { A.target = v; A.readError = ''; A.readNeed = ''; A.closed = null; save(); render(); refresh(); } }
     else if (a === 'pick') { A.sel.lettera = v; save(); render(); }
     else if (a === 'altra') { A.ui.altra = true; render(); }
     else if (a === 'marg') setMargin(v);
@@ -1707,7 +1711,7 @@ const Core = (() => {
     else if (a === 'resume') { A.view = 'seduta'; A.ui.fin = null; if (!A.ui.ed) resetEd(); render(); scrollTo(0, 0); keepAwake(false); }
     else if (a === 'home') { A.view = 'home'; A.ui.swap = false; A.ui.altra = false; render(); scrollTo(0, 0); if (!A.ses) releaseAwake(); }
     else if (a === 'reread') refresh();
-    else if (a === 'prove') { A.view = 'prove'; render(); scrollTo(0, 0); }
+    else if (a === 'prove' && PROVA) { A.view = 'prove'; render(); scrollTo(0, 0); }
     else if (a === 'goto') { A.ses.cur = +b.dataset.i; resetEd(); save(); render(); scrollTo(0, 0); }
     else if (a === 'swap') { A.ui.swap = true; A.ui.ricorda = false; render(); }
     else if (a === 'swapx') { A.ui.swap = false; render(); }
