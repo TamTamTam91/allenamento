@@ -108,6 +108,13 @@ fieldset{border:0}
 .rot .ro-l{font-size:28px;font-weight:800;font-stretch:75%;line-height:1}
 .rot .ro-n{font-size:var(--t-xs);color:var(--mut);line-height:1.2}
 .rot .ro-d{font-size:var(--t-sm);font-weight:600;line-height:1.2}
+.wkt li{padding:0}
+.wkt .tb{display:flex;flex-direction:column;gap:2px;width:100%;height:100%;min-height:var(--tap);padding:10px 10px 9px;border:0;border-radius:var(--r);background:transparent;color:inherit;text-align:left}
+.wkt li.done{border-style:dashed;background:var(--surf2)}
+.wkt li.done .ro-l,.wkt li.done .ro-n{color:var(--mut)}
+.wkt .ro-l svg{margin-left:4px;vertical-align:-1px;color:var(--ok)}
+.card .wkt{margin:2px 0}
+.wkt+.hint{margin-top:6px}
 
 /* avvisi da sistemare: una decisione, quindi ambra con la parola */
 .changes li,.warns li{padding:10px 12px;border-radius:12px;font-size:var(--t-sm);line-height:1.4;margin-top:6px}
@@ -321,6 +328,8 @@ fieldset{border:0}
   .rot .ro-n{display:none}
   .rot li{padding:7px 10px}
   .rot .ro-l{font-size:22px}
+  .wkt li{padding:0}
+  .wkt .tb{padding:7px 10px}
   .top{min-height:40px}
 }
 
@@ -953,7 +962,7 @@ const Core = (() => {
     }
     return [...m.values()].filter((o) => !o.oggi).sort((a, b) => b.n - a.n || (a.last.data < b.last.data ? 1 : -1)).slice(0, max || 6).map((o) => o.last);
   };
-  const ORD_MUSCOLI = ['Petto', 'Dorso', 'Spalle', 'Trapezi', 'Bicipiti', 'Tricipiti', 'Quadricipiti', 'Femorali', 'Glutei', 'Interno ed esterno coscia', 'Polpacci', 'Addome'];
+  const ORD_MUSCOLI = ['Petto', 'Dorso', 'Spalle', 'Trapezi', 'Collo', 'Bicipiti', 'Tricipiti', 'Quadricipiti', 'Femorali', 'Glutei', 'Interno ed esterno coscia', 'Polpacci', 'Addome'];
   const valida = (r) => !r.risc && !r.annullata && (r.kg != null || r.rip != null);
   /* Serie allenanti per gruppo muscolare nella settimana di `oggi`, contro quelle di un giro A/B/C della scheda.
      Per il giro si usa la sede dell'ultima seduta di ogni lettera (palestra se non c'è). */
@@ -1368,6 +1377,23 @@ const Core = (() => {
   };
   V.elenco = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1]);
 
+  /* La settimana delle sedute, da lunedì a domenica. Ogni lunedì si riparte da tutte le sedute della scheda;
+     quelle non fatte non si recuperano. La prossima segue l'ordine della scheda dopo l'ultima seduta fatta,
+     saltando quelle già fatte nella settimana. «Stretta»: se oggi riposi, le sedute che restano non ci stanno più
+     con un giorno libero in mezzo. */
+  V.lunedi = (iso) => { const p = String(iso).split('-'), dow = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); return C.shiftDay(iso, -((dow + 6) % 7)); };
+  V.settimana = (lettere, sedute, oggi) => {
+    const lun = V.lunedi(oggi), dom = C.shiftDay(lun, 6), fatte = {};
+    for (const s of sedute || []) if (s.data >= lun && s.data <= dom && lettere.indexOf(s.seduta) >= 0 && !fatte[s.seduta]) fatte[s.seduta] = s.data;
+    const daFare = lettere.filter((L) => !fatte[L]);
+    let last = -1;
+    for (let i = (sedute || []).length - 1; i >= 0; i--) { const k = lettere.indexOf(sedute[i].seduta); if (k >= 0) { last = k; break; } }
+    let prossima = '';
+    for (let j = 1; j <= lettere.length && !prossima; j++) { const L = lettere[(last + j + lettere.length) % lettere.length]; if (!fatte[L]) prossima = L; }
+    const restano = Math.round((Date.UTC(+dom.slice(0, 4), +dom.slice(5, 7) - 1, +dom.slice(8)) - Date.UTC(+oggi.slice(0, 4), +oggi.slice(5, 7) - 1, +oggi.slice(8))) / 864e5) + 1;
+    return { lun, dom, fatte, daFare, prossima, restano, stretta: daFare.length > 0 && restano < 2 * daFare.length, prossimoLunedi: C.shiftDay(lun, 7) };
+  };
+
   C.v4 = V;
 })(Core);
 
@@ -1377,7 +1403,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · fase 5 · build 17';
+  const BUILD = 'V4 · build 18';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2013,41 +2039,42 @@ const Core = (() => {
   function giornata(id) {
     const sed = seduteNote(id), oggi = today(), last = sed.length ? sed[sed.length - 1] : null;
     let fatta = null; for (const x of sed) if (x.data === oggi) fatta = x;
-    const ieri = last && R.giorni(last.data, oggi) === 1 ? last : null;
-    return { sed, last, fatta, ieri, riposo: !!ieri && !fatta && A.sel.alleno !== oggi };
+    const ieri = last && R.giorni(last.data, oggi) === 1 ? last : null, D = A.data[id], w = V4.settimana(D ? D.scheda.lettere : [], sed, oggi);
+    return { sed, last, fatta, ieri, w, riposo: !!ieri && !fatta && A.sel.alleno !== oggi && w.daFare.length > 0 && !w.stretta };
   }
   const quando = (iso) => { const g = R.giorni(iso, today()); return g === 0 ? 'oggi' : g === 1 ? 'ieri' : C.dayIt(iso); };
-  /* La rotazione A → B → C con le date: conta l'ordine, non il calendario. */
-  function rotazione(id, D, g) {
-    const nx = C.nextLetter(D.scheda.lettere, g.sed);
-    let h = '<section aria-labelledby="roth"><h2 id="roth" class="lab15">Rotazione</h2><ol class="rot">';
+  /* La settimana delle sedute: le fatte restano visibili con il giorno, ma non si scelgono più fino a lunedì. */
+  const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
+  const giornoSett = (iso) => { const p = String(iso).split('-'); return GG[new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()]; };
+  function tessere(D, w, modo) {
+    const L0 = A.sel.lettera;
+    let h = '<ol class="rot wkt">';
     for (const L of D.scheda.lettere) {
-      let last = null; for (const x of g.sed) if (x.seduta === L) last = x;
-      const dove = L === nx ? (g.fatta ? 'la prossima' : g.riposo ? 'domani' : 'tocca a te') : last ? quando(last.data) : 'mai fatta';
-      h += '<li' + (L === nx ? ' class="next" aria-current="step"' : '') + '><span class="ro-l">' + esc(L) + '</span><span class="ro-n">' + esc(D.scheda.sedute[L].nome || '') + '</span><span class="ro-d">' + esc(dove) + '</span>' + (L === nx && last ? '<span class="ro-n">ultima ' + esc(quando(last.data)) + '</span>' : '') + '</li>';
+      const fatta = w.fatte[L], scegli = modo === 'tutte' || (modo === 'scegli' && !fatta), nome = esc(D.scheda.sedute[L].nome || '');
+      const stato = fatta ? '<span class="ro-d"><span class="state ok">Fatta</span> ' + giornoSett(fatta) + '</span>' : '<span class="ro-d">' + (modo !== 'vista' && L === L0 ? 'scelta' : 'da fare') + '</span>';
+      const dentro = '<span class="ro-l">' + esc(L) + (fatta ? ICON.ok : '') + '</span><span class="ro-n">' + nome + '</span>' + stato;
+      h += scegli ? '<li class="' + (fatta ? 'done ' : '') + (L === L0 ? 'next' : '') + '"><button type="button" class="tb" data-a="pick" data-v="' + esc(L) + '" aria-pressed="' + (L === L0) + '" aria-label="Seduta ' + esc(L) + ', ' + nome + (fatta ? ', già fatta ' + C.dayIt(fatta) : ', da fare') + '">' + dentro + '</button></li>' : '<li class="' + (fatta ? 'done' : '') + '"><div class="tb">' + dentro + '</div></li>';
     }
-    return h + '</ol></section>';
+    return h + '</ol>';
+  }
+  function fineSett(w) { return 'Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte; quelle non fatte non si recuperano.'; }
+  function settimanaHtml(D, w) {
+    return '<section aria-labelledby="wkh"><h2 id="wkh" class="lab15">Questa settimana · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</h2>' + tessere(D, w, 'vista') + '<p class="hint">' + fineSett(w) + '</p></section>';
   }
   const ICON_MENU = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
   function topBar() { return '<header class="top"><p class="brand">' + NOME + (PROVA ? ' <small>foglio di prova</small>' : '') + '</p><button type="button" class="menu" data-a="menu" aria-label="Menu: foglio, rilettura, versione">' + ICON_MENU + '</button></header>'; }
-  /* Il cibo di oggi in una riga, quando non è già la scheda principale. */
-  function rigaCiboOggi(X) {
-    const ob = X.obiettivi, gp = PP.giorniCibo(X.macro, today(), 1)[0], resto = ob ? ob.proteine - gp.p : 0;
-    let h = '<ul class="rows" aria-label="Il resto della giornata"><li><button type="button" class="orow" data-a="tab" data-v="cibo"><span class="on">Cibo di oggi</span><span class="om">' + (!ob ? 'obiettivi da fissare' : resto > 0.5 ? 'mancano <span class="n">' + Math.round(resto) + '</span> g di proteine' : 'proteine a posto') + '</span></button></li>';
-    const rv = revisione(X);
-    if (rv && (rv.tipo === 'su' || rv.tipo === 'giu') && A.sel.revNo !== today()) h += '<li><button type="button" class="orow" data-a="tab" data-v="settimana"><span class="on">Revisione del cibo</span><span class="om state dec">serve una decisione</span></button></li>';
-    return h + '</ul>';
-  }
-  function sedutaCard(id, D) {
-    const L = A.sel.lettera, sed = D.scheda.sedute[L], sedi = Object.keys(sed.sedi).sort(), exs = sed.sedi[A.sel.sede] || [], nx = C.nextLetter(D.scheda.lettere, seduteNote(id)), cx = contesto(id, L);
+  function sedutaCard(id, D, g) {
+    const L = A.sel.lettera, sed = D.scheda.sedute[L], sedi = Object.keys(sed.sedi).sort(), exs = sed.sedi[A.sel.sede] || [], w = g.w, cx = contesto(id, L), extraSett = !w.daFare.length;
     const quante = serieDiOggi(D, exs, cx), serie = quante.reduce((t, n) => t + n, 0), scheda = exs.reduce((t, e) => t + e.serie, 0), min = Math.max(5, Math.round(R.minuti(exs, quante) / 5) * 5);
-    let h = '<section class="card" aria-labelledby="sh"><div><div class="exh"><div><p class="kick">' + (L === nx ? 'Tocca a' : 'Hai scelto') + '</p><h2 id="sh" class="big">Seduta ' + esc(L) + '</h2></div>' + (A.ui.altra ? '' : '<button type="button" class="link2" data-a="altra">Altra seduta</button>') + '</div><p class="sub">' + esc(sed.nome || '') + (exs.length ? ' <span class="mut">· ' + exs.length + ' esercizi · ' + serie + ' serie · circa ' + min + ' min</span>' : '') + '</p></div>';
+    let h = '<section class="card" aria-labelledby="sh"><p class="kick">' + (extraSett ? 'Seduta in più · la settimana è già fatta' : (w.daFare.length === 1 ? 'Resta una seduta' : 'Restano ' + w.daFare.length + ' sedute') + ' entro domenica') + '</p>';
+    h += tessere(D, w, extraSett ? 'tutte' : 'scegli');
+    h += '<div><h2 id="sh" class="big">Seduta ' + esc(L) + '</h2><p class="sub">' + esc(sed.nome || '') + (exs.length ? ' <span class="mut">· ' + exs.length + ' esercizi · ' + serie + ' serie · circa ' + min + ' min</span>' : '') + '</p></div>';
     const nota = exs.length ? R.notaOggi({ sedute: cx.sed, oggi: cx.oggi, lettera: L, serieScheda: scheda, pausa: cx.pausa, scarico: cx.scarico }) : null;
     if (nota) h += '<p class="coach">' + esc(nota.testo) + '</p>';
+    else if (g.ieri && !g.fatta && w.stretta && A.sel.alleno !== today()) h += '<p class="coach">Ieri ti sei allenato, ma ' + (w.daFare.length === 1 ? 'resta una seduta' : 'restano ' + w.daFare.length + ' sedute') + ' e ' + (w.restano === 1 ? 'solo oggi' : w.restano + ' giorni') + ': se vuoi farle tutte, oggi va bene.</p>';
     h += seg('Dove ti alleni', sedi.map((x) => ({ a: 'sede', v: x, t: cap(x) })), A.sel.sede);
     h += '<button type="button" class="cta" data-a="start"' + (exs.length ? '' : ' disabled') + '>Inizia</button>';
-    if (A.ui.altra) h += '<p class="lab0">Un’altra seduta. La rotazione poi riprende da quella che fai.</p>' + seg('Seduta', D.scheda.lettere.map((x) => ({ a: 'pick', v: x, t: x })), L, 'letters');
-    return h + '</section>';
+    return h + '<p class="hint">' + fineSett(w) + '</p></section>';
   }
   /* Oggi: una sola scheda, che cambia con l'ora. Mattina: il peso. Poi la seduta, o il riposo. Dopo la seduta: le proteine che mancano. */
   function vHome() {
@@ -2057,27 +2084,30 @@ const Core = (() => {
       h += '<section class="card"><h2 class="big">' + (A.reading ? 'Leggo il foglio…' : 'Scheda non ancora letta') + '</h2><p class="sub">La scheda arriva dal foglio: serve una prima lettura con la rete.</p><button type="button" class="btn2" data-a="reread">Rileggi il foglio</button></section>';
       return h + avvisiHtml(D);
     }
-    const X = extra(id), g = giornata(id), nx = C.nextLetter(D.scheda.lettere, g.sed);
+    const X = extra(id), g = giornata(id), w = g.w, nx = w.prossima;
+    const resta = () => (w.daFare.length ? 'Questa settimana ' + (w.daFare.length === 1 ? 'resta la seduta ' : 'restano le sedute ') + esc(V4.elenco(w.daFare)) + '.' : 'Settimana fatta: lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte.');
     if (A.ses) {
       const s = A.ses, n = s.esercizi.reduce((t, e) => t + work(e).length, 0), tot = s.esercizi.reduce((t, e) => t + planned(e), 0);
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick">In corso</p><h2 id="sh" class="big">Seduta ' + esc(s.lettera) + '</h2><p class="sub">' + n + ' serie su ' + tot + ' · iniziata alle ' + C.hhmm(s.startedAt) + (A.target === 'prova' ? ' · foglio di prova' : '') + '</p></div><button type="button" class="cta" data-a="resume">Riprendi</button></section>';
-      h += rigaCiboOggi(X);
+      h += settimanaHtml(D, w);
     } else if (mostraPeso(X)) {
       h += pesoCard(X, 'home');
-      h += '<p class="hint">Poi: ' + (g.fatta ? 'seduta ' + esc(g.fatta.seduta) + ' già fatta oggi.' : g.riposo ? 'riposo, ieri seduta ' + esc(g.ieri.seduta) + '. Domani tocca a ' + esc(nx) + '.' : 'seduta ' + esc(nx) + '.') + '</p>';
+      h += '<p class="hint">Poi: ' + (g.fatta ? 'seduta ' + esc(g.fatta.seduta) + ' già fatta oggi.' : g.riposo ? 'riposo, ieri seduta ' + esc(g.ieri.seduta) + '.' : nx ? 'seduta ' + esc(nx) + '.' : 'la settimana è già fatta.') + '</p>';
+      h += settimanaHtml(D, w);
     } else if (g.fatta && A.sel.ancora !== oggi) {
-      const ob = X.obiettivi, gp = PP.giorniCibo(X.macro, oggi, 1)[0], resto = ob ? ob.proteine - gp.p : 0, cl = A.closed && A.closed.id === g.fatta.id ? A.closed : null, left = cl ? A.queue.filter((q) => q.id.indexOf(cl.id) === 0).length : 0;
-      h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatto</span> · oggi</p><h2 id="sh" class="big">Seduta ' + esc(g.fatta.seduta) + '</h2><p class="sub">' + (g.fatta.serie || 0) + ' serie' + (g.fatta.durata ? ' in ' + g.fatta.durata + ' min' : '') + '. Domani riposo, poi tocca a ' + esc(nx) + '.</p>' + (left ? '<p class="hint">' + left + (left === 1 ? ' riga ancora in viaggio verso il foglio.' : ' righe ancora in viaggio verso il foglio.') + '</p>' : '') + '</div>';
-      if (!ob) h += '<button type="button" class="btn2" data-a="tab" data-v="cibo">Fissa gli obiettivi del cibo</button>';
-      else h += '<p class="sub"><span class="big n">' + Math.max(0, Math.round(resto)) + '</span> <span class="mut">g di proteine ' + (resto > 0.5 ? 'mancano oggi' : ': a posto') + '</span></p>' + (resto > 0.5 ? '<button type="button" class="cta" data-a="nuovopasto">Segna un pasto</button>' : '');
-      h += '<button type="button" class="link2" data-a="ancora">Un’altra seduta oggi</button></section>';
+      const cl = A.closed && A.closed.id === g.fatta.id ? A.closed : null, left = cl ? A.queue.filter((q) => q.id.indexOf(cl.id) === 0).length : 0;
+      h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatto</span> · oggi</p><h2 id="sh" class="big">Seduta ' + esc(g.fatta.seduta) + '</h2><p class="sub">' + (g.fatta.serie || 0) + ' serie' + (g.fatta.durata ? ' in ' + g.fatta.durata + ' min' : '') + '. ' + resta() + '</p>' + (left ? '<p class="hint">' + left + (left === 1 ? ' riga ancora in viaggio verso il foglio.' : ' righe ancora in viaggio verso il foglio.') + '</p>' : '') + '</div>';
+      if (w.daFare.length) h += '<button type="button" class="link2" data-a="ancora">Un’altra seduta oggi</button>';
+      h += '</section>' + settimanaHtml(D, w);
     } else if (g.riposo) {
-      h += '<section class="card" aria-labelledby="sh"><div><p class="kick">Oggi</p><h2 id="sh" class="big">Riposo</h2><p class="sub">Ieri seduta ' + esc(g.ieri.seduta) + ', domani tocca a ' + esc(nx) + '. La scheda vuole un giorno libero tra due sedute.</p></div><button type="button" class="btn2" data-a="alleno">Mi alleno lo stesso</button></section>';
-      h += rigaCiboOggi(X);
+      h += '<section class="card" aria-labelledby="sh"><div><p class="kick">Oggi</p><h2 id="sh" class="big">Riposo</h2><p class="sub">Ieri seduta ' + esc(g.ieri.seduta) + '. La scheda vuole un giorno libero tra due sedute. ' + resta() + '</p></div><button type="button" class="btn2" data-a="alleno">Mi alleno lo stesso</button></section>';
+      h += settimanaHtml(D, w);
+    } else if (!w.daFare.length && A.sel.extra !== oggi) {
+      h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatta</span> · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</p><h2 id="sh" class="big">Settimana fatta</h2><p class="sub">' + esc(V4.elenco(D.scheda.lettere)) + ' fatte. Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte.</p></div><button type="button" class="link2" data-a="extra">Una seduta in più</button></section>';
+      h += settimanaHtml(D, w);
     } else {
-      h += sedutaCard(id, D) + rigaCiboOggi(X);
+      h += sedutaCard(id, D, g);
     }
-    h += rotazione(id, D, g);
     return h + avvisiHtml(D);
   }
   function avvisiHtml(D) {
@@ -2705,9 +2735,6 @@ const Core = (() => {
       const bf = X.peso.slice().reverse().find((p) => p.bf != null);
       if (bf) h += '<p class="pw">Massa grassa della bilancia: circa ' + C.fmtKg(r1(bf.bf)) + '% (' + C.dayIt(bf.data) + '). È una stima rumorosa: conta la tendenza su quattro settimane.</p>';
     }
-    /* Il cibo accanto al peso: la stessa media della schermata Cibo (sette giorni interi fino a ieri). */
-    const mc = mediaCibo(X), ob = X.obiettivi;
-    if (mc.segnati) h += '<p class="pw">Proteine, media dei sette giorni fino a ieri: <strong class="n">' + Math.round(mc.p) + '</strong> g' + (ob ? ' su ' + ob.proteine : '') + ' (' + (mc.segnati === 1 ? 'un giorno segnato' : mc.segnati + ' giorni segnati') + ').</p>';
     if (!pesoOggi(X) && !A.ui.pesoForm) h += '<button type="button" class="btn2" data-a="pesoform">Segna il peso di oggi</button>';
     h += '</section>';
     if (!pesoOggi(X) && A.ui.pesoForm) h += pesoCard(X, 'prog');
@@ -2834,7 +2861,8 @@ const Core = (() => {
   function render() {
     const D = A.data[sheetId()];
     if (D && D.scheda.lettere.length) {
-      if (D.scheda.lettere.indexOf(A.sel.lettera) < 0) A.sel.lettera = C.nextLetter(D.scheda.lettere, seduteNote(sheetId()));
+      const w = V4.settimana(D.scheda.lettere, seduteNote(sheetId()), today());
+      if (D.scheda.lettere.indexOf(A.sel.lettera) < 0 || (w.fatte[A.sel.lettera] && w.daFare.length)) A.sel.lettera = w.prossima || C.nextLetter(D.scheda.lettere, seduteNote(sheetId()));
       const sedi = Object.keys(D.scheda.sedute[A.sel.lettera].sedi);
       if (sedi.indexOf(A.sel.sede) < 0) A.sel.sede = sedi.indexOf('palestra') >= 0 ? 'palestra' : sedi[0];
     }
@@ -2877,13 +2905,13 @@ const Core = (() => {
     if (a === 'menux') { A.ui.menu = false; render(); return; }
     if (a === 'alleno') { A.sel.alleno = today(); save(); render(); return; }
     if (a === 'ancora') { A.sel.ancora = today(); A.sel.alleno = today(); save(); render(); return; }
+    if (a === 'extra') { A.sel.extra = today(); A.sel.alleno = today(); save(); render(); return; }
     if (a === 'reread' || a === 'prove') A.ui.menu = false;
     if (a === 'dict') { toggleDict(); return; }
     if (a === 'retry' && SOLO && window.v3Google.needsUser()) { window.v3Google.signIn(); return; }
     if (a === 'retry') { (async () => { if (A.readNeed || A.readError || !A.data[sheetId()]) await refresh(); sync.flush('user'); renderStatus(); })(); }
     else if (a === 'target') { if (PROVA && !A.ses && SHEETS[v]) { A.target = v; A.readError = ''; A.readNeed = ''; A.closed = null; save(); render(); refresh(); } }
     else if (a === 'pick') { A.sel.lettera = v; save(); render(); }
-    else if (a === 'altra') { A.ui.altra = true; render(); }
     else if (a === 'marg') setMargin(v);
     else if (a === 'margopen') { A.ui.margOpen = true; render(); }
     else if (a === 'plus30') moreRest();
