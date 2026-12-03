@@ -1403,7 +1403,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 18';
+  const BUILD = 'V4 · build 19';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2071,7 +2071,7 @@ const Core = (() => {
     h += '<div><h2 id="sh" class="big">Seduta ' + esc(L) + '</h2><p class="sub">' + esc(sed.nome || '') + (exs.length ? ' <span class="mut">· ' + exs.length + ' esercizi · ' + serie + ' serie · circa ' + min + ' min</span>' : '') + '</p></div>';
     const nota = exs.length ? R.notaOggi({ sedute: cx.sed, oggi: cx.oggi, lettera: L, serieScheda: scheda, pausa: cx.pausa, scarico: cx.scarico }) : null;
     if (nota) h += '<p class="coach">' + esc(nota.testo) + '</p>';
-    else if (g.ieri && !g.fatta && w.stretta && A.sel.alleno !== today()) h += '<p class="coach">Ieri ti sei allenato, ma ' + (w.daFare.length === 1 ? 'resta una seduta' : 'restano ' + w.daFare.length + ' sedute') + ' e ' + (w.restano === 1 ? 'solo oggi' : w.restano + ' giorni') + ': se vuoi farle tutte, oggi va bene.</p>';
+    else if (g.ieri && !g.fatta && w.stretta && A.sel.alleno !== today()) h += '<p class="coach">' + (w.daFare.length === 1 ? 'Ieri ti sei allenato, ma oggi è domenica: se vuoi fare anche la seduta ' + esc(w.daFare[0]) + ', è oggi.' : 'Ieri ti sei allenato, ma restano ' + w.daFare.length + ' sedute e ' + w.restano + ' giorni: se vuoi farle tutte, oggi va bene.') + '</p>';
     h += seg('Dove ti alleni', sedi.map((x) => ({ a: 'sede', v: x, t: cap(x) })), A.sel.sede);
     h += '<button type="button" class="cta" data-a="start"' + (exs.length ? '' : ' disabled') + '>Inizia</button>';
     return h + '<p class="hint">' + fineSett(w) + '</p></section>';
