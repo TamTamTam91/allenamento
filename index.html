@@ -479,6 +479,31 @@ body{overflow-wrap:break-word}
 .pchip small{font-size:var(--t-xs);color:var(--mut)}
 .pchip[aria-pressed=true]{background:var(--sel);border-color:var(--sel);color:var(--sel-ink);font-weight:700}
 .pchip[aria-pressed=true] small{color:inherit}
+/* Build 25: ogni tessera della settimana si tocca (freccina in alto a destra) e apre il riassunto della seduta. */
+.wkt .tb{position:relative;padding-right:22px}
+.wkt .ro-c{position:absolute;top:11px;right:7px;color:var(--mut)}
+.wkt li.next .ro-c{color:var(--ink)}
+.ante .exh .big{font-size:var(--n-m)}
+.ante .seg{margin-top:2px}
+.anl{display:flex;flex-direction:column;margin-top:2px}
+.anx{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
+.anh{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:baseline}
+.ann{font-size:18px;color:var(--mut)}
+.anm{font-size:17px;font-weight:700;line-height:1.25}
+.anr{font-size:var(--t-sm);color:var(--mut);white-space:nowrap;text-align:right}
+.anr .n{font-size:20px;color:var(--ink)}
+.anw,.ant,.anc,.anx .schips{margin-left:26px}
+.anw{font-size:var(--t-xs);color:var(--mut)}
+.anx .schips{justify-content:flex-start;margin-top:-2px}
+.anx .schip{min-height:34px;padding:0 10px;font-size:17px;color:var(--ink)}
+.ant{font-size:var(--t-sm);line-height:1.35}
+.ant strong{font-weight:700}
+.ant strong.n{font-size:19px}
+.anc{font-size:var(--t-sm);color:var(--mut);line-height:1.4}
+.anc summary{display:inline-flex;align-items:center;min-height:var(--tap);margin:-8px 0 -10px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer;list-style:none}
+.anc summary::-webkit-details-marker{display:none}
+.anc[open] summary{margin-bottom:0}
+.ante .cta,.ante .btn2{margin-top:6px}
 </style>
 </head>
 <body class="room-casa">
@@ -1548,7 +1573,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 24';
+  const BUILD = 'V4 · build 25';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2225,20 +2250,23 @@ const Core = (() => {
   /* La settimana delle sedute: le fatte restano visibili con il giorno, ma non si scelgono più fino a lunedì. */
   const GG = ['dom', 'lun', 'mar', 'mer', 'gio', 'ven', 'sab'];
   const giornoSett = (iso) => { const p = String(iso).split('-'); return GG[new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay()]; };
+  /* Build 25: ogni tessera si tocca e apre il riassunto della seduta (anteSheet). Dove la scelta c'era già ('scegli', 'tutte'),
+     il tocco sceglie anche la seduta, come prima; nelle altre schermate ('vista': riposo, peso, seduta fatta o in corso) la apre e basta. */
+  const ICON_CHEV = '<svg class="ro-c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
   function tessere(D, w, modo) {
     const L0 = A.sel.lettera;
     let h = '<ol class="rot wkt">';
     for (const L of D.scheda.lettere) {
       const fatta = w.fatte[L], scegli = modo === 'tutte' || (modo === 'scegli' && !fatta), nome = esc(D.scheda.sedute[L].nome || '');
       const stato = fatta ? '<span class="ro-d"><span class="state ok">Fatta</span> ' + giornoSett(fatta) + '</span>' : '<span class="ro-d">' + (modo !== 'vista' && L === L0 ? 'scelta' : 'da fare') + '</span>';
-      const dentro = '<span class="ro-l">' + esc(L) + (fatta ? ICON.ok : '') + '</span><span class="ro-n">' + nome + '</span>' + stato;
-      h += scegli ? '<li class="' + (fatta ? 'done ' : '') + (L === L0 ? 'next' : '') + '"><button type="button" class="tb" data-a="pick" data-v="' + esc(L) + '" aria-pressed="' + (L === L0) + '" aria-label="Seduta ' + esc(L) + ', ' + nome + (fatta ? ', già fatta ' + C.dayIt(fatta) : ', da fare') + '">' + dentro + '</button></li>' : '<li class="' + (fatta ? 'done' : '') + '"><div class="tb">' + dentro + '</div></li>';
+      const dentro = '<span class="ro-l">' + esc(L) + (fatta ? ICON.ok : '') + '</span><span class="ro-n">' + nome + '</span>' + stato + ICON_CHEV;
+      h += '<li class="' + (fatta ? 'done ' : '') + (scegli && L === L0 ? 'next' : '') + '"><button type="button" class="tb" data-a="ante" data-v="' + esc(L) + '" data-m="' + modo + '" aria-haspopup="dialog" aria-label="Seduta ' + esc(L) + ', ' + nome + (fatta ? ', fatta ' + C.dayIt(fatta) : scegli && L === L0 ? ', scelta' : ', da fare') + ': vedi esercizi e carichi">' + dentro + '</button></li>';
     }
     return h + '</ol>';
   }
   function fineSett(w) { return w.anticipata ? 'Settimana prossima, iniziata in anticipo: le sedute di adesso contano per quella dal ' + C.dayIt(w.lun) + '. Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte.' : 'Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte; quelle non fatte non si recuperano.'; }
   function settimanaHtml(D, w) {
-    return '<section aria-labelledby="wkh"><h2 id="wkh" class="lab15">' + (w.anticipata ? 'Settimana prossima' : 'Questa settimana') + ' · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</h2>' + tessere(D, w, 'vista') + '<p class="hint">' + fineSett(w) + '</p></section>';
+    return '<section aria-labelledby="wkh"><h2 id="wkh" class="lab15">' + (w.anticipata ? 'Settimana prossima' : 'Questa settimana') + ' · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</h2>' + tessere(D, w, 'vista') + '<p class="hint">Tocca una seduta per vedere esercizi e carichi. ' + fineSett(w) + '</p></section>';
   }
   /* Build 23: a settimana fatta, la domanda. «Sì» apre subito le sedute della settimana dopo: contano per lei, e lunedì non si ricomincia. */
   function anticipoHtml(w) {
@@ -2254,6 +2282,85 @@ const Core = (() => {
       return '<li><span class="en">' + esc(V4.nomeCorto(e.nome, e.varDef)) + '</span><span class="ev n">' + (quante[i] || e.serie) + ' × ' + (e.ripMin != null ? e.ripMin + '–' : '') + (e.ripMax != null ? e.ripMax : '') + '</span><span class="ek">' + esc(kg) + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + '</span></li>';
     }).join('');
     return '<details class="exs"' + (A.ui.exsOpen ? ' open' : '') + '><summary>Gli esercizi di oggi · ' + exs.length + '</summary><ol class="exl">' + righe + '</ol></details>';
+  }
+
+  /* ---------- Build 25: il riassunto di una seduta, toccando la sua tessera ----------
+     Esercizi in ordine, serie × ripetizioni, recupero, l'ultima volta (data e serie) e il carico che il coach propone,
+     calcolato come in seduta (R.carico, stessa variante, pausa lunga e scarico compresi). Solo lettura: non scrive nel foglio. */
+  const unitaCorta = (u) => (/mano/.test(u) ? 'kg per mano' : /manubrio/.test(u) ? 'kg' : /aggiunti/.test(u) ? 'kg in più' : 'kg');
+  const kgDi = (kg, u) => (kg === 0 && /aggiunti/.test(u) ? 'corpo libero' : C.fmtKg(kg) + ' ' + unitaCorta(u));
+  /* Le serie del foglio più quelle ancora in viaggio (una seduta appena chiusa), così l'ultima volta è davvero l'ultima. */
+  function serieConCoda(id) {
+    const D = A.data[id], have = new Set(D.serie.map((r) => r.idRiga).filter(Boolean));
+    const q = A.queue.filter((it) => it.sheet === id && it.tab === 'Serie' && it.op === 'new' && !have.has(it.id));
+    return q.length ? D.serie.concat(C.parseSerie([C.TABS.Serie.cols].concat(q.map((it) => it.row.map(un)))).rows) : D.serie;
+  }
+  /* L'ultima seduta con quell'esercizio, qualunque variante (es. «Chest machine» al posto del multipower): solo le serie allenanti. */
+  function ultimaDi(rows, e, escludi) {
+    const g = new Map(); let best = null;
+    for (const r of rows) {
+      if (r.annullata || r.risc || r.kg == null || (escludi && r.idSeduta === escludi)) continue;
+      if (!(r.exId ? r.exId === e.id : String(r.esercizio).toLowerCase() === String(e.nome).toLowerCase() && r.sede === e.sede)) continue;
+      const k = r.idSeduta || r.data; let x = g.get(k);
+      if (!x) { x = { data: r.data, id: r.idSeduta, variante: r.variante, unita: r.unita, sets: [], maxRow: 0 }; g.set(k, x); }
+      x.sets.push(r); x.maxRow = Math.max(x.maxRow, r.row || 0); if (r.data > x.data) x.data = r.data;
+    }
+    for (const x of g.values()) if (!best || x.data > best.data || (x.data === best.data && x.maxRow > best.maxRow)) best = x;
+    if (best) best.sets.sort((a, b) => (C.num(a.n) || 0) - (C.num(b.n) || 0) || (a.row || 0) - (b.row || 0));
+    return best;
+  }
+  const ripDi = (e) => (e.ripMin != null && e.ripMax != null && e.ripMin !== e.ripMax ? e.ripMin + '–' + e.ripMax : e.ripMax != null ? String(e.ripMax) : e.ripMin != null ? String(e.ripMin) : '');
+  const recDi = (s) => (s >= 60 ? C.mmss(s) : s + ' s');
+  /* La seduta che conta per la tessera fatta: quella di quella lettera, in quel giorno della settimana mostrata. */
+  function sedutaFatta(id, L, data) { let s = null; for (const x of seduteNote(id)) if (x.seduta === L && x.data === data) s = x; return s; }
+  function anteOpen(L, modo) {
+    const id = sheetId(), D = A.data[id]; if (!D || !D.scheda.sedute[L]) return;
+    const w = giornata(id).w, fatta = w.fatte[L], sedi = Object.keys(D.scheda.sedute[L].sedi).sort();
+    if (!A.ses && (modo === 'tutte' || (modo === 'scegli' && !fatta))) { A.sel.lettera = L; save(); }
+    const sf = fatta ? sedutaFatta(id, L, fatta) : null, cur = A.ses && A.ses.lettera === L ? A.ses.sede : sf ? sf.sede : A.sel.sede;
+    A.ui.ante = { L, modo, sede: sedi.indexOf(cur) >= 0 ? cur : sedi.indexOf('palestra') >= 0 ? 'palestra' : sedi[0] };
+    render();
+  }
+  function anteSheet() {
+    const u = A.ui.ante, id = sheetId(), D = A.data[id];
+    if (!u || !D || !D.scheda.sedute[u.L] || A.view !== 'home') return '';
+    const L = u.L, sed = D.scheda.sedute[L], sedi = Object.keys(sed.sedi).sort(), sede = sed.sedi[u.sede] ? u.sede : sedi[0], exs = sed.sedi[sede] || [];
+    const g = giornata(id), w = g.w, fatta = w.fatte[L], sf = fatta ? sedutaFatta(id, L, fatta) : null, live = !!(A.ses && A.ses.lettera === L);
+    const cx = contesto(id, L), quante = serieDiOggi(D, exs, cx), nSerie = quante.reduce((t, n) => t + n, 0), min = Math.max(5, Math.round(R.minuti(exs, quante) / 5) * 5);
+    /* Si può iniziare da qui se non c'è una seduta in corso e la seduta non è già fatta in settimana (o è la «seduta in più»).
+       «Oggi» quando la schermata sotto propone davvero una seduta; nei giorni di riposo e dopo la seduta del giorno, «la prossima volta». */
+    const puo = !A.ses && (!fatta || u.modo === 'tutte'), oggi = puo && (u.modo !== 'vista' || (!g.riposo && !g.fatta));
+    const rows = serieConCoda(id), escludi = A.ses ? A.ses.id : '';
+    const stato = live ? '<span class="state ok">In corso</span>' : fatta ? '<span class="state ok">Fatta</span> ' + esc(giornoCorto(fatta)) + (sf && sf.sede ? ' in ' + esc(sf.sede) : '') + (sf && sf.durata ? ' · ' + sf.durata + ' min' : '') : (w.anticipata ? 'Settimana prossima · ' : '') + 'Da fare entro domenica' + (w.anticipata ? ' ' + C.dayIt(w.dom) : '');
+    let h = '<div class="scrim"><section class="sheet ante" role="dialog" aria-modal="true" aria-labelledby="anh"><div class="exh"><div><p class="kick">' + stato + '</p><h2 id="anh" class="big">Seduta ' + esc(L) + '</h2></div><button type="button" class="icon" data-a="antex" aria-label="Chiudi">' + ICON.x + '</button></div>';
+    h += '<div><p class="sub">' + esc(sed.nome || '') + '</p><p class="pw">' + exs.length + ' esercizi · ' + nSerie + ' serie · circa ' + min + ' min' + (sedi.length > 1 ? '' : ' · ' + esc(sede)) + '</p></div>';
+    if (sedi.length > 1) h += seg('Dove', sedi.map((x) => ({ a: 'antesede', v: x, t: cap(x) })), sede);
+    const nota = !fatta && exs.length ? R.notaOggi({ sedute: cx.sed, oggi: cx.oggi, lettera: L, serieScheda: exs.reduce((t, e) => t + e.serie, 0), pausa: cx.pausa, scarico: cx.scarico }) : null;
+    if (nota) h += '<p class="coach">' + esc(nota.testo) + '</p>';
+    const quando = oggi ? 'Oggi' : 'La prossima volta';
+    h += '<ol class="anl">' + exs.map((e, i) => {
+      const un = C.unitOf(e, e.varDef), last = ultimaDi(rows, e, escludi), t = R.carico(e, C.lastTime(rows, e, e.varDef, escludi), { passo: C.stepOf(e, un), rientro: cx.pausa.rientro || 0, scarico: !!cx.scarico });
+      let x = '<li class="anx"><div class="anh"><span class="ann n">' + (i + 1) + '</span><p class="anm">' + esc(V4.nomeCorto(e.nome, e.varDef)) + '</p><p class="anr"><span class="n">' + quante[i] + ' × ' + ripDi(e) + '</span>' + (e.perLato ? ' per lato' : '') + '</p></div>';
+      if (last) {
+        const altra = !C.sameVar(last.variante, e.varDef, e), lu = last.unita || un, uc = unitaCorta(lu), cl = (k) => k === 0 && /aggiunti/.test(lu);
+        x += '<p class="anw">Ultima volta · ' + esc(giornoCorto(last.data)) + (altra ? ' · con ' + esc(V4.nomeCorto(last.variante, last.variante)) : '') + (uc !== 'kg' ? ' · ' + esc(uc) : '') + '</p>';
+        x += '<div class="schips">' + last.sets.map((s) => '<span class="schip n">' + (cl(s.kg) ? '' : C.fmtKg(s.kg) + ' × ') + (s.rip == null ? '–' : s.rip) + (cl(s.kg) ? '<small> rip.</small>' : '') + '</span>').join('') + '</div>';
+      }
+      /* Il carico proposto, come in seduta. Senza storia di questa variante: si parte leggeri. Con «resta», «consolida» e «limite»
+         sotto c'è il perché del coach (a quante ripetizioni chiudere prima di salire). */
+      if (t.kg == null) x += '<p class="ant">' + (last ? quando + ': <strong>parti leggero</strong>, è la prima volta con questa variante' : '<strong>Prima volta</strong>: parti leggero, il carico lo trovi in due serie') + ' · recupero ' + recDi(e.pausa) + '</p>';
+      else {
+        x += '<p class="ant">' + quando + ': <strong class="n">' + esc(kgDi(t.kg, un)) + '</strong>' + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + (t.tipo === 'rientro' ? ' · il 10% in meno' : '') + ' · recupero ' + recDi(e.pausa) + '</p>';
+        if (t.tipo === 'resta' || t.tipo === 'consolida' || t.tipo === 'limite') x += '<p class="anw">' + esc(t.testo) + '</p>';
+      }
+      if (e.nota) x += '<details class="anc"><summary>Come si fa</summary><p>' + esc(e.nota) + '</p></details>';
+      return x + '</li>';
+    }).join('') + '</ol>';
+    if (live) h += '<button type="button" class="cta" data-a="anteriprendi">Riprendi la seduta ' + esc(L) + '</button>';
+    else if (puo && exs.length && u.modo === 'vista' && (g.riposo || g.fatta)) h += '<button type="button" class="btn2" data-a="anteinizia">Mi alleno lo stesso: inizia la ' + esc(L) + (sedi.length > 1 ? ' in ' + esc(sede) : '') + '</button>';
+    else if (puo && exs.length) h += '<button type="button" class="cta" data-a="anteinizia">Inizia la seduta ' + esc(L) + (sedi.length > 1 ? ' · ' + esc(sede) : '') + '</button>';
+    if (sf && sf.id) h += '<button type="button" class="link2" data-a="antesed" data-v="' + esc(sf.id) + '">Vedi e correggi le serie di ' + esc(giornoCorto(fatta)) + '</button>';
+    return h + '</section></div>';
   }
   const ICON_MENU = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
   function topBar() { return '<header class="top"><p class="brand">' + NOME + (PROVA ? ' <small>foglio di prova</small>' : '') + '</p><button type="button" class="menu" data-a="menu" aria-label="Menu: foglio, rilettura, versione">' + ICON_MENU + '</button></header>'; }
@@ -3391,8 +3498,15 @@ const Core = (() => {
   /* ---------- gesti di cibo, peso e progressi ---------- */
   function gestoExtra(a, v, b) {
     const id = sheetId();
-    if (a === 'tab') { A.ui.pfix = null; A.ui.sfix = null; if (v === 'progressi' && A.view === 'progressi') A.ui.prog = ''; A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
+    if (a === 'tab') { A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; if (v === 'progressi' && A.view === 'progressi') A.ui.prog = ''; A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
     if (a === 'cvista') { A.ui.ciboVista = v; render(); return true; }
+    /* Build 25: il riassunto della seduta, dalle tessere della settimana. */
+    if (a === 'ante') { anteOpen(v, b.dataset.m || 'vista'); return true; }
+    if (a === 'antex') { A.ui.ante = null; render(); return true; }
+    if (a === 'antesede') { const u = A.ui.ante; if (u) { u.sede = v; if (!A.ses && u.L === A.sel.lettera) { A.sel.sede = v; save(); } } render(); return true; }
+    if (a === 'anteinizia') { const u = A.ui.ante; if (!u || A.ses) return true; A.ui.ante = null; A.sel.lettera = u.L; A.sel.sede = u.sede; if (u.modo === 'vista') A.sel.alleno = today(); save(); avvia(); return true; }
+    if (a === 'anteriprendi') { A.ui.ante = null; riprendi(); return true; }
+    if (a === 'antesed') { A.ui.ante = null; return gestoExtra('psedoggi', v, b); }
     if (a === 'pkg-' || a === 'pkg+') { if (A.ui.holdUsed) { A.ui.holdUsed = false; return true; } passoPeso(a === 'pkg+' ? 1 : -1); return true; }
     if (a === 'pieri') { const X = extra(id), last = X.peso[X.peso.length - 1]; if (last) { A.ui.peso = Object.assign({}, A.ui.peso || {}, { kg: C.fmtKg(last.kg), err: '' }); salvaPeso(); } return true; }
     if (a === 'peso') { salvaPeso(); return true; }
@@ -3520,11 +3634,23 @@ const Core = (() => {
     const room = A.view === 'seduta' ? 'palestra' : 'casa';
     if (document.body.className !== 'room-' + room) { document.body.className = 'room-' + room; const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', room === 'palestra' ? '#0B0B0C' : '#F4F1EA'); }
     app.className = 'app v-' + A.view + (navv ? ' has-nav' : '');
-    app.innerHTML = (A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : A.view === 'cibo' ? vCibo() : A.view === 'pasto' ? vPasto() : A.view === 'progressi' ? vProgressi() : vHome()) + (navv ? nav(A.view) : '') + fixSheets() + (A.ui.menu ? vMenu() : '');
+    app.innerHTML = (A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : A.view === 'cibo' ? vCibo() : A.view === 'pasto' ? vPasto() : A.view === 'progressi' ? vProgressi() : vHome()) + (navv ? nav(A.view) : '') + fixSheets() + anteSheet() + (A.ui.menu ? vMenu() : '');
     lastStatus = null;
     updGo(); tick();
   }
   function updGo() { const g = $('#go'); if (!g || !A.ui.ed) return; const kg = C.num(A.ui.ed.kg), rip = C.num(A.ui.ed.rip); g.disabled = !(kg != null && kg >= 0 && rip != null && rip >= 0 && rip === Math.round(rip)); }
+
+  /* Inizia la seduta scelta (A.sel.lettera, A.sel.sede): dalla scheda di Oggi o, dalla build 25, dal riassunto della seduta.
+     Nell'app staccata l'accesso a Google dura un'ora: se ne resta poca si rinnova prima di iniziare, così non scade a metà seduta. */
+  function avvia() {
+    const g = SOLO ? window.v3Google : null;
+    if (g && g.expiresIn() < 50 * 60000 && !A.ui.renewing) {
+      A.ui.renewing = true;
+      try { localStorage.setItem(LS + '-autostart', A.sel.lettera + '|' + A.sel.sede); } catch (e2) { /* si parte lo stesso */ }
+      g.renew().then(() => { A.ui.renewing = false; try { localStorage.removeItem(LS + '-autostart'); } catch (e2) { /* niente */ } startSession(); });
+    } else if (!A.ui.renewing) startSession();
+  }
+  function riprendi() { A.view = 'seduta'; A.ui.fin = null; if (!A.ui.ed) resetEd(); render(); scrollTo(0, 0); keepAwake(false); }
 
   /* ---------- gesti ---------- */
   document.addEventListener('input', (e) => {
@@ -3559,7 +3685,7 @@ const Core = (() => {
     const hit = e.target.closest('button,input,textarea');
     if (A.ses && A.ses.diag && hit && !hit.disabled) { A.ses.diag.taps += 1; if ((hit.dataset.a === 'set' || hit.dataset.a === 'marg') && scrollY > 4) A.ses.diag.scrolled += 1; }
     /* Un tocco sul fondo scuro chiude il foglio aperto (menu o Cambia). */
-    if (e.target.classList && e.target.classList.contains('scrim')) { A.ui.menu = false; A.ui.swap = false; A.ui.pfix = null; A.ui.sfix = null; render(); return; }
+    if (e.target.classList && e.target.classList.contains('scrim')) { A.ui.menu = false; A.ui.swap = false; A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; render(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (gestoExtra(a, v, b)) return;
@@ -3585,16 +3711,8 @@ const Core = (() => {
     else if (a === 'dopo') { const s = A.ses, nx = nextOpen(s.cur); s.esercizi[s.cur].dopo = true; if (nx >= 0) s.cur = nx; resetEd(); save(); render(); scrollTo(0, 0); }
     else if (a === 'prop') { const f = A.ui.fin; f.scelte[b.dataset.k] = f.scelte[b.dataset.k] === v ? '' : v; render(); }
     else if (a === 'sede') { A.sel.sede = v; save(); render(); }
-    else if (a === 'start') {
-      /* Nell'app staccata l'accesso a Google dura un'ora: se ne resta poca si rinnova prima di iniziare, così non scade a metà seduta. */
-      const g = SOLO ? window.v3Google : null;
-      if (g && g.expiresIn() < 50 * 60000 && !A.ui.renewing) {
-        A.ui.renewing = true;
-        try { localStorage.setItem(LS + '-autostart', A.sel.lettera + '|' + A.sel.sede); } catch (e2) { /* si parte lo stesso */ }
-        g.renew().then(() => { A.ui.renewing = false; try { localStorage.removeItem(LS + '-autostart'); } catch (e2) { /* niente */ } startSession(); });
-      } else if (!A.ui.renewing) startSession();
-    }
-    else if (a === 'resume') { A.view = 'seduta'; A.ui.fin = null; if (!A.ui.ed) resetEd(); render(); scrollTo(0, 0); keepAwake(false); }
+    else if (a === 'start') avvia();
+    else if (a === 'resume') riprendi();
     else if (a === 'home') { A.view = 'home'; A.ui.swap = false; A.ui.altra = false; render(); scrollTo(0, 0); if (!A.ses) releaseAwake(); }
     else if (a === 'reread') { render(); refresh(); }
     else if (a === 'prove' && PROVA) { A.view = 'prove'; render(); scrollTo(0, 0); }
