@@ -1418,7 +1418,9 @@ const Core = (() => {
     const n = p.nutriments || {}, num = (k) => { const v = n[k]; const x = typeof v === 'number' ? v : C.num(v); return x == null || !isFinite(x) ? null : Math.max(0, x); };
     const pr = num('proteins_100g'), cb = num('carbohydrates_100g'), gr = num('fat_100g');
     const nomeP = String(p.product_name_it || p.product_name || p.product_name_en || p.product_name_de || p.generic_name || '').replace(/\s+/g, ' ').trim();
-    const marca = String(p.brands || '').split(',')[0].replace(/\s+/g, ' ').trim();
+    /* «brands» è un testo («Gutes Land, Netto») o, nella ricerca nuova, un elenco con il prefisso della lingua («xx:mammut»). */
+    let marca = String((Array.isArray(p.brands) ? p.brands[0] : String(p.brands || '').split(',')[0]) || '').replace(/^[a-z]{2}:/, '').replace(/-/g, ' ').replace(/\s+/g, ' ').trim();
+    if (marca && marca === marca.toLowerCase()) marca = marca.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
     if (!nomeP) return null;
     const nome = (marca && V.slug(nomeP).indexOf(V.slug(marca)) < 0 ? nomeP + ', ' + marca : nomeP).slice(0, 80), porz = [];
     const sq = typeof p.serving_quantity === 'number' ? p.serving_quantity : C.num(p.serving_quantity);
@@ -2822,9 +2824,12 @@ const Core = (() => {
     const u = A.ui.pasto, q = ((u && u.cerca) || '').trim(); if (!u || q.length < 3 || (u.off && u.off.busy)) return;
     u.off = { q, busy: true, err: '', items: [] }; dbAggiorna();
     try {
-      const j = await offGet(OFF + '/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=24&fields=' + OFF_F);
+      /* Prima la ricerca nuova di Open Food Facts (più pertinente e veloce), poi quella vecchia se la prima non risponde. */
+      let ps = null;
+      try { const j0 = await offGet('https://search.openfoodfacts.org/search?q=' + encodeURIComponent(q) + '&langs=it,de,en&page_size=24&fields=' + OFF_F); ps = j0 && Array.isArray(j0.hits) ? j0.hits : null; } catch (e) { ps = null; }
+      if (!ps || !ps.length) { const j = await offGet(OFF + '/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=24&fields=' + OFF_F); ps = (j && j.products) || []; }
       const seen = new Set(), xs = [];
-      for (const p of (j && j.products) || []) { const a = V4.daOFF(p); if (!a || seen.has(a.id)) continue; seen.add(a.id); xs.push(a); }
+      for (const p of ps) { const a = V4.daOFF(p); if (!a || seen.has(a.id)) continue; seen.add(a.id); xs.push(a); }
       u.off.items = xs.sort((a, b) => b.completo - a.completo).slice(0, 12);
     } catch (e) { u.off.err = online() ? 'Open Food Facts non risponde: riprova tra un po’.' : 'Senza rete: cerco solo nella dispensa.'; }
     u.off.busy = false; dbAggiorna();
