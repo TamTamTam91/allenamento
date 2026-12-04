@@ -444,6 +444,38 @@ span.schip{color:var(--mut)}
 .sedex{padding:10px 0;border-bottom:1px solid var(--line)}
 .sedn{font-size:var(--t-md);font-weight:600;line-height:1.25}
 .sheet .bnum{min-height:64px}
+.gbar{fill:var(--mut)}
+.gbar.on{fill:var(--ink)}
+.sdv{flex:none;display:flex;flex-direction:column;align-items:flex-start}
+.sdv small{padding-left:8px;margin-top:-6px}
+.spk{flex:none;display:flex;align-items:flex-end;gap:3px;height:30px}
+.spk i{display:block;width:6px;border-radius:2px;background:var(--mut)}
+.spk i:last-child{background:var(--ink)}
+.spk i.z{background:var(--line)}
+.avanti{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.exs{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.exs summary{display:flex;align-items:center;min-height:var(--tap);font-size:var(--t-sm);font-weight:600;cursor:pointer;list-style:none}
+.exs summary::-webkit-details-marker{display:none}
+.exs summary::after{content:'';margin-left:auto;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:6px}
+.exs[open] summary::after{transform:rotate(-135deg)}
+.exl{list-style:none;padding:0 0 8px}
+.exl li{display:grid;grid-template-columns:1fr auto;gap:0 10px;padding:7px 0;border-top:1px solid var(--line)}
+.exl .en{font-size:var(--t-sm);font-weight:600;line-height:1.25}
+.exl .ev{font-size:var(--t-sm);color:var(--mut);text-align:right}
+.exl .ek{grid-column:1/-1;font-size:var(--t-xs);color:var(--mut)}
+/* Build 23: banca dati del cibo, porzioni di casa, volume nei progressi. */
+.dbp{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:var(--r-l);background:var(--surf);border:1.5px solid var(--line)}
+.dbp h3{margin-top:4px}
+.btn2 svg{flex:none}
+.voci li.pv{display:block}
+.pvr{display:flex;align-items:center;gap:8px}
+.vu{font-size:var(--t-sm);color:var(--ink);font-weight:600}
+.porz{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px;scrollbar-width:none}
+.porz::-webkit-scrollbar{display:none}
+.pchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:var(--tap);padding:0 12px;border-radius:999px;border:1.5px solid var(--edge);background:transparent;font-size:var(--t-sm);white-space:nowrap}
+.pchip small{font-size:var(--t-xs);color:var(--mut)}
+.pchip[aria-pressed=true]{background:var(--sel);border-color:var(--sel);color:var(--sel-ink);font-weight:700}
+.pchip[aria-pressed=true] small{color:inherit}
 </style>
 </head>
 <body class="room-casa">
@@ -608,7 +640,7 @@ const Core = (() => {
     for (let i = 1; i < (values || []).length; i++) {
       const r = values[i];
       if (C.isBlankRow(r)) continue;
-      rows.push({ row: i + 1, get: (name) => { const j = idx[low(name)]; return j == null || r[j] == null ? '' : String(r[j]).trim(); } });
+      rows.push({ row: i + 1, get: (name) => { const j = idx[low(name)]; return j == null || r[j] == null ? '' : String(r[j]).trim(); }, at: (j) => (r[j] == null ? '' : String(r[j]).trim()) });
     }
     return { idx, rows, has: (name) => low(name) in idx, pos: (name) => idx[low(name)] };
   };
@@ -616,11 +648,13 @@ const Core = (() => {
   /* Colonne che l'app scrive, nell'ordine in cui le scrive. Se il foglio non corrisponde, non si scrive. */
   C.TABS = {
     Serie: { cols: ['Data', 'Seduta', 'Sede', 'Esercizio', 'Variante', 'Serie n.', 'Kg', 'Unità kg', 'Ripetizioni', 'RIR', 'Limite', 'Nota', 'ID seduta', 'ID riga'], key: 13, last: 'N' },
-    Sedute: { cols: ['Data', 'Seduta', 'Nome', 'Sede', 'Stato', 'Durata (min)', 'Fatica (1–5)', 'Stretching', 'Serie fatte', 'Note', 'ID seduta'], key: 10, last: 'K' }
+    /* Build 23: «Settimana» (il lunedì della settimana a cui conta la seduta) si scrive solo per le sedute fatte in anticipo. */
+    Sedute: { cols: ['Data', 'Seduta', 'Nome', 'Sede', 'Stato', 'Durata (min)', 'Fatica (1–5)', 'Stretching', 'Serie fatte', 'Note', 'ID seduta', 'Settimana'], key: 10, last: 'L', opt: 1 }
   };
+  /* Le ultime `opt` colonne sono facoltative: se il foglio non le ha ancora, l'app scrive lo stesso. */
   C.headerOk = (tab, headRow) => {
-    const want = C.TABS[tab].cols;
-    for (let i = 0; i < want.length; i++) if (low((headRow || [])[i]) !== low(want[i])) return { ok: false, col: i, want: want[i], got: (headRow || [])[i] || '' };
+    const want = C.TABS[tab].cols, n = want.length - (C.TABS[tab].opt || 0);
+    for (let i = 0; i < n; i++) if (low((headRow || [])[i]) !== low(want[i])) return { ok: false, col: i, want: want[i], got: (headRow || [])[i] || '' };
     return { ok: true };
   };
 
@@ -688,7 +722,7 @@ const Core = (() => {
   };
   C.parseSedute = (values) => {
     const t = C.table(values), rows = [];
-    for (const r of t.rows) rows.push({ row: r.row, data: C.isoDate(r.get('Data')), seduta: r.get('Seduta').toUpperCase(), nome: r.get('Nome'), sede: low(r.get('Sede')), stato: r.get('Stato'), durata: C.num(r.get('Durata (min)')), fatica: C.num(r.get('Fatica (1–5)')), serie: C.num(r.get('Serie fatte')), note: r.get('Note'), id: r.get('ID seduta') });
+    for (const r of t.rows) rows.push({ row: r.row, data: C.isoDate(r.get('Data')), seduta: r.get('Seduta').toUpperCase(), nome: r.get('Nome'), sede: low(r.get('Sede')), stato: r.get('Stato'), durata: C.num(r.get('Durata (min)')), fatica: C.num(r.get('Fatica (1–5)')), serie: C.num(r.get('Serie fatte')), note: r.get('Note'), id: r.get('ID seduta'), sett: C.isoDate(t.has('Settimana') ? r.get('Settimana') : r.at(11)) });
     rows.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.row - b.row));
     return rows;
   };
@@ -748,7 +782,7 @@ const Core = (() => {
   ];
   C.sedutaRow = (ses) => [
     ses.data, C.txt(ses.lettera), C.txt(ses.nome), C.txt(ses.sede), C.txt(ses.stato), ses.durataMin == null ? '' : ses.durataMin, ses.fatica == null ? '' : ses.fatica,
-    ses.stretching ? 'sì' : 'no', ses.serieFatte, C.txt(ses.nota || ''), C.txt(ses.id)
+    ses.stretching ? 'sì' : 'no', ses.serieFatte, C.txt(ses.nota || ''), C.txt(ses.id), ses.sett || ''
   ];
   /* Firma di una serie per capire se il foglio è stato corretto fuori dall'app. */
   C.sig = (kg, rip, rir, variante) => [kg == null ? '' : kg, rip == null ? '' : rip, String(rir == null ? '' : rir), C.normVar(variante)].join('|');
@@ -1043,6 +1077,7 @@ const Core = (() => {
     for (let i = n - 1; i >= 0; i--) { const a = C.shiftDay(lun, -7 * i), b = C.shiftDay(a, 6), xs = sedute.filter((s) => s.data >= a && s.data <= b); out.push({ lun: a, n: xs.length, min: xs.reduce((t, s) => t + (s.durata || 0), 0), lettere: xs.map((s) => s.seduta).join(' ') }); }
     return out;
   };
+  P.ORD_MUSCOLI = ORD_MUSCOLI;
   C.prog = P;
 
   return C;
@@ -1342,7 +1377,8 @@ const Core = (() => {
 
   /* ---------- Cibo (fase 4) ---------- */
   /* La dispensa: gli alimenti che Claude ha stimato, una riga per alimento nella scheda «Alimenti», con un ID riga ricavato dal nome. */
-  C.TABS.Alimenti = { cols: ['Nome', 'Proteine (100 g)', 'Carboidrati (100 g)', 'Grassi (100 g)', 'Porzione solita (g)', 'Ultimo uso', 'Fonte', 'ID riga'], key: 7, last: 'H' };
+  /* Build 23: la dispensa diventa una banca dati come FatSecret: marca, categoria, porzioni di casa («1 uovo medio=50; 1 uovo grande=60») e codice a barre. */
+  C.TABS.Alimenti = { cols: ['Nome', 'Proteine (100 g)', 'Carboidrati (100 g)', 'Grassi (100 g)', 'Porzione solita (g)', 'Ultimo uso', 'Fonte', 'ID riga', 'Marca', 'Categoria', 'Porzioni', 'Codice a barre'], key: 7, last: 'L', opt: 4 };
   C.TABS_EXTRA.push('Alimenti');
   V.slug = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
   V.alimentoId = (nome) => 'alimento/' + V.slug(nome);
@@ -1351,14 +1387,46 @@ const Core = (() => {
     for (const r of t.rows) {
       const nome = r.get('Nome'), id = r.get('ID riga') || V.alimentoId(nome), p = C.num(r.get('Proteine (100 g)')), c = C.num(r.get('Carboidrati (100 g)')), g = C.num(r.get('Grassi (100 g)'));
       if (!nome || (p == null && c == null && g == null)) continue;
-      by.set(id, { row: r.row, nome, p100: p || 0, c100: c || 0, g100: g || 0, porz: C.num(r.get('Porzione solita (g)')) || 100, ultimo: C.isoDate(r.get('Ultimo uso')), fonte: r.get('Fonte'), id });
+      by.set(id, { row: r.row, nome, p100: p || 0, c100: c || 0, g100: g || 0, porz: C.num(r.get('Porzione solita (g)')) || 100, ultimo: C.isoDate(r.get('Ultimo uso')), fonte: r.get('Fonte'), id, marca: r.get('Marca'), cat: r.get('Categoria'), porzioni: V.porzioni(r.get('Porzioni')), ean: String(r.get('Codice a barre') || '').replace(/\D/g, '') });
     }
     return [...by.values()].sort((a, b) => (a.ultimo < b.ultimo ? 1 : a.ultimo > b.ultimo ? -1 : a.nome.localeCompare(b.nome, 'it')));
   };
   const n1 = (v) => (v == null || v === '' ? '' : Math.round(v * 10) / 10);
-  V.alimentoRow = (a) => [C.txt(a.nome), n1(a.p100), n1(a.c100), n1(a.g100), Math.round(a.porz || 0), a.ultimo || '', C.txt(a.fonte || ''), C.txt(a.id)];
+  V.alimentoRow = (a) => [C.txt(a.nome), n1(a.p100), n1(a.c100), n1(a.g100), Math.round(a.porz || 0), a.ultimo || '', C.txt(a.fonte || ''), C.txt(a.id), C.txt(a.marca || ''), C.txt(a.cat || ''), C.txt(V.porzioniTxt(a.porzioni)), C.txt(a.ean || '')];
+  /* Porzioni di casa: «1 uovo medio=50; 1 uovo grande=60» → [{ nome: 'uovo medio', g: 50 }, …]. Il numero davanti al nome è l'unità (1, mezzo). */
+  V.porzioni = (s) => String(s || '').split(';').map((x) => { const m = /^\s*(.+?)\s*=\s*([\d.,]+)\s*$/.exec(x); if (!m) return null; const g = C.num(m[2]); return g > 0 ? { nome: m[1].replace(/^1\s+/, '').trim(), g } : null; }).filter(Boolean).slice(0, 6);
+  V.porzioniTxt = (xs) => (xs || []).map((p) => (/^(mezz|\d)/i.test(p.nome) ? '' : '1 ') + p.nome + '=' + String(Math.round(p.g * 10) / 10).replace('.', ',')).join('; ');
+  /* Quante porzioni: 0,5 → «mezzo», 2 → «2 ×». */
+  V.qTxt = (q) => (q === 0.5 ? '½' : String(q).replace('.', ','));
   V.macroDi = (a, grammi) => ({ p: Math.round((grammi * a.p100) / 10) / 10, c: Math.round((grammi * a.c100) / 10) / 10, g: Math.round((grammi * a.g100) / 10) / 10 });
-  V.cerca = (alimenti, q) => { const w = V.slug(q).split('-').filter(Boolean); return w.length ? alimenti.filter((a) => { const s = V.slug(a.nome); return w.every((x) => s.indexOf(x) >= 0); }) : alimenti; };
+  /* Cerca per nome, marca e categoria. Parole accorciate («uova» trova «uovo», «banane» trova «banana»); prima chi comincia con la parola cercata, poi i più usati di recente. */
+  V.radice = (w) => (w.length > 3 ? w.replace(/[aeiou]$/, '') : w);
+  V.cerca = (alimenti, q) => {
+    const w = V.slug(q).split('-').filter(Boolean).map(V.radice);
+    if (!w.length) return alimenti;
+    const out = [];
+    for (const a of alimenti) {
+      const s = V.slug(a.nome + ' ' + (a.marca || '') + ' ' + (a.cat || '')), n = V.slug(a.nome);
+      if (!w.every((x) => s.indexOf(x) >= 0)) continue;
+      out.push({ a, v: (n.indexOf(w[0]) === 0 ? 0 : ('-' + n).indexOf('-' + w[0]) >= 0 ? 1 : 2) });
+    }
+    return out.sort((x, y) => x.v - y.v).map((x) => x.a);
+  };
+  /* Open Food Facts (banca dati pubblica dei prodotti confezionati): un prodotto → un alimento della dispensa. */
+  V.daOFF = (p) => {
+    if (!p) return null;
+    const n = p.nutriments || {}, num = (k) => { const v = n[k]; const x = typeof v === 'number' ? v : C.num(v); return x == null || !isFinite(x) ? null : Math.max(0, x); };
+    const pr = num('proteins_100g'), cb = num('carbohydrates_100g'), gr = num('fat_100g');
+    const nomeP = String(p.product_name_it || p.product_name || p.product_name_en || p.product_name_de || p.generic_name || '').replace(/\s+/g, ' ').trim();
+    const marca = String(p.brands || '').split(',')[0].replace(/\s+/g, ' ').trim();
+    if (!nomeP) return null;
+    const nome = (marca && V.slug(nomeP).indexOf(V.slug(marca)) < 0 ? nomeP + ', ' + marca : nomeP).slice(0, 80), porz = [];
+    const sq = typeof p.serving_quantity === 'number' ? p.serving_quantity : C.num(p.serving_quantity);
+    if (sq > 0 && sq < 2000) porz.push({ nome: 'porzione', g: Math.round(sq * 10) / 10 });
+    const qm = /([\d.,]+)\s*(g|ml|kg|l|cl)\b/i.exec(String(p.quantity || ''));
+    if (qm) { let q = C.num(qm[1]); const u = qm[2].toLowerCase(); q = u === 'kg' || u === 'l' ? q * 1000 : u === 'cl' ? q * 10 : q; if (q > 0 && q <= 5000 && !porz.some((x) => Math.abs(x.g - q) < 1)) porz.push({ nome: 'confezione', g: Math.round(q) }); }
+    return { nome, marca, p100: pr, c100: cb, g100: gr, completo: pr != null && cb != null && gr != null, porzioni: porz, porz: porz.length ? porz[0].g : 100, ean: String(p.code || '').replace(/\D/g, ''), cat: '', fonte: 'Open Food Facts' + (p.code ? ' · ' + String(p.code).replace(/\D/g, '') : ''), id: V.alimentoId(nome) };
+  };
   /* I soliti: come prima (stessa descrizione, macro dell'ultima volta), ma quelli salvati apposta con «Salva come solito» vengono per primi. */
   V.soliti = (macro, oggi, max) => {
     const m = new Map();
@@ -1416,22 +1484,54 @@ const Core = (() => {
     return out;
   };
   V.elenco = (xs) => (xs.length <= 1 ? xs.join('') : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1]);
+  /* Build 23 · volume: chili × ripetizioni delle serie allenanti. Con i manubri «per mano» contano tutte e due le mani,
+     così esercizi diversi dello stesso muscolo si sommano. Il riscaldamento e le serie annullate non contano. */
+  V.fattore = (unita) => (/per mano/i.test(unita || '') ? 2 : 1);
+  V.volSerie = (r, e) => (r.kg == null || r.rip == null ? 0 : r.kg * r.rip * V.fattore(r.unita || (e && e.unita)));
+  V.volSeduta = (sets, unita) => sets.reduce((t, x) => t + (x.kg == null || x.rip == null ? 0 : x.kg * x.rip * V.fattore(x.unita || unita)), 0);
+  /* Per gruppo muscolare, le ultime `n` settimane (da lunedì): serie allenanti e volume, e gli esercizi che ci contribuiscono. */
+  V.volumeMuscoli = (serie, scheda, oggi, n) => {
+    n = n || 8;
+    const byId = new Map(scheda.esercizi.map((e) => [e.id, e])), lun = V.lunedi(oggi), sett = [];
+    for (let i = n - 1; i >= 0; i--) sett.push(C.shiftDay(lun, -7 * i));
+    const M = new Map(), ord = (C.prog && C.prog.ORD_MUSCOLI) || [];
+    for (const r of serie) {
+      if (r.risc || r.annullata || r.rip == null || !r.exId) continue;
+      const e = byId.get(r.exId); if (!e) continue;
+      const i = sett.indexOf(V.lunedi(r.data)); if (i < 0) continue;
+      const vol = V.volSerie(r, e), k = r.exId + '|' + r.sede + '|' + (C.normVar(r.variante) || C.normVar(e.varDef));
+      for (const mu of e.muscoli || []) {
+        const m = M.get(mu) || { nome: mu, sett: sett.map((d) => ({ lun: d, serie: 0, vol: 0 })), ex: new Map() };
+        m.sett[i].serie += 1; m.sett[i].vol += vol;
+        const x = m.ex.get(k) || { key: k, nome: V.nomeCorto(e.nome, r.variante || e.varDef), sede: r.sede, serie: 0, vol: 0 };
+        x.serie += 1; x.vol += vol; m.ex.set(k, x); M.set(mu, m);
+      }
+    }
+    return [...M.values()].map((m) => Object.assign(m, { ex: [...m.ex.values()].sort((a, b) => b.vol - a.vol || b.serie - a.serie), tot: m.sett.reduce((t, w) => t + w.serie, 0) }))
+      .sort((a, b) => { const i = ord.indexOf(a.nome), j = ord.indexOf(b.nome); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || (a.nome < b.nome ? -1 : 1); });
+  };
 
   /* La settimana delle sedute, da lunedì a domenica. Ogni lunedì si riparte da tutte le sedute della scheda;
      quelle non fatte non si recuperano. La prossima segue l'ordine della scheda dopo l'ultima seduta fatta,
      saltando quelle già fatte nella settimana. «Stretta»: se oggi riposi, le sedute che restano non ci stanno più
      con un giorno libero in mezzo. */
   V.lunedi = (iso) => { const p = String(iso).split('-'), dow = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); return C.shiftDay(iso, -((dow + 6) % 7)); };
-  V.settimana = (lettere, sedute, oggi) => {
-    const lun = V.lunedi(oggi), dom = C.shiftDay(lun, 6), fatte = {};
-    for (const s of sedute || []) if (s.data >= lun && s.data <= dom && lettere.indexOf(s.seduta) >= 0 && !fatte[s.seduta]) fatte[s.seduta] = s.data;
+  /* Build 23: a settimana fatta si può passare alla prossima in anticipo. Una seduta conta per la settimana scritta in «Settimana»
+     (il lunedì), altrimenti per quella della sua data. La settimana mostrata è la prossima se Giacomo l'ha aperta (anticipo = quel lunedì)
+     o se c'è già una seduta che conta per lei. Dal lunedì vero tutto torna normale: le sedute fatte in anticipo valgono già. */
+  V.settDi = (s) => s.sett || V.lunedi(s.data);
+  V.settimana = (lettere, sedute, oggi, anticipo) => {
+    const lun0 = V.lunedi(oggi), succ = C.shiftDay(lun0, 7);
+    const anticipata = anticipo === succ || (sedute || []).some((s) => s.sett === succ);
+    const lun = anticipata ? succ : lun0, dom = C.shiftDay(lun, 6), fatte = {};
+    for (const s of sedute || []) if (V.settDi(s) === lun && lettere.indexOf(s.seduta) >= 0 && !fatte[s.seduta]) fatte[s.seduta] = s.data;
     const daFare = lettere.filter((L) => !fatte[L]);
     let last = -1;
     for (let i = (sedute || []).length - 1; i >= 0; i--) { const k = lettere.indexOf(sedute[i].seduta); if (k >= 0) { last = k; break; } }
     let prossima = '';
     for (let j = 1; j <= lettere.length && !prossima; j++) { const L = lettere[(last + j + lettere.length) % lettere.length]; if (!fatte[L]) prossima = L; }
     const restano = Math.round((Date.UTC(+dom.slice(0, 4), +dom.slice(5, 7) - 1, +dom.slice(8)) - Date.UTC(+oggi.slice(0, 4), +oggi.slice(5, 7) - 1, +oggi.slice(8))) / 864e5) + 1;
-    return { lun, dom, fatte, daFare, prossima, restano, stretta: daFare.length > 0 && restano < 2 * daFare.length, prossimoLunedi: C.shiftDay(lun, 7) };
+    return { lun, dom, fatte, daFare, prossima, restano, stretta: daFare.length > 0 && restano < 2 * daFare.length, prossimoLunedi: C.shiftDay(lun, 7), anticipata };
   };
 
   C.v4 = V;
@@ -1443,7 +1543,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 22';
+  const BUILD = 'V4 · build 23';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1636,12 +1736,14 @@ const Core = (() => {
       const v = {};
       v.Scheda = await getValues(id, 'Scheda!A:Z');
       v.Serie = await getValues(id, 'Serie!A:N');
-      v.Sedute = await getValues(id, 'Sedute!A:K');
+      v.Sedute = await getValues(id, 'Sedute!A:L');
       /* Schede facoltative: se mancano nel foglio, l'app va avanti senza. */
       const opt = async (r) => { try { return await getValues(id, r); } catch (e) { if (C.classify(normErr(e)).kind !== 'error') throw e; return []; } };
       v.Obiettivi = await opt('Obiettivi!A:G');
-      const ex = await Promise.all([opt('Macro!A:J'), opt('Peso!A:E'), opt('Misure!A:H'), opt('Alimenti!A:H')]);
+      const ex = await Promise.all([opt('Macro!A:J'), opt('Peso!A:E'), opt('Misure!A:H'), opt('Alimenti!A:L')]);
       v.Macro = ex[0]; v.Peso = ex[1]; v.Misure = ex[2]; v.Alimenti = ex[3];
+      /* Un foglio con la dispensa ancora larga 8 colonne rifiuta A:L: si legge A:H, così la dispensa non sparisce. */
+      if (!v.Alimenti.length) v.Alimenti = await opt('Alimenti!A:H');
       const prev = A.cache[id], iS = C.inspect('Serie', { start: 1, rows: v.Serie }), iD = C.inspect('Sedute', { start: 1, rows: v.Sedute });
       A.known[id + '|Serie'] = iS.lastRow; A.known[id + '|Sedute'] = iD.lastRow;
       const tail = (rows, n) => (rows.length > n + 1 ? [rows[0]].concat(rows.slice(-n)) : rows);
@@ -1723,7 +1825,7 @@ const Core = (() => {
   function seduteNote(id) {
     const D = A.data[id]; if (!D) return [];
     const c = A.closed;
-    return c && c.sheet === id && c.data && !D.sedute.some((x) => x.id === c.id) ? D.sedute.concat([{ data: c.data, seduta: c.lettera, sede: c.sede, serie: c.serie, durata: c.min, fatica: c.fatica, note: c.note, id: c.id }]) : D.sedute;
+    return c && c.sheet === id && c.data && !D.sedute.some((x) => x.id === c.id) ? D.sedute.concat([{ data: c.data, seduta: c.lettera, sede: c.sede, serie: c.serie, durata: c.min, fatica: c.fatica, note: c.note, id: c.id, sett: c.sett || '' }]) : D.sedute;
   }
   /* Da dove si riparte oggi: pausa lunga, settimana di scarico, scelta di tenere le serie in più. */
   function contesto(id, lettera) {
@@ -1784,6 +1886,9 @@ const Core = (() => {
       esercizi: exs.map((e, i) => ({ def: { id: e.id, nome: e.nome, sede: e.sede, varDef: e.varDef, varianti: e.varianti, serie: e.serie, ripMin: e.ripMin, ripMax: e.ripMax, pausa: e.pausa, unita: e.unita, passo: e.passo, perLato: e.perLato, nota: e.nota, margine: e.margine }, variante: e.varDef, oggi: quante[i], sets: [] }))
     };
     A.ses.esercizi.forEach(bersaglio);
+    /* Seduta fatta in anticipo: conta per la settimana prossima (colonna «Settimana» di Sedute). */
+    const wk = V4.settimana(D.scheda.lettere, seduteNote(id), today(), A.sel.anticipo);
+    A.ses.sett = wk.anticipata ? wk.lun : '';
     A.closed = null; A.ui.altra = false; resetEd(); A.view = 'seduta'; save(); render(); scrollTo(0, 0);
     const sid = A.ses.id;
     keepAwake(false).then((r) => { if (A.ses && A.ses.id === sid && A.ses.diag) { A.ses.diag.wake = r.wake; save(); } });
@@ -1923,7 +2028,7 @@ const Core = (() => {
     C.enqueue(A.queue, { sheet: s.sheet, tab: 'Sedute', id: s.id, op: 'new', row: C.sedutaRow(s), t: now });
     /* La variante scelta come fissa va nella scheda Scheda, nella riga di quell'esercizio e di quella sede. */
     for (const p of props) if (p.tipo === 'variante' && scelte[p.id] === 'si') C.enqueue(A.queue, { sheet: s.sheet, tab: 'Scheda', id: s.lettera + '/' + s.sede + '/' + p.exId, op: 'fix', patch: { seduta: s.lettera, sede: s.sede, exId: p.exId, variante: p.variante }, t: now + 1 });
-    A.closed = { at: now, id: s.id, sheet: s.sheet, data: s.data, sede: s.sede, lettera: s.lettera, serie: s.serieFatte, min: s.durataMin, fatica: s.fatica, note: s.nota, righe: s.esercizi.reduce((t, e) => t + e.sets.length, 0) + 1 };
+    A.closed = { at: now, id: s.id, sheet: s.sheet, data: s.data, sede: s.sede, lettera: s.lettera, serie: s.serieFatte, min: s.durataMin, fatica: s.fatica, note: s.nota, sett: s.sett || '', righe: s.esercizi.reduce((t, e) => t + e.sets.length, 0) + 1 };
     if (s.diag) {
       const ws = s.esercizi.reduce((t, e) => t.concat(work(e)), []);
       A.diagOut = (A.diagOut || []).concat([Object.assign({}, s.diag, { id: s.id, foglio: sheetName(s.sheet), data: s.data, lettera: s.lettera, sede: s.sede, serie: ws.length, margini: ws.filter((x) => x.margine).length, minuti: s.durataMin, fatica: s.fatica, chiusaAlle: now })]).slice(-5);
@@ -2096,7 +2201,11 @@ const Core = (() => {
     minus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>',
     plus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
     ok: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Fatta"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-    x: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+    x: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    cam: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    pen: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18z"/></svg>',
+    search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>',
+    scan: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>'
   };
   const seg = (name, opts, cur, cls) => '<div class="seg ' + (cls || '') + '" role="group" aria-label="' + esc(name) + '">' + opts.map((o) => '<button type="button" data-a="' + o.a + '" data-v="' + esc(o.v) + '" aria-pressed="' + (o.v === cur) + '"' + (o.dis ? ' disabled' : '') + '>' + esc(o.t) + '</button>').join('') + '</div>';
 
@@ -2104,7 +2213,7 @@ const Core = (() => {
   function giornata(id) {
     const sed = seduteNote(id), oggi = today(), last = sed.length ? sed[sed.length - 1] : null;
     let fatta = null; for (const x of sed) if (x.data === oggi) fatta = x;
-    const ieri = last && R.giorni(last.data, oggi) === 1 ? last : null, D = A.data[id], w = V4.settimana(D ? D.scheda.lettere : [], sed, oggi);
+    const ieri = last && R.giorni(last.data, oggi) === 1 ? last : null, D = A.data[id], w = V4.settimana(D ? D.scheda.lettere : [], sed, oggi, A.sel.anticipo);
     return { sed, last, fatta, ieri, w, riposo: !!ieri && !fatta && A.sel.alleno !== oggi && w.daFare.length > 0 && !w.stretta };
   }
   const quando = (iso) => { const g = R.giorni(iso, today()); return g === 0 ? 'oggi' : g === 1 ? 'ieri' : C.dayIt(iso); };
@@ -2122,24 +2231,41 @@ const Core = (() => {
     }
     return h + '</ol>';
   }
-  function fineSett(w) { return 'Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte; quelle non fatte non si recuperano.'; }
+  function fineSett(w) { return w.anticipata ? 'Settimana prossima, iniziata in anticipo: le sedute di adesso contano per quella dal ' + C.dayIt(w.lun) + '. Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte.' : 'Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte; quelle non fatte non si recuperano.'; }
   function settimanaHtml(D, w) {
-    return '<section aria-labelledby="wkh"><h2 id="wkh" class="lab15">Questa settimana · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</h2>' + tessere(D, w, 'vista') + '<p class="hint">' + fineSett(w) + '</p></section>';
+    return '<section aria-labelledby="wkh"><h2 id="wkh" class="lab15">' + (w.anticipata ? 'Settimana prossima' : 'Questa settimana') + ' · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</h2>' + tessere(D, w, 'vista') + '<p class="hint">' + fineSett(w) + '</p></section>';
+  }
+  /* Build 23: a settimana fatta, la domanda. «Sì» apre subito le sedute della settimana dopo: contano per lei, e lunedì non si ricomincia. */
+  function anticipoHtml(w) {
+    return '<div class="avanti"><h3 class="pt2">Vuoi procedere con la settimana prossima?</h3><p class="pw">Vedi subito le sedute della settimana dal ' + C.dayIt(w.prossimoLunedi) + ' e puoi cominciarle: quelle che fai da ora contano per lei, e lunedì non si ricomincia da capo.</p><button type="button" class="cta" data-a="anticipo">Sì, procedi con la settimana prossima</button></div>';
+  }
+  /* Gli esercizi della seduta scelta, con il carico che il coach propone (lo stesso che si vedrà in seduta). */
+  function eserciziHtml(D, exs, quante, cx) {
+    if (!exs.length) return '';
+    const unit = (u) => (/mano/.test(u) ? 'kg per mano' : /manubrio/.test(u) ? 'kg' : /aggiunti/.test(u) ? 'kg in più' : 'kg');
+    const righe = exs.map((e, i) => {
+      const un = C.unitOf(e, e.varDef), t = R.carico(e, C.lastTime(D.serie, e, e.varDef), { passo: C.stepOf(e, un), rientro: cx.pausa.rientro || 0, scarico: !!cx.scarico });
+      const kg = t.kg == null ? 'prima volta' : t.kg === 0 && /aggiunti/.test(un) ? 'corpo libero' : C.fmtKg(t.kg) + ' ' + unit(un);
+      return '<li><span class="en">' + esc(V4.nomeCorto(e.nome, e.varDef)) + '</span><span class="ev n">' + (quante[i] || e.serie) + ' × ' + (e.ripMin != null ? e.ripMin + '–' : '') + (e.ripMax != null ? e.ripMax : '') + '</span><span class="ek">' + esc(kg) + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + '</span></li>';
+    }).join('');
+    return '<details class="exs"' + (A.ui.exsOpen ? ' open' : '') + '><summary>Gli esercizi di oggi · ' + exs.length + '</summary><ol class="exl">' + righe + '</ol></details>';
   }
   const ICON_MENU = '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>';
   function topBar() { return '<header class="top"><p class="brand">' + NOME + (PROVA ? ' <small>foglio di prova</small>' : '') + '</p><button type="button" class="menu" data-a="menu" aria-label="Menu: foglio, rilettura, versione">' + ICON_MENU + '</button></header>'; }
   function sedutaCard(id, D, g) {
     const L = A.sel.lettera, sed = D.scheda.sedute[L], sedi = Object.keys(sed.sedi).sort(), exs = sed.sedi[A.sel.sede] || [], w = g.w, cx = contesto(id, L), extraSett = !w.daFare.length;
     const quante = serieDiOggi(D, exs, cx), serie = quante.reduce((t, n) => t + n, 0), scheda = exs.reduce((t, e) => t + e.serie, 0), min = Math.max(5, Math.round(R.minuti(exs, quante) / 5) * 5);
-    let h = '<section class="card" aria-labelledby="sh"><p class="kick">' + (extraSett ? 'Seduta in più · la settimana è già fatta' : (w.daFare.length === 1 ? 'Resta una seduta' : 'Restano ' + w.daFare.length + ' sedute') + ' entro domenica') + '</p>';
+    let h = '<section class="card" aria-labelledby="sh"><p class="kick">' + (extraSett ? 'Seduta in più · la settimana è già fatta' : (w.anticipata ? 'Settimana prossima · ' : '') + (w.daFare.length === 1 ? 'Resta una seduta' : 'Restano ' + w.daFare.length + ' sedute') + ' entro domenica' + (w.anticipata ? ' ' + C.dayIt(w.dom) : '')) + '</p>';
     h += tessere(D, w, extraSett ? 'tutte' : 'scegli');
     h += '<div><h2 id="sh" class="big">Seduta ' + esc(L) + '</h2><p class="sub">' + esc(sed.nome || '') + (exs.length ? ' <span class="mut">· ' + exs.length + ' esercizi · ' + serie + ' serie · circa ' + min + ' min</span>' : '') + '</p></div>';
     const nota = exs.length ? R.notaOggi({ sedute: cx.sed, oggi: cx.oggi, lettera: L, serieScheda: scheda, pausa: cx.pausa, scarico: cx.scarico }) : null;
     if (nota) h += '<p class="coach">' + esc(nota.testo) + '</p>';
     else if (g.ieri && !g.fatta && w.stretta && A.sel.alleno !== today()) h += '<p class="coach">' + (w.daFare.length === 1 ? 'Ieri ti sei allenato, ma oggi è domenica: se vuoi fare anche la seduta ' + esc(w.daFare[0]) + ', è oggi.' : 'Ieri ti sei allenato, ma restano ' + w.daFare.length + ' sedute e ' + w.restano + ' giorni: se vuoi farle tutte, oggi va bene.') + '</p>';
     h += seg('Dove ti alleni', sedi.map((x) => ({ a: 'sede', v: x, t: cap(x) })), A.sel.sede);
+    h += eserciziHtml(D, exs, quante, cx);
     h += '<button type="button" class="cta" data-a="start"' + (exs.length ? '' : ' disabled') + '>Inizia</button>';
-    return h + '<p class="hint">' + fineSett(w) + '</p></section>';
+    const annulla = w.anticipata && A.sel.anticipo === w.lun && !Object.keys(w.fatte).length;
+    return h + '<p class="hint">' + fineSett(w) + '</p>' + (annulla ? '<div class="links"><button type="button" class="link2" data-a="anticipox">Torna a questa settimana</button></div>' : '') + '</section>';
   }
   /* Oggi: una sola scheda, che cambia con l'ora. Mattina: il peso. Poi la seduta, o il riposo. Dopo la seduta: le proteine che mancano. */
   function vHome() {
@@ -2153,7 +2279,7 @@ const Core = (() => {
     /* Build 21: la mattina, dopo la pesata, il numero resta in vista con «correggi»: un errore si rifà subito. Mai durante la seduta. */
     const po = pesoOggi(X);
     if (!A.ses && po && d.getHours() < 13) h += '<button type="button" class="pline" data-a="pfix" data-v="' + esc(po.data) + '"><span class="mt">Peso di stamattina</span><span><span class="n">' + C.fmtKg(po.kg) + '</span> kg · <u>correggi</u></span></button>';
-    const resta = () => (w.daFare.length ? 'Questa settimana ' + (w.daFare.length === 1 ? 'resta la seduta ' : 'restano le sedute ') + esc(V4.elenco(w.daFare)) + '.' : 'Settimana fatta: lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte.');
+    const resta = () => (w.daFare.length ? (w.anticipata ? 'Settimana prossima: ' : 'Questa settimana ') + (w.daFare.length === 1 ? 'resta la seduta ' : 'restano le sedute ') + esc(V4.elenco(w.daFare)) + '.' : 'Settimana fatta: lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte.');
     if (A.ses) {
       const s = A.ses, n = s.esercizi.reduce((t, e) => t + work(e).length, 0), tot = s.esercizi.reduce((t, e) => t + planned(e), 0);
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick">In corso</p><h2 id="sh" class="big">Seduta ' + esc(s.lettera) + '</h2><p class="sub">' + n + ' serie su ' + tot + ' · iniziata alle ' + C.hhmm(s.startedAt) + (A.target === 'prova' ? ' · foglio di prova' : '') + '</p></div><button type="button" class="cta" data-a="resume">Riprendi</button></section>';
@@ -2165,12 +2291,13 @@ const Core = (() => {
       const cl = A.closed && A.closed.id === g.fatta.id ? A.closed : null, left = cl ? A.queue.filter((q) => q.id.indexOf(cl.id) === 0).length : 0;
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatto</span> · oggi</p><h2 id="sh" class="big">Seduta ' + esc(g.fatta.seduta) + '</h2><p class="sub">' + (g.fatta.serie || 0) + ' serie' + (g.fatta.durata ? ' in ' + g.fatta.durata + ' min' : '') + '. ' + resta() + '</p>' + (left ? '<p class="hint">' + left + (left === 1 ? ' riga ancora in viaggio verso il foglio.' : ' righe ancora in viaggio verso il foglio.') + '</p>' : '') + '</div>';
       h += '<div class="links"><button type="button" class="link2" data-a="psedoggi" data-v="' + esc(g.fatta.id || '') + '">Correggi una serie</button>' + (w.daFare.length ? '<button type="button" class="link2" data-a="ancora">Un’altra seduta oggi</button>' : '') + '</div>';
+      if (!w.daFare.length && !w.anticipata) h += anticipoHtml(w);
       h += '</section>' + settimanaHtml(D, w);
     } else if (g.riposo) {
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick">Oggi</p><h2 id="sh" class="big">Riposo</h2><p class="sub">Ieri seduta ' + esc(g.ieri.seduta) + '. La scheda vuole un giorno libero tra due sedute. ' + resta() + '</p></div><button type="button" class="btn2" data-a="alleno">Mi alleno lo stesso</button></section>';
       h += settimanaHtml(D, w);
     } else if (!w.daFare.length && A.sel.extra !== oggi) {
-      h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatta</span> · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</p><h2 id="sh" class="big">Settimana fatta</h2><p class="sub">' + esc(V4.elenco(D.scheda.lettere)) + ' fatte. Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte.</p></div><button type="button" class="link2" data-a="extra">Una seduta in più</button></section>';
+      h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatta</span> · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</p><h2 id="sh" class="big">Settimana fatta</h2><p class="sub">' + esc(V4.elenco(D.scheda.lettere)) + ' fatte.</p></div>' + (w.anticipata ? '' : anticipoHtml(w)) + '<div class="links"><button type="button" class="link2" data-a="extra">' + (w.anticipata ? 'Una seduta in più' : 'No, solo una seduta in più') + '</button></div></section>';
       h += settimanaHtml(D, w);
     } else {
       h += sedutaCard(id, D, g);
@@ -2541,8 +2668,10 @@ const Core = (() => {
     if (ob) {
       const tk = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), resto = ob.proteine - g.p, vie = ieri ? [] : V4.chiudi(sol, resto);
       A.ui.vie = vie;
-      h += '<section class="card mac" aria-labelledby="prh"><div><p class="kick">Proteine di oggi</p><h2 id="prh" class="sub">' + (resto > 0.5 ? '<span class="big n">' + Math.round(resto) + '</span> <span class="mut">g mancano, su ' + ob.proteine + '</span>' : '<span class="big">A posto</span> <span class="mut">' + Math.round(g.p) + ' g su ' + ob.proteine + '</span>') + '</h2></div>';
+      /* Build 23: in grande le proteine mangiate (lo stesso numero dei pasti qui sotto), su quelle dell'obiettivo. Quelle che mancano, piccole. */
+      h += '<section class="card mac" aria-labelledby="prh"><div><p class="kick">Proteine di oggi</p><h2 id="prh" class="sub"><span class="big n">' + Math.round(g.p) + '</span> <span class="mut">g su ' + ob.proteine + '</span>' + (resto > 0.5 ? '' : ' <span class="state ok">A posto</span>') + '</h2></div>';
       h += '<div class="bar" role="img" aria-label="' + Math.round(g.p) + ' grammi di proteine su ' + ob.proteine + '"><i style="width:' + Math.min(100, Math.round((g.p / ob.proteine) * 100)) + '%"></i></div>';
+      if (resto > 0.5) h += '<p class="pw" id="prresto">Ne mancano <span class="n">' + Math.round(resto) + '</span> g.</p>';
       if (vie.length) h += '<p class="lab15">Per chiuderle, dai tuoi soliti</p><div class="vie">' + vie.map((v, i) => '<button type="button" class="via" data-a="chiudi" data-v="' + i + '"><span>' + esc(v.pasti.map((x) => corto(x.descr)).join(' + ')) + '</span><span class="n">' + v.p + ' g</span></button>').join('') + '</div>';
       h += '<div class="minis">' + [['Carboidrati', g.c, ob.carboidrati], ['Grassi', g.g, ob.grassi], ['kcal', g.kcal, tk]].map((x) => '<p><span class="mt">' + x[0] + '</span><span><span class="n">' + C.fmtInt(x[1]) + '</span><span class="mt"> / ' + C.fmtInt(x[2]) + '</span></span></p>').join('') + '</div></section>';
     } else if (g.pasti) h += '<p class="pw">Oggi: P ' + Math.round(g.p) + ' · C ' + Math.round(g.c) + ' · G ' + Math.round(g.g) + ' · ' + C.fmtInt(g.kcal) + ' kcal</p>';
@@ -2603,28 +2732,130 @@ const Core = (() => {
   const macroVoce = (v) => ({ p: Math.round((v.grammi * v.p100) / 100), c: Math.round((v.grammi * v.c100) / 100), g: Math.round((v.grammi * v.g100) / 100) });
   const totStima = (s) => { const t = s.voci.reduce((a, v) => { const m = macroVoce(v); return { p: a.p + m.p, c: a.c + m.c, g: a.g + m.g }; }, { p: 0, c: 0, g: 0 }); t.kcal = C.kcal(t.p, t.c, t.g); return t; };
   const kcalTxt = (u) => { const p = C.num(u.pp) || 0, c = C.num(u.pc) || 0, g = C.num(u.pg) || 0; return p || c || g ? 'Circa ' + C.fmtInt(C.kcal(p, c, g)) + ' kcal.' : 'Le calorie le calcolo io dalle macro.'; };
-  const nuovoPasto = () => ({ pasto: pastoOra(), descr: '', pp: '', pc: '', pg: '', stima: null, busy: false, err: '', errM: '', piatto: [], cerca: '', mano: false, foto: [], solito: false, nomeSolito: '' });
+  const nuovoPasto = () => ({ pasto: pastoOra(), descr: '', pp: '', pc: '', pg: '', stima: null, busy: false, err: '', errM: '', piatto: [], cerca: '', mano: false, foto: [], solito: false, nomeSolito: '', db: false, off: null, dbMsg: '' });
   /* Build 22: più foto per pasto (piatto, etichetta, confezione) e le note con i grammi. Una sola stima, a richiesta. */
   const maxFoto = () => Math.max(1, Math.min(4, A.ui.aiMax || 4));
   const fotoStrip = (u, conX) => (u.foto.length ? '<ul class="fotos" aria-label="Foto del pasto">' + u.foto.map((f, i) => '<li><img alt="Foto ' + (i + 1) + ' del pasto" src="' + esc(f.mini || '') + '">' + (conX ? '<button type="button" class="fx" data-a="pfotox" data-v="' + i + '" aria-label="Togli la foto ' + (i + 1) + '">' + ICON.x + '</button>' : '') + '</li>').join('') + '</ul>' : '');
   const tagVoce = (v) => (v.src === 'etichetta' ? '<span class="sic s-sicura">etichetta</span>' : v.src === 'dispensa' ? '<span class="sic s-sicura">dispensa</span>' : '<span class="sic s-' + v.sic + '">' + v.sic + '</span>');
   const passoG = (g, su) => (g > 50 || (su && g >= 50) ? 10 : 5);
-  /* Il piatto composto dalla dispensa: alimenti e grammi, niente numeri da scrivere. */
+  /* Il piatto composto dalla banca dati: alimenti e quantità, niente numeri da scrivere.
+     Build 23: ogni alimento si conta anche in porzioni di casa («3 × uovo medio»), con i tasti − e + che vanno di una porzione. */
+  const conMarca = (a) => (a.marca && V4.slug(a.nome).indexOf(V4.slug(a.marca)) < 0 ? a.nome + ', ' + a.marca : a.nome);
+  const qtaTxt = (x) => (x.unit ? V4.qTxt(x.q) + ' × ' + x.unit.nome : '');
   function piattoHtml(u, X) {
     if (!u.piatto.length) return '';
     let t = { p: 0, c: 0, g: 0 };
     let h = '<section class="card" aria-labelledby="pth"><h2 id="pth" class="lab0">Nel piatto</h2><ul class="voci">';
-    u.piatto.forEach((x, i) => { const a = X.alimenti.find((y) => y.id === x.id) || x.a, m = V4.macroDi(a, x.grammi); t = { p: t.p + m.p, c: t.c + m.c, g: t.g + m.g }; h += '<li><div class="vi"><span class="vn">' + esc(a.nome) + '</span><span class="vm n">P ' + Math.round(m.p) + ' · C ' + Math.round(m.c) + ' · G ' + Math.round(m.g) + '</span></div><div class="vq"><button type="button" data-a="dq-" data-v="' + i + '" aria-label="Meno ' + esc(a.nome) + '">' + ICON.minus + '</button><span class="n">' + x.grammi + ' g</span><button type="button" data-a="dq+" data-v="' + i + '" aria-label="Più ' + esc(a.nome) + '">' + ICON.plus + '</button></div></li>'; });
-    h += '</ul><p class="tot n">P ' + Math.round(t.p) + ' · C ' + Math.round(t.c) + ' · G ' + Math.round(t.g) + '</p><p class="pw">Circa ' + C.fmtInt(C.kcal(t.p, t.c, t.g)) + ' kcal. Per togliere un alimento porta i grammi a zero.</p></section>';
+    u.piatto.forEach((x, i) => {
+      const a = X.alimenti.find((y) => y.id === x.id) || x.a, m = V4.macroDi(a, x.grammi), ps = a.porzioni || [];
+      t = { p: t.p + m.p, c: t.c + m.c, g: t.g + m.g };
+      h += '<li class="pv"><div class="pvr"><div class="vi"><span class="vn">' + esc(conMarca(a)) + '</span>' + (x.unit ? '<span class="vu">' + esc(qtaTxt(x)) + '</span>' : '') + '<span class="vm n">P ' + Math.round(m.p) + ' · C ' + Math.round(m.c) + ' · G ' + Math.round(m.g) + '</span></div><div class="vq"><button type="button" data-a="dq-" data-v="' + i + '" aria-label="Meno ' + esc(a.nome) + '">' + ICON.minus + '</button><span class="n">' + x.grammi + ' g</span><button type="button" data-a="dq+" data-v="' + i + '" aria-label="Più ' + esc(a.nome) + '">' + ICON.plus + '</button></div></div>';
+      if (ps.length) h += '<div class="porz" role="group" aria-label="Conta ' + esc(a.nome) + ' in">' + '<button type="button" class="pchip" data-a="dunit" data-v="' + i + '|g" aria-pressed="' + !x.unit + '">grammi</button>' + ps.map((pp, k) => '<button type="button" class="pchip" data-a="dunit" data-v="' + i + '|' + k + '" aria-pressed="' + !!(x.unit && x.unit.nome === pp.nome && x.unit.g === pp.g) + '">' + esc(pp.nome) + ' <small class="n">' + C.fmtKg(pp.g) + ' g</small></button>').join('') + '</div>';
+      h += '</li>';
+    });
+    h += '</ul><p class="tot n">P ' + Math.round(t.p) + ' · C ' + Math.round(t.c) + ' · G ' + Math.round(t.g) + '</p><p class="pw">Circa ' + C.fmtInt(C.kcal(t.p, t.c, t.g)) + ' kcal. Per togliere un alimento portalo a zero.</p></section>';
     return h + '<button type="button" class="cta" data-a="dsalva">Salva ' + esc(u.pasto.toLowerCase()) + '</button>';
   }
-  function dispensaHtml(u, X) {
-    const nel = new Set(u.piatto.map((x) => x.id)), lista = V4.cerca(X.alimenti, u.cerca).filter((a) => !nel.has(a.id)).slice(0, 12);
-    let h = '<section aria-labelledby="dph"><h2 id="dph" class="lab15">La tua dispensa' + (X.alimenti.length ? ' · ' + X.alimenti.length + ' alimenti' : '') + '</h2>';
-    if (!X.alimenti.length) return h + '<p class="pw">La dispensa si riempie da sola: ogni pasto stimato da Sonnet dentro Claude lascia qui i suoi alimenti, con le macro per 100 g. Da quel momento li ritrovi sul telefono senza AI.</p></section>';
-    if (X.alimenti.length > 6) h += '<label class="vh" for="pcerca">Cerca nella dispensa</label><input id="pcerca" class="cerca" type="search" autocomplete="off" placeholder="Cerca nella dispensa" value="' + esc(u.cerca) + '">';
-    h += '<ul class="rows" id="dlist">' + lista.map((a) => '<li><button type="button" class="orow" data-a="dadd" data-v="' + esc(a.id) + '"><span class="on">' + esc(a.nome) + '<small class="mf"> · P ' + C.fmtKg(a.p100) + ' per 100 g</small></span><span class="om n">' + Math.round(a.porz) + ' g</span></button></li>').join('') + (lista.length ? '' : '<li><p class="pw">Nessun alimento con queste lettere.</p></li>') + '</ul></section>';
+  /* Quantità iniziale: se la porzione solita è un numero intero di porzioni di casa (150 g = 3 uova medie), si parte da lì. */
+  function unitaIniziale(a) {
+    const g = Math.round(a.porz || 100);
+    for (const p of a.porzioni || []) { const q = g / p.g, r = Math.round(q); if (r >= 1 && r <= 10 && Math.abs(q - r) < 0.02) return { unit: p, q: r }; }
+    return null;
+  }
+  function nelPiatto(a, fresco) {
+    const u = A.ui.pasto; if (!u || !a) return false;
+    if (u.piatto.some((p) => p.id === a.id)) { u.dbMsg = conMarca(a) + ' è già nel piatto.'; return false; }
+    const ui = unitaIniziale(a), x = { id: a.id, grammi: ui ? Math.round(ui.q * ui.unit.g) : Math.round(a.porz || 100), a, unit: ui ? ui.unit : null, q: ui ? ui.q : 0 };
+    if (fresco) x.nuovo = true;
+    u.piatto.push(x); u.dbMsg = ''; return true;
+  }
+  /* La banca dati: la dispensa del foglio (CREA, etichette, prodotti già usati) e, nell'app installata, Open Food Facts con il codice a barre. */
+  const ONLINE_DB = () => SOLO;
+  const isEan = (q) => /^\d{8,14}$/.test(String(q || '').replace(/\s/g, ''));
+  function dbRiga(a, act, v, extra) {
+    const pr = a.p100 == null ? 'valori mancanti' : 'P ' + C.fmtKg(Math.round(a.p100 * 10) / 10) + ' per 100 g';
+    const pp = (a.porzioni || [])[0], dx = pp ? '<span class="om"><span class="n">' + C.fmtKg(pp.g) + '</span> g<small class="mf"> ' + esc(pp.nome.length > 16 ? pp.nome.slice(0, 15) + '…' : pp.nome) + '</small></span>' : '<span class="om n">' + Math.round(a.porz || 100) + ' g</span>';
+    return '<li><button type="button" class="orow" data-a="' + act + '" data-v="' + esc(v) + '"' + (extra || '') + '><span class="on">' + esc(a.nome) + '<small class="mf">' + (a.marca && V4.slug(a.nome).indexOf(V4.slug(a.marca)) < 0 ? ' · ' + esc(a.marca) : '') + ' · ' + pr + '</small></span>' + dx + '</button></li>';
+  }
+  function dbLista(u, X) {
+    const q = (u.cerca || '').trim(), nel = new Set(u.piatto.map((x) => x.id));
+    let h = '';
+    if (u.dbMsg) h += '<p class="coach" role="status">' + esc(u.dbMsg) + '</p>';
+    if (isEan(q)) {
+      const code = q.replace(/\s/g, ''), a = X.alimenti.find((y) => y.ean === code);
+      if (a) return h + '<h3 class="lab15">Nella tua dispensa</h3><ul class="rows">' + dbRiga(a, 'dadd', a.id) + '</ul>';
+      if (!ONLINE_DB()) return h + '<p class="pw">Il codice a barre si cerca nell’app installata sul telefono.</p>';
+      return h + (u.off && u.off.busy ? '<p class="coach" role="status">Cerco il codice ' + esc(code) + '…</p>' : '<button type="button" class="btn2" data-a="dean" data-v="' + esc(code) + '">Cerca il codice ' + esc(code) + '</button>') + offRisultati(u, q);
+    }
+    const tutti = V4.cerca(X.alimenti, q).filter((a) => !nel.has(a.id)), recenti = !q;
+    const lista = recenti ? tutti.filter((a) => a.ultimo).slice(0, 6) : tutti.slice(0, 12);
+    if (recenti && lista.length) h += '<h3 class="lab15">Usati di recente</h3>';
+    else if (!recenti) h += '<h3 class="lab15">Nella tua dispensa' + (tutti.length ? ' · ' + tutti.length : '') + '</h3>';
+    if (lista.length) h += '<ul class="rows">' + lista.map((a) => dbRiga(a, 'dadd', a.id)).join('') + '</ul>';
+    else if (!recenti) h += '<p class="pw">Nessun alimento con queste lettere nella dispensa.</p>';
+    else h += '<p class="pw">Scrivi un nome: ' + X.alimenti.length + ' alimenti, con marca e porzioni.</p>';
+    if (ONLINE_DB() && q.length >= 3) h += (u.off && u.off.busy && u.off.q === q ? '<p class="coach" role="status">Cerco «' + esc(q) + '» su Open Food Facts…</p>' : u.off && u.off.q === q ? '' : '<button type="button" class="link2" data-a="doff">Cerca «' + esc(q.length > 24 ? q.slice(0, 23) + '…' : q) + '» su Open Food Facts</button>') + offRisultati(u, q);
     return h;
+  }
+  function offRisultati(u, q) {
+    const o = u.off; if (!o || o.q !== q || o.busy) return '';
+    if (o.err) return '<p class="coach" role="status">' + esc(o.err) + '</p>';
+    if (!o.items.length) return '<p class="pw">Nessun prodotto trovato su Open Food Facts.</p>';
+    return '<h3 class="lab15">Su Open Food Facts</h3><ul class="rows">' + o.items.map((a, i) => (a.completo ? dbRiga(a, 'doffadd', String(i)) : '<li><div class="orow fin"><span class="on">' + esc(a.nome) + '<small class="mf"> · mancano i valori per 100 g</small></span></div></li>')).join('') + '</ul><p class="hint">Dati di Open Food Facts, scritti da chi compra: controlla con l’etichetta. Al salvataggio il prodotto entra nella tua dispensa.</p>';
+  }
+  function dbHtml(u, X) {
+    let h = '<section class="dbp" aria-labelledby="dbh"><div class="exh"><h2 id="dbh" class="lab0">Aggiungi dal database</h2><button type="button" class="icon" data-a="dbx" aria-label="Chiudi il database">' + ICON.x + '</button></div>';
+    h += '<label class="vh" for="pcerca">Cerca un alimento</label><input id="pcerca" class="cerca" type="search" enterkeyhint="search" autocomplete="off" placeholder="' + (ONLINE_DB() ? 'Nome, marca o codice a barre' : 'Nome o marca') + '" value="' + esc(u.cerca) + '">';
+    if (ONLINE_DB() && 'BarcodeDetector' in window) h += '<input id="pean" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1"><label for="pean" class="btn2 scan" role="button" tabindex="0">' + ICON.scan + 'Scansiona il codice a barre</label>';
+    return h + '<div id="dlist">' + dbLista(u, X) + '</div></section>';
+  }
+  /* Open Food Facts: richieste solo a un tocco (la ricerca ha un limite di richieste al minuto), senza dati di Giacomo. */
+  const OFF = 'https://world.openfoodfacts.org', OFF_F = 'code,product_name,product_name_it,product_name_en,product_name_de,generic_name,brands,quantity,serving_size,serving_quantity,nutriments';
+  async function offGet(url) {
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
+    /* Un codice sconosciuto torna con 404 e { status: 0 }: è una risposta, non un guasto. */
+    try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); if (r.status === 404) return r.json().catch(() => null); if (!r.ok) throw { code: 'http', status: r.status }; return await r.json(); }
+    finally { clearTimeout(t); }
+  }
+  function dbAggiorna() { const el = $('#dlist'), u = A.ui.pasto; if (el && u && A.view === 'pasto') el.innerHTML = dbLista(u, extra(sheetId())); else render(); }
+  async function offCerca() {
+    const u = A.ui.pasto, q = ((u && u.cerca) || '').trim(); if (!u || q.length < 3 || (u.off && u.off.busy)) return;
+    u.off = { q, busy: true, err: '', items: [] }; dbAggiorna();
+    try {
+      const j = await offGet(OFF + '/cgi/search.pl?search_terms=' + encodeURIComponent(q) + '&search_simple=1&action=process&json=1&page_size=24&fields=' + OFF_F);
+      const seen = new Set(), xs = [];
+      for (const p of (j && j.products) || []) { const a = V4.daOFF(p); if (!a || seen.has(a.id)) continue; seen.add(a.id); xs.push(a); }
+      u.off.items = xs.sort((a, b) => b.completo - a.completo).slice(0, 12);
+    } catch (e) { u.off.err = online() ? 'Open Food Facts non risponde: riprova tra un po’.' : 'Senza rete: cerco solo nella dispensa.'; }
+    u.off.busy = false; dbAggiorna();
+  }
+  async function offCodice(code) {
+    const u = A.ui.pasto; if (!u) return;
+    code = String(code || '').replace(/\D/g, '');
+    const X = extra(sheetId()), a0 = X.alimenti.find((y) => y.ean === code);
+    if (a0) { nelPiatto(a0); u.cerca = ''; render(); return; }
+    u.cerca = code; u.off = { q: code, busy: true, err: '', items: [] }; render();
+    try {
+      const j = await offGet(OFF + '/api/v2/product/' + code + '.json?fields=' + OFF_F), a = j && j.product ? V4.daOFF(Object.assign({ code }, j.product)) : null;
+      if (!a) u.off.err = 'Codice ' + code + ' non trovato su Open Food Facts. Fotografa l’etichetta dentro Claude, o scrivi le macro a mano.';
+      else if (!a.completo) u.off.err = a.nome + ': su Open Food Facts mancano i valori per 100 g. Fotografa l’etichetta dentro Claude, o scrivi le macro a mano.';
+      else { u.off = null; const old = X.alimenti.find((y) => y.id === a.id); nelPiatto(old ? Object.assign({}, old, { ean: old.ean || a.ean }) : a, !old); u.cerca = ''; }
+    } catch (e) { u.off.err = online() ? 'Open Food Facts non risponde: riprova tra un po’.' : 'Senza rete non posso cercare il codice.'; }
+    if (u.off) u.off.busy = false;
+    render();
+  }
+  /* Codice a barre dalla foto: il riconoscimento del telefono (Chrome su Android), senza AI e senza mandare la foto a nessuno. */
+  async function scansiona(file) {
+    const u = A.ui.pasto; if (!u || !file) return;
+    u.dbMsg = 'Leggo il codice…'; dbAggiorna();
+    let code = '';
+    try {
+      const ok = await BarcodeDetector.getSupportedFormats(), fm = ['ean_13', 'ean_8', 'upc_a', 'upc_e'].filter((f) => ok.indexOf(f) >= 0);
+      const bd = new BarcodeDetector(fm.length ? { formats: fm } : undefined), img = await createImageBitmap(file), r = await bd.detect(img);
+      code = r && r[0] ? String(r[0].rawValue || '').replace(/\D/g, '') : '';
+    } catch (e) { code = ''; }
+    if (!code) { u.dbMsg = 'Non riesco a leggere il codice: riprova più vicino e con più luce, o scrivi le cifre nella ricerca.'; dbAggiorna(); return; }
+    u.dbMsg = ''; offCodice(code);
   }
   function vPasto() {
     const u = A.ui.pasto, X = extra(sheetId()), conAI = ai();
@@ -2657,10 +2888,13 @@ const Core = (() => {
       if (u.err) h += '<p class="coach" role="status">' + esc(u.err) + '</p>';
       h += '<button type="button" class="' + (prim && (pronto || !A.ui.aiImg || pieno) ? 'cta' : 'btn2') + '" data-a="stima" id="pstimab"' + (u.busy ? ' disabled' : '') + '>Stima il pasto</button>';
     }
-    h += piattoHtml(u, X) + dispensaHtml(u, X);
-    if (SOLO) h += '<a class="btn2" href="' + ART_LINK + '" target="_blank" rel="noopener">Foto: apri in Claude</a>';
-    if (!u.mano) h += '<button type="button" class="link2" data-a="pmano">Scrivi le macro a mano</button>';
-    else {
+    /* Build 23: niente più lista lunga. Le strade sono tasti: foto (dentro Claude), macro a mano, e la banca dati, che si apre solo a richiesta. */
+    h += piattoHtml(u, X);
+    if (u.db) h += dbHtml(u, X);
+    if (SOLO) h += '<a class="btn2" href="' + ART_LINK + '" target="_blank" rel="noopener">' + ICON.cam + 'Foto: apri in Claude</a>';
+    if (!u.mano) h += '<button type="button" class="btn2" data-a="pmano">' + ICON.pen + 'Scrivi le macro a mano</button>';
+    if (!u.db) h += '<button type="button" class="btn2" data-a="pdb">' + ICON.search + 'Aggiungi dal database</button><p class="hint">' + (X.alimenti.length ? X.alimenti.length + ' alimenti con marca e porzioni' : 'La dispensa del foglio') + (ONLINE_DB() ? ', più Open Food Facts e il codice a barre.' : '. Le etichette fotografate entrano qui da sole.') + '</p>';
+    if (u.mano) {
       h += '<section class="flat" aria-labelledby="mah"><h2 id="mah" class="lab15">Macro a mano</h2>';
       if (!conAI) h += '<label class="fld" for="pdescr">Cosa hai mangiato<textarea id="pdescr" rows="2" placeholder="Per esempio: pasta al tonno e insalata">' + esc(u.descr) + '</textarea></label>';
       h += '<div class="mgrid">' + [['pp', 'Proteine'], ['pc', 'Carboidrati'], ['pg', 'Grassi']].map((x) => '<label class="mfld" for="' + x[0] + '"><span>' + x[1] + '</span><input id="' + x[0] + '" class="n" inputmode="decimal" autocomplete="off" placeholder="0" value="' + esc(u[x[0]] || '') + '"></label>').join('') + '</div><p class="pw" id="pkcal">' + kcalTxt(u) + '</p>';
@@ -2679,7 +2913,10 @@ const Core = (() => {
   function inDispensa(X, v, fonte) {
     const id = V4.alimentoId(v.nome); if (id === 'alimento/') return;
     const old = X.alimenti.find((a) => a.id === id), d = today();
-    const a = old ? Object.assign({}, old, { porz: v.grammi || old.porz, ultimo: d }) : { nome: v.nome, p100: v.p100, c100: v.c100, g100: v.g100, porz: v.grammi, ultimo: d, fonte, id };
+    /* Build 23: un alimento nuovo porta con sé marca, porzioni e codice a barre; uno già noto li riceve solo se non li aveva. */
+    const pz = (v.porzioni || []).filter((x) => x && x.g > 0);
+    const a = old ? Object.assign({}, old, { porz: v.grammi || old.porz, ultimo: d }, !old.marca && v.marca ? { marca: v.marca } : {}, !(old.porzioni || []).length && pz.length ? { porzioni: pz } : {}, !old.ean && v.ean ? { ean: v.ean } : {})
+      : { nome: v.nome, p100: v.p100, c100: v.c100, g100: v.g100, porz: v.grammi, ultimo: d, fonte, id, marca: v.marca || '', cat: v.cat || '', porzioni: pz, ean: v.ean || '' };
     const it = { sheet: sheetId(), tab: 'Alimenti', id, op: 'fix', row: V4.alimentoRow(a), t: Date.now() };
     /* Se la riga è lontana dalla fine del foglio, la si indica già: la coda la riscrive lì invece di aggiungerne un'altra. */
     if (old && old.row && !A.queue.some((q) => C.keyOf(q) === C.keyOf(it))) A.mem.rowOf[C.keyOf(it)] = A.mem.rowOf[C.keyOf(it)] || old.row;
@@ -2708,10 +2945,10 @@ const Core = (() => {
   }
   function chiudiPasto() { A.ui.pasto = null; A.ui.cosa = false; A.view = 'cibo'; A.ui.ciboVista = 'oggi'; render(); scrollTo(0, 0); }
   function salvaDispensa() {
-    const u = A.ui.pasto, X = extra(sheetId()), voci = u.piatto.filter((x) => x.grammi > 0).map((x) => Object.assign({ grammi: x.grammi }, X.alimenti.find((a) => a.id === x.id) || x.a));
+    const u = A.ui.pasto, X = extra(sheetId()), voci = u.piatto.filter((x) => x.grammi > 0).map((x) => Object.assign({}, X.alimenti.find((a) => a.id === x.id) || x.a, { grammi: x.grammi, qta: qtaTxt(x) }));
     if (!voci.length) return;
     const t = voci.reduce((a, v) => { const m = V4.macroDi(v, v.grammi); return { p: a.p + m.p, c: a.c + m.c, g: a.g + m.g }; }, { p: 0, c: 0, g: 0 });
-    addPasto({ pasto: u.pasto, descr: voci.map((v) => v.nome + ' ' + v.grammi + ' g').join(', '), p: t.p, c: t.c, g: t.g, fonte: 'dispensa' });
+    addPasto({ pasto: u.pasto, descr: voci.map((v) => v.nome + ' ' + v.grammi + ' g' + (v.qta ? ' (' + v.qta + ')' : '')).join(', '), p: t.p, c: t.c, g: t.g, fonte: voci.some((v) => /open food facts/i.test(v.fonte || '')) ? 'dispensa · Open Food Facts' : 'dispensa' });
     for (const v of voci) inDispensa(X, v, v.fonte || 'dispensa');
     save(); autoKick(); chiudiPasto();
   }
@@ -2746,12 +2983,12 @@ const Core = (() => {
       (o.testo ? 'Le sue note (valgono più delle foto, soprattutto i grammi): «' + o.testo + '»\n' : '') +
       'Regole:\n' +
       '1. Riconosci gli alimenti e le quantità mangiate. I grammi scritti nelle note sono quelli veri: usali così come sono.\n' +
-      '2. Se una foto mostra una tabella nutrizionale, per quel prodotto usa i suoi valori per 100 g, chiamalo con prodotto e marca (per esempio «Yogurt greco 0%, Fage») e metti "etichetta": true.\n' +
+      '2. Se una foto mostra una tabella nutrizionale, per quel prodotto usa i suoi valori per 100 g, chiamalo con prodotto e marca (per esempio «Yogurt greco 0%, Fage»), metti "etichetta": true, la marca in "marca" e, se la confezione la stampa, la porzione in "porzione" (per esempio "1 vasetto=170" o "1 misurino=30").\n' +
       '3. Altrimenti, se l’alimento è nella dispensa qui sotto (stesso alimento e stesso stato, crudo o cotto), metti in "dispensa" il suo codice e usa i suoi valori.\n' +
       '4. Altrimenti dai i valori per 100 g da tabelle standard (CREA, poi USDA), con lo stato nel nome («a crudo», «cotto») quando conta. Olio e condimenti sono voci a parte.\n' +
       '5. Per ogni voce di quanto sei sicuro: «alta» se si vede bene o è scritto, «media», «bassa» se è un’ipotesi (per esempio l’olio).\n' +
       (disp ? 'Dispensa (codice | nome | macro per 100 g):\n' + disp + '\n' : '') +
-      'Rispondi solo con un oggetto JSON in italiano, in questa forma: {"titolo":"Pasta al tonno","voci":[{"nome":"Pasta di semola, cruda","grammi":100,"p100":13.5,"c100":72.7,"g100":1.2,"sicurezza":"alta","dispensa":"pasta-di-semola-cruda","etichetta":false}],"nota":"una frase su cosa può spostare di più la stima"}. Al massimo 10 voci, grammi interi.';
+      'Rispondi solo con un oggetto JSON in italiano, in questa forma: {"titolo":"Pasta al tonno","voci":[{"nome":"Pasta di semola, cruda","grammi":100,"p100":13.5,"c100":72.7,"g100":1.2,"sicurezza":"alta","dispensa":"pasta-di-semola-cruda","etichetta":false,"marca":"","porzione":""}],"nota":"una frase su cosa può spostare di più la stima"}. Al massimo 10 voci, grammi interi.';
   };
   /* Le voci della risposta: numeri puliti; un codice della dispensa riconosciuto rimette nome e valori della dispensa. */
   V4.vociStima = (r, alimenti) => {
@@ -2761,7 +2998,7 @@ const Core = (() => {
       const code = String((v && v.dispensa) || '').trim().replace(/^alimento\//, ''), a = !et && code ? by.get('alimento/' + code) : null;
       const x = { nome: String((v && v.nome) || '').slice(0, 60), grammi: Math.max(0, Math.round(C.num(v && v.grammi) || 0)), p100: Math.max(0, C.num(v && v.p100) || 0), c100: Math.max(0, C.num(v && v.c100) || 0), g100: Math.max(0, C.num(v && v.g100) || 0), sic: V4.sicurezza(v && v.sicurezza), src: et ? 'etichetta' : 'stima' };
       if (a) Object.assign(x, { nome: a.nome, p100: a.p100, c100: a.c100, g100: a.g100, src: 'dispensa', sic: 'sicura' });
-      if (et) x.sic = 'sicura';
+      if (et) { x.sic = 'sicura'; x.marca = String((v && v.marca) || '').replace(/\s+/g, ' ').trim().slice(0, 40); x.porzioni = V4.porzioni(String((v && v.porzione) || '').replace(/^\s*(\d+(?:[.,]\d+)?)\s*g\s*$/i, 'porzione=$1')); }
       return x;
     }).filter((v) => v.nome && v.grammi > 0);
   };
@@ -2820,6 +3057,26 @@ const Core = (() => {
     if (o.etichetta) g += '<text class="glab" x="' + Math.min(W - Rr, X(last.x)).toFixed(1) + '" y="' + Math.max(12, Y(last.y) - 10).toFixed(1) + '" text-anchor="end">' + esc(last.t || '') + '</text>';
     return g + '</svg>';
   }
+  /* Build 23: barre in SVG (volume per seduta o per settimana). o: { barre: [{ x: etichetta, y, t }], h, testo, segna: indice da evidenziare } */
+  function barre(o) {
+    const W = 340, H = o.h || 170, L = 44, Rr = 6, T = 18, B = 24, xs = o.barre;
+    if (!xs.length) return '';
+    const hi = Math.max(1, ...xs.map((p) => p.y)) * 1.12, n = xs.length, slot = (W - L - Rr) / n, bw = Math.min(34, slot * 0.66);
+    const Y = (v) => T + (1 - v / hi) * (H - T - B), tick = (v) => (v >= 10000 ? C.fmtInt(Math.round(v / 1000)) + 'k' : C.fmtInt(Math.round(v)));
+    let g = '<svg class="graf" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(o.testo || '') + '">';
+    for (let i = 0; i <= 2; i++) { const v = (hi / 1.12) * (i / 2), y = Y(v); g += '<line class="gl" x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/><text class="gt" x="' + (L - 6) + '" y="' + (y + 4).toFixed(1) + '" text-anchor="end">' + tick(v) + '</text>'; }
+    const passo = Math.ceil(n / 6);
+    xs.forEach((p, i) => {
+      const cx = L + slot * i + slot / 2, y = Y(p.y), on = o.segna == null ? i === n - 1 : i === o.segna;
+      if (p.y > 0) g += '<rect class="' + (on ? 'gbar on' : 'gbar') + '" x="' + (cx - bw / 2).toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + Math.max(1, H - B - y).toFixed(1) + '" rx="3"/>';
+      if (p.t && (on || n <= 4)) g += '<text class="glab" x="' + cx.toFixed(1) + '" y="' + Math.max(12, y - 5).toFixed(1) + '" text-anchor="middle">' + esc(p.t) + '</text>';
+      if (i % passo === 0 || i === n - 1) g += '<text class="gt" x="' + cx.toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(p.x) + '</text>';
+    });
+    return g + '</svg>';
+  }
+  const kgVol = (v) => C.fmtInt(Math.round(v)) + ' kg';
+  const pct = (a, b) => (b > 0 ? Math.round(((a - b) / b) * 100) : null);
+  const segnoPct = (x) => (x == null ? '' : (x > 0 ? '+' : x < 0 ? '−' : '±') + Math.abs(x) + '%');
   const PAROLA = { sale: 'sale', fermo: 'fermo', scende: 'scende', nuovo: 'una seduta sola' };
   function datiProg() {
     const id = sheetId(), D = A.data[id], X = extra(id), oggi = today();
@@ -2846,7 +3103,7 @@ const Core = (() => {
     return h;
   }
   function progForza(P) {
-    let h = '';
+    let h = seg('Forza per', [{ a: 'pvai', v: 'forza', t: 'Esercizi' }, { a: 'pvai', v: 'muscoli', t: 'Muscoli' }], 'forza');
     for (const [k, t] of [['scende', 'Scendono'], ['fermo', 'Fermi'], ['sale', 'Salgono'], ['nuovo', 'Una seduta sola']]) {
       const xs = P.f[k]; if (!xs.length) continue;
       h += '<section aria-labelledby="pf' + k + '"><h2 id="pf' + k + '" class="lab15">' + t + ' · ' + xs.length + '</h2><ul class="rows">' + xs.map((e) => { const u = e.sessioni[e.sessioni.length - 1].best; return '<li><button type="button" class="orow" data-a="pex" data-v="' + esc(e.key) + '"><span class="on">' + esc(e.nome) + '<small class="mf"> · ' + esc(e.sede) + ' · ' + e.sessioni.length + (e.sessioni.length === 1 ? ' seduta' : ' sedute') + '</small></span><span class="om n">' + C.fmtKg(u.kg) + ' × ' + u.rip + '</span></button></li>'; }).join('') + '</ul></section>';
@@ -2859,11 +3116,50 @@ const Core = (() => {
     if (!e) return '<p class="pw">Esercizio non trovato.</p>';
     const ss = e.sessioni, t = V4.tendenza(ss);
     let h = '<section class="card" aria-labelledby="peh"><p class="kick">' + esc(cap(e.sede)) + ' · ' + ss.length + (ss.length === 1 ? ' seduta' : ' sedute') + ' · <span class="state' + (t === 'sale' ? ' ok' : '') + '">' + PAROLA[t] + '</span></p><h2 id="peh" class="pt2">' + esc(e.nome) + '</h2>';
-    h += grafico({ punti: ss.map((x) => ({ x: x.data, y: x.best.kg, t: C.fmtKg(x.best.kg) + ' × ' + x.best.rip })), unisci: true, etichetta: true, testo: 'Chili della serie migliore di ogni seduta: ' + ss.map((x) => C.dayIt(x.data) + ' ' + C.fmtKg(x.best.kg) + ' kg per ' + x.best.rip).join('; ') });
-    h += '<p class="pw">Chili della serie migliore di ogni seduta; accanto all’ultima, chili per ripetizioni.</p></section>';
+    /* Build 23: tre modi di guardare la forza dello stesso esercizio. Il volume tiene conto di serie e ripetizioni, l'1RM stimato di chili e ripetizioni insieme. */
+    const byR = new Map(P.D.serie.map((r) => [r.idRiga, r])), ex0 = P.D.scheda.esercizi.find((x) => x.id === e.exId), un = (ex0 && ex0.unita) || '';
+    const vols = ss.map((x) => V4.volSeduta(x.sets.map((y) => Object.assign({ unita: (byR.get(y.id) || {}).unita }, y)), un)), soloRip = vols.every((v) => v === 0);
+    const rips = ss.map((x) => x.sets.reduce((tt, y) => tt + (y.rip || 0), 0)), met = A.ui.pmetr || 'carico';
+    h += seg('Cosa guardare', [{ a: 'pmetr', v: 'carico', t: 'Carico' }, { a: 'pmetr', v: 'volume', t: 'Volume' }, { a: 'pmetr', v: 'e1', t: '1RM stimato' }], met);
+    if (met === 'volume') {
+      const ys = soloRip ? rips : vols, u = soloRip ? ' rip.' : ' kg', ult = ys[ys.length - 1], pri = ys[0], d = ys.length > 1 ? pct(ult, ys[ys.length - 2]) : null;
+      h += barre({ barre: ss.map((x, i) => ({ x: C.dayIt(x.data), y: ys[i], t: soloRip ? String(ys[i]) : C.fmtInt(Math.round(ys[i])) })), testo: 'Volume di ogni seduta: ' + ss.map((x, i) => C.dayIt(x.data) + ' ' + C.fmtInt(Math.round(ys[i])) + u).join('; ') });
+      h += '<p class="pw">' + (soloRip ? 'Ripetizioni totali' : 'Volume (chili × ripetizioni' + (V4.fattore(un) === 2 ? ', tutte e due le mani' : '') + ')') + ' delle serie allenanti di ogni seduta. Ultima: <strong class="n">' + C.fmtInt(Math.round(ult)) + u + '</strong>' + (d != null ? ', ' + segnoPct(d) + ' sulla volta prima' : '') + (ys.length > 2 ? ', ' + segnoPct(pct(ult, pri)) + ' sulla prima' : '') + '.</p></section>';
+    } else if (met === 'e1') {
+      h += grafico({ punti: ss.map((x) => ({ x: x.data, y: Math.round(x.best.e1 * 10) / 10, t: C.fmtKg(Math.round(x.best.e1)) + ' kg' })), unisci: true, etichetta: true, testo: '1RM stimato di ogni seduta: ' + ss.map((x) => C.dayIt(x.data) + ' ' + C.fmtKg(Math.round(x.best.e1)) + ' kg').join('; ') });
+      h += '<p class="pw">Il massimo che sollevi per una ripetizione, stimato dalla serie migliore (formula di Epley: chili × (1 + ripetizioni / 30)). Sale anche quando aggiungi ripetizioni allo stesso carico.</p></section>';
+    } else {
+      h += grafico({ punti: ss.map((x) => ({ x: x.data, y: x.best.kg, t: C.fmtKg(x.best.kg) + ' × ' + x.best.rip })), unisci: true, etichetta: true, testo: 'Chili della serie migliore di ogni seduta: ' + ss.map((x) => C.dayIt(x.data) + ' ' + C.fmtKg(x.best.kg) + ' kg per ' + x.best.rip).join('; ') });
+      h += '<p class="pw">Chili della serie migliore di ogni seduta; accanto all’ultima, chili per ripetizioni.</p></section>';
+    }
     /* Build 21: ogni serie si tocca e si corregge; la data apre tutta la seduta. */
     const byId = new Map(P.D.serie.map((r) => [r.idRiga, r]));
-    h += '<section aria-labelledby="pes"><h2 id="pes" class="lab15">Seduta per seduta · tocca una serie per correggerla</h2><ul class="rows">' + ss.slice().reverse().map((x) => '<li class="sedr">' + (x.sid ? '<button type="button" class="sedd" data-a="psed" data-v="' + esc(x.sid) + '" aria-label="Tutta la seduta di ' + esc(giornoCorto(x.data)) + '">' + C.dayIt(x.data) + '</button>' : '<span class="sedd">' + C.dayIt(x.data) + '</span>') + '<span class="schips">' + x.sets.map((y) => chipSerie(byId.get(y.id) || { kg: y.kg, rip: y.rip, n: y.n, idRiga: y.id })).join('') + '</span></li>').join('') + '</ul></section>';
+    const volDi = new Map(ss.map((x, i) => [x, soloRip ? rips[i] + ' rip.' : kgVol(vols[i])]));
+    h += '<section aria-labelledby="pes"><h2 id="pes" class="lab15">Seduta per seduta · tocca una serie per correggerla</h2><ul class="rows">' + ss.slice().reverse().map((x) => '<li class="sedr"><span class="sdv">' + (x.sid ? '<button type="button" class="sedd" data-a="psed" data-v="' + esc(x.sid) + '" aria-label="Tutta la seduta di ' + esc(giornoCorto(x.data)) + '">' + C.dayIt(x.data) + '</button>' : '<span class="sedd">' + C.dayIt(x.data) + '</span>') + '<small class="mf n">' + esc(volDi.get(x)) + '</small></span><span class="schips">' + x.sets.map((y) => chipSerie(byId.get(y.id) || { kg: y.kg, rip: y.rip, n: y.n, idRiga: y.id })).join('') + '</span></li>').join('') + '</ul></section>';
+    return h;
+  }
+  /* Build 23: volume per gruppo muscolare, settimana per settimana (ultime otto). */
+  const settBreve = (lun) => C.dayIt(lun);
+  function progMuscoli(P) {
+    const M = V4.volumeMuscoli(P.D.serie, P.D.scheda, P.oggi, 8);
+    let h = seg('Forza per', [{ a: 'pvai', v: 'forza', t: 'Esercizi' }, { a: 'pvai', v: 'muscoli', t: 'Muscoli' }], 'muscoli');
+    if (!M.length) return h + '<p class="pw">Ancora nessuna serie nelle ultime otto settimane, o nella scheda manca la colonna «Muscoli».</p>';
+    /* Il totale conta ogni serie una volta sola, anche quando lavora due muscoli. */
+    const lun = V4.lunedi(P.oggi), byId = new Map(P.D.scheda.esercizi.map((e) => [e.id, e]));
+    const tot = P.D.serie.reduce((t, r) => (r.risc || r.annullata || V4.lunedi(r.data) !== lun || !byId.has(r.exId) ? t : t + V4.volSerie(r, byId.get(r.exId))), 0);
+    h += '<p class="pw">Serie allenanti e volume di ogni gruppo muscolare, settimana per settimana. Questa settimana in tutto: <strong class="n">' + kgVol(tot) + '</strong>.</p><ul class="rows">';
+    h += M.map((m) => { const w = m.sett[7], mx = Math.max(1, ...m.sett.map((x) => x.serie)); return '<li><button type="button" class="orow mrow2" data-a="pvai" data-v="mu:' + esc(m.nome) + '"><span class="on">' + esc(m.nome) + '<small class="mf"> · ' + (w.serie ? w.serie + ' serie · ' + kgVol(w.vol) + ' questa settimana' : 'niente questa settimana' + (m.sett[6].serie ? ', ' + m.sett[6].serie + ' serie la scorsa' : '')) + '</small></span><span class="spk" aria-hidden="true">' + m.sett.map((x) => '<i style="height:' + (x.serie ? 4 + Math.round((x.serie / mx) * 24) : 2) + 'px"' + (x.serie ? '' : ' class="z"') + '></i>').join('') + '</span></button></li>'; }).join('');
+    return h + '</ul><p class="hint">Le barrette sono le serie delle ultime otto settimane, l’ultima è questa. Con i manubri «per mano» il volume conta tutte e due le mani; un esercizio con due muscoli (per esempio la leg press) conta per tutti e due.</p>';
+  }
+  function progMuscolo(P, nome) {
+    const m = V4.volumeMuscoli(P.D.serie, P.D.scheda, P.oggi, 8).find((x) => x.nome === nome);
+    if (!m) return '<p class="pw">Nessuna serie per «' + esc(nome) + '» nelle ultime otto settimane.</p>';
+    const da = m.sett.findIndex((x) => x.serie > 0), ws = m.sett.slice(Math.max(0, Math.min(da, 4))), w = m.sett[7], pr = m.sett[6];
+    let h = '<section class="card" aria-labelledby="pmh"><p class="kick">Volume per settimana</p><h2 id="pmh" class="pt2">' + esc(m.nome) + '</h2>';
+    h += barre({ barre: ws.map((x) => ({ x: settBreve(x.lun), y: x.vol, t: x.vol ? C.fmtInt(Math.round(x.vol)) : '' })), testo: 'Volume di ' + m.nome + ' per settimana: ' + ws.map((x) => 'dal ' + C.dayIt(x.lun) + ' ' + kgVol(x.vol)).join('; ') });
+    h += '<p class="pw">Questa settimana <strong class="n">' + kgVol(w.vol) + '</strong> in ' + w.serie + ' serie' + (pr.vol ? ' (' + segnoPct(pct(w.vol, pr.vol)) + ' sulla settimana prima, quando erano ' + kgVol(pr.vol) + ' in ' + pr.serie + ' serie)' : '') + '. La settimana in corso cresce a ogni seduta.</p>';
+    h += '<ol class="wks" aria-label="Serie settimana per settimana">' + ws.slice().reverse().map((x) => '<li><span>Dal ' + C.dayIt(x.lun) + '</span><span class="n">' + (x.serie ? x.serie + ' serie' : '–') + '</span><span class="mt">' + (x.serie ? kgVol(x.vol) : 'nessuna') + '</span></li>').join('') + '</ol></section>';
+    h += '<section aria-labelledby="pmx"><h2 id="pmx" class="lab15">Esercizi · ultime otto settimane</h2><ul class="rows">' + m.ex.map((x) => '<li><button type="button" class="orow" data-a="pex" data-v="' + esc(x.key) + '"><span class="on">' + esc(x.nome) + '<small class="mf"> · ' + esc(x.sede) + ' · ' + x.serie + ' serie</small></span><span class="om n">' + kgVol(x.vol) + '</span></button></li>').join('') + '</ul></section>';
     return h;
   }
   function progCorpo(P) {
@@ -3051,7 +3347,7 @@ const Core = (() => {
 
   function vProgressi() {
     const id = sheetId(), D = A.data[id], pv = A.ui.prog || '';
-    const titolo = { forza: 'Forza', corpo: 'Corpo', costanza: 'Costanza' }[pv] || (pv.indexOf('sed:') === 0 ? 'Seduta' : pv ? 'Esercizio' : 'Progressi');
+    const titolo = { forza: 'Forza', muscoli: 'Forza', corpo: 'Corpo', costanza: 'Costanza' }[pv] || (pv.indexOf('sed:') === 0 ? 'Seduta' : pv.indexOf('mu:') === 0 ? 'Muscolo' : pv ? 'Esercizio' : 'Progressi');
     let h = pv ? '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="pvai" data-v="' + (A.ui.progDa || '') + '" aria-label="Indietro">' + ICON.back + '</button><p class="stitle">' + titolo + '</p><span></span></header></div>' : '<header class="top"><h1 class="day">Progressi</h1></header>';
     h += '<div id="statusbox">' + statusHtml() + '</div>';
     if (!D) return h + '<p class="hint">Serve una prima lettura del foglio, con la rete.</p>';
@@ -3059,6 +3355,8 @@ const Core = (() => {
     const P = datiProg();
     if (!pv) return h + progHome(P) + (A.ses ? '<p class="hint">Il peso resta nascosto durante la seduta.</p>' : '');
     if (pv === 'forza') return h + progForza(P);
+    if (pv === 'muscoli') return h + progMuscoli(P);
+    if (pv.indexOf('mu:') === 0) return h + progMuscolo(P, pv.slice(3));
     if (pv === 'corpo') return h + progCorpo(P);
     if (pv === 'costanza') return h + progCostanza(P);
     if (pv.indexOf('sed:') === 0) return h + progSeduta(P, pv.slice(4));
@@ -3075,7 +3373,8 @@ const Core = (() => {
     if (a === 'peso') { salvaPeso(); return true; }
     if (a === 'pbfopen') { if (A.ui.peso) A.ui.peso.bfOpen = true; render(); const i = $('#pbf'); if (i) i.focus(); return true; }
     if (a === 'nopeso') { A.sel.pesoNo = today(); A.ui.peso = null; save(); render(); return true; }
-    if (a === 'pvai') { if (v === 'oggi') { A.view = 'home'; A.ui.prog = ''; A.ui.progDa = ''; render(); scrollTo(0, 0); return true; } A.ui.prog = v || ''; A.ui.progDa = /^ex:/.test(v || '') ? 'forza' : ''; render(); scrollTo(0, 0); return true; }
+    if (a === 'pvai') { if (v === 'oggi') { A.view = 'home'; A.ui.prog = ''; A.ui.progDa = ''; render(); scrollTo(0, 0); return true; } A.ui.prog = v || ''; A.ui.progDa = /^ex:/.test(v || '') ? 'forza' : /^mu:/.test(v || '') ? 'muscoli' : ''; render(); scrollTo(0, 0); return true; }
+    if (a === 'pmetr') { A.ui.pmetr = v; render(); return true; }
     /* Build 21: pesate e serie passate. */
     if (a === 'pfix') { pfixOpen(v); return true; }
     if (a === 'pfixx') { A.ui.pfix = null; render(); return true; }
@@ -3119,8 +3418,20 @@ const Core = (() => {
     if (a === 'mfixx') { A.ui.mfix = null; render(); return true; }
     if (a === 'mfixt') { if (A.ui.mfix) A.ui.mfix.pasto = v; render(); return true; }
     if (a === 'mfixok') { correggiPasto(); return true; }
-    if (a === 'dadd') { const u = A.ui.pasto, x = extra(id).alimenti.find((y) => y.id === v); if (u && x && !u.piatto.some((p) => p.id === v)) { u.piatto.push({ id: v, grammi: Math.round(x.porz || 100), a: x }); u.cerca = ''; render(); } return true; }
-    if (a === 'dq-' || a === 'dq+') { const u = A.ui.pasto, x = u && u.piatto[+v]; if (x) { x.grammi = Math.max(0, x.grammi + (a === 'dq+' ? passoG(x.grammi, true) : -passoG(x.grammi, false))); if (!x.grammi) u.piatto.splice(+v, 1); render(); } return true; }
+    if (a === 'dadd') { const u = A.ui.pasto, x = extra(id).alimenti.find((y) => y.id === v); if (u && x) { if (nelPiatto(x)) { u.cerca = ''; u.off = null; } render(); } return true; }
+    if (a === 'doffadd') { const u = A.ui.pasto, x = u && u.off && u.off.items[+v]; if (x) { const old = extra(id).alimenti.find((y) => y.id === x.id); if (nelPiatto(old || x, !old)) { u.cerca = ''; u.off = null; } render(); } return true; }
+    if (a === 'doff') { offCerca(); return true; }
+    if (a === 'dean') { offCodice(v); return true; }
+    if (a === 'pdb') { const u = A.ui.pasto; if (u) { u.db = true; render(); const i = $('#pcerca'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } } return true; }
+    if (a === 'dbx') { const u = A.ui.pasto; if (u) { u.db = false; u.cerca = ''; u.off = null; u.dbMsg = ''; render(); } return true; }
+    if (a === 'dunit') { const u = A.ui.pasto, [i, k] = String(v).split('|'), x = u && u.piatto[+i]; if (x) { const al = extra(id).alimenti.find((y) => y.id === x.id) || x.a, pp = k === 'g' ? null : (al.porzioni || [])[+k]; if (pp) { x.unit = pp; x.q = Math.max(1, Math.round(x.grammi / pp.g)); x.grammi = Math.round(x.q * pp.g); } else x.unit = null; render(); } return true; }
+    if (a === 'dq-' || a === 'dq+') {
+      const u = A.ui.pasto, x = u && u.piatto[+v]; if (!x) return true;
+      if (x.unit) { x.q = a === 'dq+' ? (x.q < 1 ? 1 : x.q + 1) : (x.q > 1 ? x.q - 1 : x.q === 1 ? 0.5 : 0); x.grammi = Math.round(x.q * x.unit.g); }
+      else x.grammi = Math.max(0, x.grammi + (a === 'dq+' ? passoG(x.grammi, true) : -passoG(x.grammi, false)));
+      if (!x.grammi) u.piatto.splice(+v, 1);
+      render(); return true;
+    }
     if (a === 'dsalva') { salvaDispensa(); return true; }
     if (a === 'pmano') { A.ui.pasto.mano = true; render(); return true; }
     if (a === 'togli') { togliPasto(v); return true; }
@@ -3153,7 +3464,7 @@ const Core = (() => {
     else if (t.id === 'pdescr' && A.ui.pasto) { A.ui.pasto.descr = t.value; const sb = $('#pstimab'), fb = $('#pfotob'); if (sb && fb && !A.ui.pasto.foto.length && !A.ui.pasto.piatto.length) { const on = !!t.value.trim(); sb.className = on ? 'cta' : 'btn2'; fb.className = on ? 'btn2' : 'cta'; } }
     else if (t.id === 'pnsol' && A.ui.pasto) A.ui.pasto.nomeSolito = t.value;
     else if (t.id === 'psol' && A.ui.pasto) { A.ui.pasto.solito = t.checked; render(); const i = $('#pnsol'); if (i) i.focus(); }
-    else if (t.id === 'pcerca' && A.ui.pasto) { A.ui.pasto.cerca = t.value; const X = extra(sheetId()), el = $('#dlist'); if (el) { const tmp = document.createElement('div'); tmp.innerHTML = dispensaHtml(A.ui.pasto, X); const nl = tmp.querySelector('#dlist'); if (nl) el.innerHTML = nl.innerHTML; } }
+    else if (t.id === 'pcerca' && A.ui.pasto) { A.ui.pasto.cerca = t.value; A.ui.pasto.dbMsg = ''; dbAggiorna(); }
     else if (t.id === 'mfd' && A.ui.mfix) A.ui.mfix.descr = t.value;
     else if (t.id === 'mfn' && A.ui.mfix) A.ui.mfix.note = t.value;
     else if ((t.id === 'mfp' || t.id === 'mfc' || t.id === 'mfg') && A.ui.mfix) A.ui.mfix[t.id.slice(2)] = t.value;
@@ -3167,7 +3478,7 @@ const Core = (() => {
   function render() {
     const D = A.data[sheetId()];
     if (D && D.scheda.lettere.length) {
-      const w = V4.settimana(D.scheda.lettere, seduteNote(sheetId()), today());
+      const w = V4.settimana(D.scheda.lettere, seduteNote(sheetId()), today(), A.sel.anticipo);
       if (D.scheda.lettere.indexOf(A.sel.lettera) < 0 || (w.fatte[A.sel.lettera] && w.daFare.length)) A.sel.lettera = w.prossima || C.nextLetter(D.scheda.lettere, seduteNote(sheetId()));
       const sedi = Object.keys(D.scheda.sedute[A.sel.lettera].sedi);
       if (sedi.indexOf(A.sel.sede) < 0) A.sel.sede = sedi.indexOf('palestra') >= 0 ? 'palestra' : sedi[0];
@@ -3197,7 +3508,16 @@ const Core = (() => {
     inputExtra(t);
     updGo();
   });
-  document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; else if ((e.target.id === 'pfoto' || e.target.id === 'pgal') && A.ui.pasto) { const fs = [...(e.target.files || [])]; e.target.value = ''; aggiungiFoto(fs); } });
+  document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; else if ((e.target.id === 'pfoto' || e.target.id === 'pgal') && A.ui.pasto) { const fs = [...(e.target.files || [])]; e.target.value = ''; aggiungiFoto(fs); } else if (e.target.id === 'pean' && A.ui.pasto) { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) scansiona(f); } });
+  /* L'elenco degli esercizi resta aperto anche quando la schermata si ridisegna. */
+  document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('exs')) A.ui.exsOpen = e.target.open; }, true);
+  /* Invio nella ricerca della banca dati: un codice a barre si cerca subito; un nome, nell'app installata, anche su Open Food Facts. */
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.target.id !== 'pcerca' || !A.ui.pasto) return;
+    e.preventDefault();
+    const q = (A.ui.pasto.cerca || '').trim();
+    if (isEan(q) && ONLINE_DB()) offCodice(q); else if (ONLINE_DB() && q.length >= 3) offCerca(); else e.target.blur();
+  });
   /* Peso: tenendo premuto − o + il numero corre; il clic che chiude la pressione lunga non aggiunge un altro passo. */
   let holdT = null, holdI = null;
   const holdStop = () => { clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null; };
@@ -3221,6 +3541,8 @@ const Core = (() => {
     if (a === 'alleno') { A.sel.alleno = today(); save(); render(); return; }
     if (a === 'ancora') { A.sel.ancora = today(); A.sel.alleno = today(); save(); render(); return; }
     if (a === 'extra') { A.sel.extra = today(); A.sel.alleno = today(); save(); render(); return; }
+    if (a === 'anticipo') { A.sel.anticipo = C.shiftDay(V4.lunedi(today()), 7); A.sel.extra = ''; A.sel.ancora = today(); A.sel.alleno = today(); A.sel.lettera = ''; save(); render(); scrollTo(0, 0); return; }
+    if (a === 'anticipox') { A.sel.anticipo = ''; A.sel.ancora = ''; A.sel.lettera = ''; save(); render(); scrollTo(0, 0); return; }
     if (a === 'reread' || a === 'prove') A.ui.menu = false;
     if (a === 'dict') { toggleDict(); return; }
     if (a === 'retry' && SOLO && window.v3Google.needsUser()) { window.v3Google.signIn(); return; }
