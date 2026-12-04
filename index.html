@@ -281,6 +281,13 @@ fieldset{border:0}
 .tot{font-size:26px}
 .kbars{position:relative;height:150px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end}
 .kb{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+button.kb{border:0;padding:0;background:transparent;color:inherit;font:inherit;border-radius:8px}
+.gnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px}
+.gnav .icon{margin:0}
+.gnav .icon:disabled{opacity:.25}
+.gnx svg{transform:scaleX(-1)}
+.gnl{flex:1;text-align:center;font-weight:700;font-size:var(--t-sm)}
+.goggi{display:block;margin:-4px auto 0}
 .kbv{width:100%;max-width:30px;border-radius:6px 6px 2px 2px;background:var(--ink)}
 .kbl{height:20px;font-size:var(--t-xs);color:var(--mut)}
 .kline{position:absolute;left:0;right:0;border-top:1.5px dashed var(--mut);pointer-events:none}
@@ -1573,7 +1580,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 26';
+  const BUILD = 'V4 · build 27';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2755,12 +2762,32 @@ const Core = (() => {
     if (A.ui.obEdit) h += '<button type="button" class="link2" data-a="obx">Lascia quelli di prima</button>';
     return h + '</section>';
   }
+  /* Build 27: il cibo dei giorni passati. «Oggi» in Cibo può diventare un altro giorno (frecce o barre della settimana):
+     lì i pasti si correggono, si tolgono e se ne aggiungono, con la data di quel giorno. Il giorno scelto vale finché si resta in Cibo. */
+  const GIORNI_IT = ['domenica', 'lunedì', 'martedì', 'mercoledì', 'giovedì', 'venerdì', 'sabato'];
+  const maiusc = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const giornoCibo = () => { const g = A.ui.ciboGiorno, o = today(); return g && /^\d{4}-\d{2}-\d{2}$/.test(g) && g < o ? g : o; };
+  /* «oggi», «ieri», «mercoledì 2/12» (corto: «mer 2/12»). */
+  function nomeGiorno(iso, corto) {
+    const o = today(); if (iso === o) return 'oggi'; if (iso === C.shiftDay(o, -1)) return 'ieri';
+    const w = GIORNI_IT[new Date(iso + 'T12:00:00').getDay()];
+    return (corto ? w.slice(0, 3) : w) + ' ' + C.dayIt(iso);
+  }
+  const diGiorno = (iso) => 'di ' + nomeGiorno(iso);
+  function giornoNav(gc, oggi) {
+    const passato = gc < oggi, prima = C.shiftDay(gc, -1), dopo = C.shiftDay(gc, 1);
+    let h = '<div class="gnav" role="group" aria-label="Giorno del cibo"><button type="button" class="icon" data-a="cgiorno" data-v="' + prima + '" aria-label="Il giorno prima, ' + esc(nomeGiorno(prima)) + '">' + ICON.back + '</button>';
+    h += '<p class="gnl"><span>' + esc(maiusc(nomeGiorno(gc))) + '</span>' + (passato ? '<small class="mt"> · ' + esc(C.dayIt(gc)) + '</small>' : '') + '</p>';
+    h += '<button type="button" class="icon gnx" data-a="cgiorno" data-v="' + dopo + '" aria-label="Il giorno dopo' + (passato ? ', ' + esc(nomeGiorno(dopo)) : '') + '"' + (passato ? '' : ' disabled') + '>' + ICON.back + '</button></div>';
+    if (passato) h += '<button type="button" class="link2 goggi" data-a="cgiorno" data-v="' + oggi + '">Torna a oggi</button>';
+    return h;
+  }
   function vCibo() {
-    const id = sheetId(), X = extra(id), ob = X.obiettivi, oggi = today(), vista = A.ui.ciboVista || 'oggi';
-    let h = '<header class="top"><h1 class="day">' + (vista === 'oggi' ? 'Cibo di oggi' : 'Cibo, la settimana') + '</h1></header><div id="statusbox">' + statusHtml() + '</div>';
-    h += seg('Vista', [{ a: 'cvista', v: 'oggi', t: 'Oggi' }, { a: 'cvista', v: 'settimana', t: 'Settimana' }], vista);
+    const id = sheetId(), X = extra(id), ob = X.obiettivi, oggi = today(), vista = A.ui.ciboVista || 'oggi', gc = giornoCibo(), passato = gc < oggi;
+    let h = '<header class="top"><h1 class="day">' + (vista === 'oggi' ? 'Cibo ' + diGiorno(gc) : 'Cibo, la settimana') + '</h1></header><div id="statusbox">' + statusHtml() + '</div>';
+    h += seg('Vista', [{ a: 'cvista', v: 'oggi', t: passato ? maiusc(nomeGiorno(gc, true)) : 'Oggi' }, { a: 'cvista', v: 'settimana', t: 'Settimana' }], vista);
     if (!A.data[id]) return h + '<p class="hint">Serve una prima lettura del foglio, con la rete.</p>';
-    return h + (vista === 'oggi' ? ciboOggi(X, ob, oggi) : ciboSettimana(X, ob, oggi));
+    return h + (vista === 'oggi' ? giornoNav(gc, oggi) + ciboOggi(X, ob, gc) : ciboSettimana(X, ob, oggi));
   }
   const ai = () => !!sample && !A.ui.aiOff;
   /* Le miniature delle foto stanno nell'archivio dell'app dentro Claude, mai nel foglio. */
@@ -2773,29 +2800,30 @@ const Core = (() => {
     for (const r of todo) A.mini[r] = null;
     Promise.all(todo.map((r) => withTimeout(db.doc(miniKey(r)).get(), 10000).then((sn) => { const d = sn && sn.exists ? sn.data() : null; if (d && typeof d.img === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.img)) A.mini[r] = d.img; }).catch(() => {}))).then(() => { if (A.view === 'cibo') render(); });
   }
-  function ciboOggi(X, ob, oggi) {
+  function ciboOggi(X, ob, giorno) {
     let h = '';
-    const g = PP.giorniCibo(X.macro, oggi, 1)[0], sol = V4.soliti(X.macro, oggi, 6), ieri = comeIeri(X, oggi);
+    const oggi = today(), passato = giorno < oggi, dg = diGiorno(giorno);
+    const g = PP.giorniCibo(X.macro, giorno, 1)[0], sol = V4.soliti(X.macro, oggi, 6), ieri = passato ? null : comeIeri(X, oggi);
     if (!ob || A.ui.obEdit) h += obiettiviCard(X, ob ? 'Cambia gli obiettivi' : 'Obiettivi da fissare');
     if (ob) {
-      const tk = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), resto = ob.proteine - g.p, vie = ieri ? [] : V4.chiudi(sol, resto);
+      const tk = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), resto = ob.proteine - g.p, vie = ieri || passato ? [] : V4.chiudi(sol, resto);
       A.ui.vie = vie;
       /* Build 23: in grande le proteine mangiate (lo stesso numero dei pasti qui sotto), su quelle dell'obiettivo. Quelle che mancano, piccole. */
-      h += '<section class="card mac" aria-labelledby="prh"><div><p class="kick">Proteine di oggi</p><h2 id="prh" class="sub"><span class="big n">' + Math.round(g.p) + '</span> <span class="mut">g su ' + ob.proteine + '</span>' + (resto > 0.5 ? '' : ' <span class="state ok">A posto</span>') + '</h2></div>';
+      h += '<section class="card mac" aria-labelledby="prh"><div><p class="kick">Proteine ' + dg + '</p><h2 id="prh" class="sub"><span class="big n">' + Math.round(g.p) + '</span> <span class="mut">g su ' + ob.proteine + '</span>' + (resto > 0.5 ? '' : ' <span class="state ok">A posto</span>') + '</h2></div>';
       h += '<div class="bar" role="img" aria-label="' + Math.round(g.p) + ' grammi di proteine su ' + ob.proteine + '"><i style="width:' + Math.min(100, Math.round((g.p / ob.proteine) * 100)) + '%"></i></div>';
-      if (resto > 0.5) h += '<p class="pw" id="prresto">Ne mancano <span class="n">' + Math.round(resto) + '</span> g.</p>';
+      if (resto > 0.5) h += '<p class="pw" id="prresto">' + (passato ? 'Ne sono mancati' : 'Ne mancano') + ' <span class="n">' + Math.round(resto) + '</span> g.</p>';
       if (vie.length) h += '<p class="lab15">Per chiuderle, dai tuoi soliti</p><div class="vie">' + vie.map((v, i) => '<button type="button" class="via" data-a="chiudi" data-v="' + i + '"><span>' + esc(v.pasti.map((x) => corto(x.descr)).join(' + ')) + '</span><span class="n">' + v.p + ' g</span></button>').join('') + '</div>';
       h += '<div class="minis">' + [['Carboidrati', g.c, ob.carboidrati], ['Grassi', g.g, ob.grassi], ['kcal', g.kcal, tk]].map((x) => '<p><span class="mt">' + x[0] + '</span><span><span class="n">' + C.fmtInt(x[1]) + '</span><span class="mt"> / ' + C.fmtInt(x[2]) + '</span></span></p>').join('') + '</div></section>';
-    } else if (g.pasti) h += '<p class="pw">Oggi: P ' + Math.round(g.p) + ' · C ' + Math.round(g.c) + ' · G ' + Math.round(g.g) + ' · ' + C.fmtInt(g.kcal) + ' kcal</p>';
-    const oggiP = X.macro.filter((m) => m.data === oggi);
+    } else if (g.pasti) h += '<p class="pw">' + maiusc(nomeGiorno(giorno)) + ': P ' + Math.round(g.p) + ' · C ' + Math.round(g.c) + ' · G ' + Math.round(g.g) + ' · ' + C.fmtInt(g.kcal) + ' kcal</p>';
+    const oggiP = X.macro.filter((m) => m.data === giorno);
     if (ieri) h += ieriCard(ieri);
     if (db) caricaMini(oggiP.filter((m) => /foto/i.test(m.fonte || '')).map((m) => m.id).filter(Boolean));
-    h += '<section aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti di oggi' + (oggiP.length ? ' · tocca per correggere' : '') + '</h2>' + (oggiP.length ? '<ul class="meals">' + oggiP.map((x) => { const im = A.mini && A.mini[x.id]; return '<li><button type="button" class="mrow" data-a="mcorreggi" data-v="' + esc(x.id) + '"' + (x.id ? '' : ' disabled') + '>' + (im ? '<img class="mthumb" alt="" src="' + esc(im) + '">' : '') + '<span class="mi"><span class="mn">' + esc(x.pasto || 'Pasto') + ' · ' + esc(corto(x.descr)) + '</span><span class="mm n">P ' + Math.round(x.p) + ' · C ' + Math.round(x.c) + ' · G ' + Math.round(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></span></button></li>'; }).join('') + '</ul>' : '<p class="pw">Nessun pasto segnato.</p>') + '</section>';
+    h += '<section aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti ' + dg + (oggiP.length ? ' · tocca per correggere' : '') + '</h2>' + (oggiP.length ? '<ul class="meals">' + oggiP.map((x) => { const im = A.mini && A.mini[x.id]; return '<li><button type="button" class="mrow" data-a="mcorreggi" data-v="' + esc(x.id) + '"' + (x.id ? '' : ' disabled') + '>' + (im ? '<img class="mthumb" alt="" src="' + esc(im) + '">' : '') + '<span class="mi"><span class="mn">' + esc(x.pasto || 'Pasto') + ' · ' + esc(corto(x.descr)) + '</span><span class="mm n">P ' + Math.round(x.p) + ' · C ' + Math.round(x.c) + ' · G ' + Math.round(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></span></button></li>'; }).join('') + '</ul>' : '<p class="pw">Nessun pasto segnato.</p>') + '</section>';
     /* I soliti di quest'ora prima degli altri: a colazione le colazioni. */
-    const ora = pastoOra(), ord = sol.map((x, i) => ({ x, i })).sort((a, b) => ((b.x.pasto === ora) - (a.x.pasto === ora)) || a.i - b.i);
-    if (sol.length) h += '<section aria-labelledby="sth2"><h2 id="sth2" class="lab15">I tuoi soliti, un tocco' + (ord[0].x.pasto === ora ? ' · prima quelli di ' + ora.toLowerCase() : '') + '</h2><div class="chips">' + ord.map((o) => '<button type="button" class="chip" data-a="solito" data-v="' + o.i + '"><span>' + esc(corto(o.x.descr)) + '</span><small class="n">P ' + Math.round(o.x.p) + '</small></button>').join('') + '</div></section>';
-    h += '<button type="button" class="' + (!ob || A.ui.obEdit || ieri ? 'btn2' : 'cta') + '" data-a="nuovopasto">' + (ai() ? 'Fotografa o racconta un pasto' : 'Aggiungi un pasto') + '</button>';
-    if (ob && !A.ui.obEdit) h += '<button type="button" class="link2" data-a="obedit">Cambia gli obiettivi</button>';
+    const ora = passato ? '' : pastoOra(), ord = sol.map((x, i) => ({ x, i })).sort((a, b) => ((b.x.pasto === ora) - (a.x.pasto === ora)) || a.i - b.i);
+    if (sol.length) h += '<section aria-labelledby="sth2"><h2 id="sth2" class="lab15">' + (passato ? 'I tuoi soliti, un tocco · vanno ' + (nomeGiorno(giorno) === 'ieri' ? 'su ieri' : 'sul ' + C.dayIt(giorno)) : 'I tuoi soliti, un tocco') + (ora && ord[0].x.pasto === ora ? ' · prima quelli di ' + ora.toLowerCase() : '') + '</h2><div class="chips">' + ord.map((o) => '<button type="button" class="chip" data-a="solito" data-v="' + o.i + '"><span>' + esc(corto(o.x.descr)) + '</span><small class="n">P ' + Math.round(o.x.p) + '</small></button>').join('') + '</div></section>';
+    h += '<button type="button" class="' + (!ob || A.ui.obEdit || ieri ? 'btn2' : 'cta') + '" data-a="nuovopasto">' + (passato ? 'Aggiungi un pasto ' + dg : ai() ? 'Fotografa o racconta un pasto' : 'Aggiungi un pasto') + '</button>';
+    if (ob && !A.ui.obEdit && !passato) h += '<button type="button" class="link2" data-a="obedit">Cambia gli obiettivi</button>';
     return h + correggiSheet(X);
   }
   /* Come ieri: i pasti di ieri dello stesso momento della giornata (colazione, pranzo, spuntino, cena), se oggi non ci sono ancora. */
@@ -2824,8 +2852,8 @@ const Core = (() => {
     const mc = mediaCibo(X), gg = mc.giorni, tp = ob ? ob.proteine : 0;
     const max = Math.max(tp, 1, ...gg.map((d) => d.p)) * 1.12, H = 120;
     let h = '<section class="card" aria-labelledby="wk"><h2 id="wk" class="lab0">Proteine dai pasti segnati, sette giorni fino a ieri</h2>';
-    h += '<div class="kbars" role="img" aria-label="' + esc(gg.map((d) => C.dayIt(d.data) + ': ' + (d.pasti ? Math.round(d.p) + ' g di proteine' : 'niente segnato')).join('; ')) + '">' + gg.map((d) => '<div class="kb"><span class="kbn n">' + (d.pasti ? Math.round(d.p) : '') + '</span><span class="kbv' + (tp && d.p < tp * 0.9 ? ' sotto' : '') + '" style="height:' + Math.max(d.pasti ? 3 : 0, Math.round((d.p / max) * H)) + 'px"></span><span class="kbl">' + giornoBreve(d.data) + '</span></div>').join('') + (tp ? '<span class="kline" style="bottom:' + (24 + Math.round((tp / max) * H)) + 'px"></span>' : '') + '</div>';
-    if (tp) h += '<p class="pw">La linea è l’obiettivo: ' + tp + ' g al giorno. Le barre chiare sono i giorni sotto il 90%.</p>';
+    h += '<div class="kbars" role="group" aria-label="Proteine per giorno: tocca un giorno per vederne i pasti">' + gg.map((d) => '<button type="button" class="kb" data-a="cgiorno" data-v="' + d.data + '" aria-label="' + esc(maiusc(nomeGiorno(d.data)) + ': ' + (d.pasti ? Math.round(d.p) + ' g di proteine' : 'niente segnato') + '. Apri i pasti') + '"><span class="kbn n">' + (d.pasti ? Math.round(d.p) : '') + '</span><span class="kbv' + (tp && d.p < tp * 0.9 ? ' sotto' : '') + '" style="height:' + Math.max(d.pasti ? 3 : 0, Math.round((d.p / max) * H)) + 'px"></span><span class="kbl">' + giornoBreve(d.data) + '</span></button>').join('') + (tp ? '<span class="kline" style="bottom:' + (24 + Math.round((tp / max) * H)) + 'px"></span>' : '') + '</div>';
+    h += '<p class="pw">' + (tp ? 'La linea è l’obiettivo: ' + tp + ' g al giorno. Le barre chiare sono i giorni sotto il 90%. ' : '') + 'Tocca un giorno per vederne i pasti e correggerli.</p>';
     if (mc.segnati) h += '<p class="pw">Media di ' + (mc.segnati === 1 ? 'un giorno segnato' : mc.segnati + ' giorni segnati') + ' su 7: <strong>P ' + Math.round(mc.p) + ' g' + (ob ? ' su ' + ob.proteine : '') + '</strong> · C ' + Math.round(mc.c) + ' · G ' + Math.round(mc.g) + ' · ' + C.fmtInt(mc.kcal) + ' kcal' + (ob ? ' su ' + C.fmtInt(ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi)) : '') + '. Oggi non conta finché non è finito.</p>';
     else h += '<p class="pw">Nessun pasto segnato nei sette giorni fino a ieri.</p>';
     h += '</section>';
@@ -2974,7 +3002,8 @@ const Core = (() => {
   }
   function vPasto() {
     const u = A.ui.pasto, X = extra(sheetId()), conAI = ai();
-    let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="tab" data-v="cibo" aria-label="Torna al cibo">' + ICON.back + '</button><p class="stitle">' + (A.ui.cosa ? 'Cosa mangi?' : 'Nuovo pasto') + '</p><span></span></header><div id="statusbox">' + statusHtml() + '</div></div>';
+    let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="tab" data-v="cibo" aria-label="Torna al cibo">' + ICON.back + '</button><p class="stitle">' + (u.giorno ? 'Pasto ' + esc(diGiorno(u.giorno)) : A.ui.cosa ? 'Cosa mangi?' : 'Nuovo pasto') + '</p><span></span></header><div id="statusbox">' + statusHtml() + '</div></div>';
+    if (u.giorno) h += '<p class="coach gpast">Lo segno ' + esc(nomeGiorno(u.giorno) === 'ieri' ? 'su ieri, ' + GIORNI_IT[new Date(u.giorno + 'T12:00:00').getDay()] + ' ' + C.dayIt(u.giorno) : 'su ' + nomeGiorno(u.giorno)) + ', non su oggi.</p>';
     h += seg('Pasto', ['Colazione', 'Pranzo', 'Cena', 'Spuntino'].map((t) => ({ a: 'ptipo', v: t, t })), u.pasto, 'four');
     if (u.stima) {
       const s = u.stima, t = totStima(s);
@@ -3026,9 +3055,10 @@ const Core = (() => {
     }
     return h;
   }
+  /* m.data: il giorno del pasto (build 27, anche un giorno passato); senza, oggi. */
   function addPasto(m) {
-    const now = new Date(), rid = 'pasto/' + C.isoDay(now) + '-' + C.pad2(now.getHours()) + C.pad2(now.getMinutes()) + C.pad2(now.getSeconds()) + '-' + rnd4();
-    C.enqueue(A.queue, { sheet: sheetId(), tab: 'Macro', id: rid, op: 'new', row: C.macroRow(Object.assign({ data: C.isoDay(now), id: rid }, m)), t: Date.now() });
+    const now = new Date(), d = m.data && /^\d{4}-\d{2}-\d{2}$/.test(m.data) && m.data <= C.isoDay(now) ? m.data : C.isoDay(now), rid = 'pasto/' + d + '-' + C.pad2(now.getHours()) + C.pad2(now.getMinutes()) + C.pad2(now.getSeconds()) + '-' + rnd4();
+    C.enqueue(A.queue, { sheet: sheetId(), tab: 'Macro', id: rid, op: 'new', row: C.macroRow(Object.assign({}, m, { data: d, id: rid })), t: Date.now() });
     save(); autoKick();
     return rid;
   }
@@ -3071,7 +3101,7 @@ const Core = (() => {
     if (!(p > 0 || c > 0 || g > 0) || p < 0 || c < 0 || g < 0) { u.errM = 'Scrivi almeno una delle tre macro, in grammi.'; render(); return; }
     if ((u.gr || '').trim() && !(gr > 0 && gr <= 5000)) { u.errM = 'Controlla i grammi: un numero, per esempio 60.'; render(); return; }
     const v = V4.daMano({ nome: n, marca: u.marca, gr: u.gr, p, c, g }), X = extra(sheetId());
-    addPasto({ pasto: u.pasto, descr: v.nome + (gr > 0 ? ' ' + Math.round(gr) + ' g' : ''), p, c, g, fonte: 'a mano', note: (u.descr || '').replace(/\s+/g, ' ').trim().slice(0, 600) });
+    addPasto({ data: u.giorno, pasto: u.pasto, descr: v.nome + (gr > 0 ? ' ' + Math.round(gr) + ' g' : ''), p, c, g, fonte: 'a mano', note: (u.descr || '').replace(/\s+/g, ' ').trim().slice(0, 600) });
     inDispensa(X, v, gr > 0 ? 'a mano' : 'a mano · per porzione');
     save(); autoKick();
     chiudiPasto();
@@ -3081,7 +3111,7 @@ const Core = (() => {
     const u = A.ui.pasto, X = extra(sheetId()), voci = u.piatto.filter((x) => x.grammi > 0).map((x) => Object.assign({}, X.alimenti.find((a) => a.id === x.id) || x.a, { grammi: x.grammi, qta: qtaTxt(x) }));
     if (!voci.length) return;
     const t = voci.reduce((a, v) => { const m = V4.macroDi(v, v.grammi); return { p: a.p + m.p, c: a.c + m.c, g: a.g + m.g }; }, { p: 0, c: 0, g: 0 });
-    addPasto({ pasto: u.pasto, descr: voci.map((v) => v.nome + ' ' + v.grammi + ' g' + (v.qta ? ' (' + v.qta + ')' : '')).join(', '), p: t.p, c: t.c, g: t.g, fonte: voci.some((v) => /open food facts/i.test(v.fonte || '')) ? 'dispensa · Open Food Facts' : 'dispensa' });
+    addPasto({ data: u.giorno, pasto: u.pasto, descr: voci.map((v) => v.nome + ' ' + v.grammi + ' g' + (v.qta ? ' (' + v.qta + ')' : '')).join(', '), p: t.p, c: t.c, g: t.g, fonte: voci.some((v) => /open food facts/i.test(v.fonte || '')) ? 'dispensa · Open Food Facts' : 'dispensa' });
     for (const v of voci) inDispensa(X, v, v.fonte || 'dispensa');
     save(); autoKick(); chiudiPasto();
   }
@@ -3089,11 +3119,11 @@ const Core = (() => {
     const u = A.ui.pasto, s = u.stima, t = totStima(s), voci = s.voci.filter((v) => v.grammi > 0), X = extra(sheetId());
     if (!voci.length) return;
     const nome = (u.solito && (u.nomeSolito || '').trim()) || ((u.descr || '').trim() && !s.titolo ? u.descr.trim() : s.titolo || 'Pasto');
-    const rid = addPasto({ pasto: u.pasto, descr: nome + ': ' + voci.map((v) => v.nome + ' ' + v.grammi + ' g').join(', '), p: t.p, c: t.c, g: t.g, fonte: s.fonte + (u.solito ? ' · salvato come solito' : ''), note: (u.descr || '').replace(/\s+/g, ' ').trim().slice(0, 600) });
+    const rid = addPasto({ data: u.giorno, pasto: u.pasto, descr: nome + ': ' + voci.map((v) => v.nome + ' ' + v.grammi + ' g').join(', '), p: t.p, c: t.c, g: t.g, fonte: s.fonte + (u.solito ? ' · salvato come solito' : ''), note: (u.descr || '').replace(/\s+/g, ' ').trim().slice(0, 600) });
     for (const v of voci) inDispensa(X, v, v.src === 'etichetta' ? 'etichetta (foto)' : s.fonte);
     save(); autoKick();
     const minis = u.foto.map((f) => f.mini).filter(Boolean);
-    if (minis.length && db) { A.mini = A.mini || {}; A.mini[rid] = minis[0]; withTimeout(db.doc(miniKey(rid)).set({ img: minis[0], imgs: minis, data: today() }), 15000).catch(() => { A.ui.miniErr = true; delete A.mini[rid]; }); }
+    if (minis.length && db) { A.mini = A.mini || {}; A.mini[rid] = minis[0]; withTimeout(db.doc(miniKey(rid)).set({ img: minis[0], imgs: minis, data: u.giorno || today() }), 15000).catch(() => { A.ui.miniErr = true; delete A.mini[rid]; }); }
     chiudiPasto();
   }
   /* Build 26: ogni foto si riduce subito, appena scelta. Il file della fotocamera (12 MP, 4–8 MB, circa 50 MB una volta aperto)
@@ -3142,7 +3172,7 @@ const Core = (() => {
   const BOZZA = LS + '-bozza-pasto', BOZZA_ORE = 6;
   function salvaBozza(cam) {
     const u = A.ui.pasto; if (!u) return;
-    const b = { t: Date.now(), cam: cam ? Date.now() : (u.camT || 0), pasto: u.pasto, descr: u.descr || '', foto: u.foto.map((f) => ({ full: f.full, mini: f.mini })) };
+    const b = { t: Date.now(), cam: cam ? Date.now() : (u.camT || 0), pasto: u.pasto, giorno: u.giorno || '', descr: u.descr || '', foto: u.foto.map((f) => ({ full: f.full, mini: f.mini })) };
     if (cam) u.camT = b.cam;
     try { localStorage.setItem(BOZZA, JSON.stringify(b)); return; } catch (e) { /* troppo grande: si tiene senza le foto intere */ }
     try { b.foto = b.foto.map((f) => ({ mini: f.mini })); localStorage.setItem(BOZZA, JSON.stringify(b)); } catch (e) { /* il telefono non lascia scrivere: si va avanti senza bozza */ }
@@ -3577,8 +3607,9 @@ const Core = (() => {
   /* ---------- gesti di cibo, peso e progressi ---------- */
   function gestoExtra(a, v, b) {
     const id = sheetId();
-    if (a === 'tab') { A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; if (v === 'progressi' && A.view === 'progressi') A.ui.prog = ''; A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
+    if (a === 'tab') { A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; if (v === 'progressi' && A.view === 'progressi') A.ui.prog = ''; A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; if ((v === 'cibo' || v === 'settimana') && A.view !== 'pasto') A.ui.ciboGiorno = ''; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
     if (a === 'cvista') { A.ui.ciboVista = v; render(); return true; }
+    if (a === 'cgiorno') { const o = today(); A.ui.ciboGiorno = /^\d{4}-\d{2}-\d{2}$/.test(v) && v < o ? v : ''; A.ui.ciboVista = 'oggi'; A.ui.mfix = null; A.ui.vie = []; render(); scrollTo(0, 0); return true; }
     /* Build 25: il riassunto della seduta, dalle tessere della settimana. */
     if (a === 'ante') { anteOpen(v, b.dataset.m || 'vista'); return true; }
     if (a === 'antex') { A.ui.ante = null; render(); return true; }
@@ -3629,7 +3660,7 @@ const Core = (() => {
       A.sel.revNo = today(); save(); render(); return true;
     }
     if (a === 'revno') { A.sel.revNo = today(); save(); render(); return true; }
-    if (a === 'solito') { const x = V4.soliti(extra(id).macro, today(), 6)[+v]; if (x) { addPasto({ pasto: pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
+    if (a === 'solito') { const x = V4.soliti(extra(id).macro, today(), 6)[+v], gc = giornoCibo(), pas = gc < today(); if (x) { addPasto({ data: gc, pasto: pas ? x.pasto || 'Spuntino' : pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
     if (a === 'comeieri') { const w = comeIeri(extra(id), today()); if (w) { for (const x of w.pasti) addPasto({ pasto: w.pasto, descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'come ieri' }); vibra('serie'); render(); } return true; }
     if (a === 'chiudi') { const w = (A.ui.vie || [])[+v]; if (w) { for (const x of w.pasti) addPasto({ pasto: pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
     if (a === 'mcorreggi') { const x = extra(id).macro.find((m) => m.id === v); if (x) { A.ui.mfix = { id: x.id, pasto: x.pasto || pastoOra(), descr: x.descr, note: x.note || '', p: C.fmtKg(Math.round(x.p * 10) / 10), c: C.fmtKg(Math.round(x.c * 10) / 10), g: C.fmtKg(Math.round(x.g * 10) / 10), err: '' }; render(); } return true; }
@@ -3653,7 +3684,7 @@ const Core = (() => {
     if (a === 'dsalva') { salvaDispensa(); return true; }
     if (a === 'pmano') { A.ui.pasto.mano = true; render(); return true; }
     if (a === 'togli') { togliPasto(v); return true; }
-    if (a === 'nuovopasto') { A.ui.pasto = nuovoPasto(); A.ui.cosa = false; A.view = 'pasto'; render(); scrollTo(0, 0); return true; }
+    if (a === 'nuovopasto') { A.ui.pasto = nuovoPasto(); if (A.view === 'cibo' && giornoCibo() < today()) A.ui.pasto.giorno = giornoCibo(); A.ui.cosa = false; A.view = 'pasto'; render(); scrollTo(0, 0); return true; }
     if (a === 'ptipo') { A.ui.pasto.pasto = v; salvaBozza(false); render(); return true; }
     if (a === 'foto') { const i = $('#pfoto'); if (i) { if (A.ui.pasto) salvaBozza(true); i.click(); } return true; }
     if (a === 'stima') { stima(); return true; }
@@ -3884,7 +3915,7 @@ const Core = (() => {
     if (!A.ses) {
       const b = leggiBozza();
       if (b && (b.foto.length || b.descr.trim() || b.cam)) {
-        const u = nuovoPasto(); u.pasto = b.pasto || u.pasto; u.descr = b.descr || ''; u.foto = b.foto.filter((f) => f && f.full && f.mini);
+        const u = nuovoPasto(); u.pasto = b.pasto || u.pasto; u.descr = b.descr || ''; if (b.giorno && /^\d{4}-\d{2}-\d{2}$/.test(b.giorno) && b.giorno < today()) u.giorno = b.giorno; u.foto = b.foto.filter((f) => f && f.full && f.mini);
         const persa = b.cam && Date.now() - b.cam < 30 * 60000;
         if (persa) { u.camPersa = true; u.err = MSG_CAM; }
         else if (u.foto.length < b.foto.length) u.err = 'Il pasto lasciato a metà è qui, ma ' + (b.foto.length - u.foto.length === 1 ? 'una foto va riaggiunta' : (b.foto.length - u.foto.length) + ' foto vanno riaggiunte') + ': il telefono non aveva spazio per salvarle.';
