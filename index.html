@@ -393,6 +393,13 @@ fieldset{border:0}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;border:0;background:transparent;text-align:left}
 .mthumb{flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover}
 .foto{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:var(--r-l)}
+/* build 22 · più foto per pasto: una striscia di miniature, ognuna con la sua × da 44 px */
+.fotos{display:flex;gap:8px;margin:0;padding:0;list-style:none;overflow-x:auto}
+.fotos li{position:relative;flex:none}
+.fotos img{display:block;width:96px;height:96px;border-radius:12px;object-fit:cover}
+.fotos .fx{position:absolute;top:-6px;right:-6px;display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border:0;background:transparent;color:var(--ink)}
+.fotos .fx svg{width:26px;height:26px;padding:4px;border-radius:999px;background:var(--bg);box-shadow:0 0 0 1.5px var(--edge)}
+.sic.s-sicura{border-color:var(--edge);color:var(--ink)}
 .sic{display:inline-block;margin-left:4px;padding:0 7px;border-radius:999px;border:1px solid var(--line);font-size:var(--t-xs);font-weight:600;color:var(--mut)}
 .sic.s-incerta{border-style:dashed;border-color:var(--ink);color:var(--ink)}
 .cerca{width:100%;min-height:48px;padding:0 14px;border-radius:var(--r);border:1.5px solid var(--edge);background:var(--surf);color:var(--ink);font-size:var(--t-md)}
@@ -421,6 +428,7 @@ label.cta{cursor:pointer}
 @media (max-height:700px){.ans{padding:10px 14px}.ansb{font-size:20px}.ansb .n{font-size:26px}.wk4{height:28px}}
 
 /* build 21 · correggere pesate e serie passate: ogni serie è un tasto da 44 px */
+/* build 22 · pasto con più foto e note */
 .pline{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);padding:8px 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--surf);color:var(--ink);font-size:var(--t-sm);text-align:left}
 .pline .n{font-size:22px;font-weight:700}
 .pline u{text-underline-offset:3px;font-weight:600}
@@ -926,7 +934,7 @@ const Core = (() => {
 
   /* ---------- Cibo, peso, obiettivi e misure (fase 2) ----------
      Stesse regole delle serie: ogni riga ha un «ID riga» in fondo, così la coda non crea doppioni e una correzione riscrive la stessa riga. */
-  C.TABS.Macro = { cols: ['Data', 'Pasto', 'Descrizione', 'Proteine (g)', 'Carboidrati (g)', 'Grassi (g)', 'kcal', 'Fonte', 'ID riga'], key: 8, last: 'I' };
+  C.TABS.Macro = { cols: ['Data', 'Pasto', 'Descrizione', 'Proteine (g)', 'Carboidrati (g)', 'Grassi (g)', 'kcal', 'Fonte', 'ID riga', 'Note'], key: 8, last: 'J' };
   C.TABS.Peso = { cols: ['Data', 'Peso (kg)', 'Massa grassa (%)', 'Nota', 'ID riga'], key: 4, last: 'E' };
   C.TABS.Obiettivi = { cols: ['Dal', 'Proteine', 'Carboidrati', 'Grassi', 'kcal', 'Nota', 'ID riga'], key: 6, last: 'G' };
   C.TABS.Misure = { cols: ['Data', 'Vita', 'Petto', 'Braccio', 'Coscia', 'Foto (link Drive)', 'Nota', 'ID riga'], key: 7, last: 'H' };
@@ -943,7 +951,7 @@ const Core = (() => {
       const annullato = /^annullat/i.test(descr) && p == null && c == null && g == null;
       if (annullato) continue;
       const k = C.num(r.get('kcal'));
-      rows.push({ row: r.row, data: C.isoDate(r.get('Data')), pasto: r.get('Pasto'), descr, p: p || 0, c: c || 0, g: g || 0, kcal: k != null ? k : C.kcal(p, c, g), fonte: r.get('Fonte'), id: r.get('ID riga') });
+      rows.push({ row: r.row, data: C.isoDate(r.get('Data')), pasto: r.get('Pasto'), descr, p: p || 0, c: c || 0, g: g || 0, kcal: k != null ? k : C.kcal(p, c, g), fonte: r.get('Fonte'), id: r.get('ID riga'), note: r.get('Note') });
     }
     return rows;
   };
@@ -959,7 +967,7 @@ const Core = (() => {
     return rows.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : a.row - b.row));
   };
   const n1 = (v) => (v == null || v === '' ? '' : Math.round(v * 10) / 10);
-  C.macroRow = (m) => [m.data, C.txt(m.pasto), C.txt(m.descr), m.void ? '' : n1(m.p), m.void ? '' : n1(m.c), m.void ? '' : n1(m.g), m.void ? '' : C.kcal(m.p, m.c, m.g), C.txt(m.fonte || ''), C.txt(m.id)];
+  C.macroRow = (m) => [m.data, C.txt(m.pasto), C.txt(m.descr), m.void ? '' : n1(m.p), m.void ? '' : n1(m.c), m.void ? '' : n1(m.g), m.void ? '' : C.kcal(m.p, m.c, m.g), C.txt(m.fonte || ''), C.txt(m.id), C.txt(m.note || '')];
   C.pesoRow = (x) => [x.data, n1(x.kg), n1(x.bf), C.txt(x.nota || ''), C.txt(x.id)];
   C.obiettiviRow = (o) => [o.dal, o.p, o.c, o.g, C.kcal(o.p, o.c, o.g), C.txt(o.nota || ''), C.txt(o.id)];
   C.misureRow = (m) => [m.data, n1(m.vita), n1(m.petto), n1(m.braccio), n1(m.coscia), '', C.txt(m.nota || ''), C.txt(m.id)];
@@ -1435,7 +1443,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 21';
+  const BUILD = 'V4 · build 22';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1632,7 +1640,7 @@ const Core = (() => {
       /* Schede facoltative: se mancano nel foglio, l'app va avanti senza. */
       const opt = async (r) => { try { return await getValues(id, r); } catch (e) { if (C.classify(normErr(e)).kind !== 'error') throw e; return []; } };
       v.Obiettivi = await opt('Obiettivi!A:G');
-      const ex = await Promise.all([opt('Macro!A:I'), opt('Peso!A:E'), opt('Misure!A:H'), opt('Alimenti!A:H')]);
+      const ex = await Promise.all([opt('Macro!A:J'), opt('Peso!A:E'), opt('Misure!A:H'), opt('Alimenti!A:H')]);
       v.Macro = ex[0]; v.Peso = ex[1]; v.Misure = ex[2]; v.Alimenti = ex[3];
       const prev = A.cache[id], iS = C.inspect('Serie', { start: 1, rows: v.Serie }), iD = C.inspect('Sedute', { start: 1, rows: v.Sedute });
       A.known[id + '|Serie'] = iS.lastRow; A.known[id + '|Sedute'] = iD.lastRow;
@@ -2565,6 +2573,7 @@ const Core = (() => {
     let h = '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="mfh"><div class="exh"><h2 id="mfh">Correggi il pasto</h2><button type="button" class="icon" data-a="mfixx" aria-label="Chiudi">' + ICON.x + '</button></div>';
     h += seg('Pasto', ['Colazione', 'Pranzo', 'Cena', 'Spuntino'].map((t) => ({ a: 'mfixt', v: t, t })), f.pasto, 'four');
     h += '<label class="fld" for="mfd">Cosa hai mangiato<textarea id="mfd" rows="2">' + esc(f.descr) + '</textarea></label>';
+    h += '<label class="fld" for="mfn">Note<textarea id="mfn" rows="2" placeholder="Grammi, marca, cottura">' + esc(f.note || '') + '</textarea></label>';
     h += '<div class="mgrid">' + [['mfp', 'Proteine', f.p], ['mfc', 'Carboidrati', f.c], ['mfg', 'Grassi', f.g]].map((x) => '<label class="mfld" for="' + x[0] + '"><span>' + x[1] + '</span><input id="' + x[0] + '" class="n" inputmode="decimal" autocomplete="off" value="' + esc(x[2]) + '"></label>').join('') + '</div>';
     if (f.err) h += '<p class="coach">' + esc(f.err) + '</p>';
     h += '<button type="button" class="cta" data-a="mfixok">Aggiorna il pasto</button><button type="button" class="link2" data-a="togli" data-v="' + esc(f.id) + '">Togli il pasto</button></section></div>';
@@ -2594,7 +2603,11 @@ const Core = (() => {
   const macroVoce = (v) => ({ p: Math.round((v.grammi * v.p100) / 100), c: Math.round((v.grammi * v.c100) / 100), g: Math.round((v.grammi * v.g100) / 100) });
   const totStima = (s) => { const t = s.voci.reduce((a, v) => { const m = macroVoce(v); return { p: a.p + m.p, c: a.c + m.c, g: a.g + m.g }; }, { p: 0, c: 0, g: 0 }); t.kcal = C.kcal(t.p, t.c, t.g); return t; };
   const kcalTxt = (u) => { const p = C.num(u.pp) || 0, c = C.num(u.pc) || 0, g = C.num(u.pg) || 0; return p || c || g ? 'Circa ' + C.fmtInt(C.kcal(p, c, g)) + ' kcal.' : 'Le calorie le calcolo io dalle macro.'; };
-  const nuovoPasto = () => ({ pasto: pastoOra(), descr: '', pp: '', pc: '', pg: '', stima: null, busy: false, err: '', errM: '', piatto: [], cerca: '', mano: false, foto: null, solito: false, nomeSolito: '' });
+  const nuovoPasto = () => ({ pasto: pastoOra(), descr: '', pp: '', pc: '', pg: '', stima: null, busy: false, err: '', errM: '', piatto: [], cerca: '', mano: false, foto: [], solito: false, nomeSolito: '' });
+  /* Build 22: più foto per pasto (piatto, etichetta, confezione) e le note con i grammi. Una sola stima, a richiesta. */
+  const maxFoto = () => Math.max(1, Math.min(4, A.ui.aiMax || 4));
+  const fotoStrip = (u, conX) => (u.foto.length ? '<ul class="fotos" aria-label="Foto del pasto">' + u.foto.map((f, i) => '<li><img alt="Foto ' + (i + 1) + ' del pasto" src="' + esc(f.mini || '') + '">' + (conX ? '<button type="button" class="fx" data-a="pfotox" data-v="' + i + '" aria-label="Togli la foto ' + (i + 1) + '">' + ICON.x + '</button>' : '') + '</li>').join('') + '</ul>' : '');
+  const tagVoce = (v) => (v.src === 'etichetta' ? '<span class="sic s-sicura">etichetta</span>' : v.src === 'dispensa' ? '<span class="sic s-sicura">dispensa</span>' : '<span class="sic s-' + v.sic + '">' + v.sic + '</span>');
   const passoG = (g, su) => (g > 50 || (su && g >= 50) ? 10 : 5);
   /* Il piatto composto dalla dispensa: alimenti e grammi, niente numeri da scrivere. */
   function piattoHtml(u, X) {
@@ -2617,26 +2630,32 @@ const Core = (() => {
     const u = A.ui.pasto, X = extra(sheetId()), conAI = ai();
     let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="tab" data-v="cibo" aria-label="Torna al cibo">' + ICON.back + '</button><p class="stitle">' + (A.ui.cosa ? 'Cosa mangi?' : 'Nuovo pasto') + '</p><span></span></header><div id="statusbox">' + statusHtml() + '</div></div>';
     h += seg('Pasto', ['Colazione', 'Pranzo', 'Cena', 'Spuntino'].map((t) => ({ a: 'ptipo', v: t, t })), u.pasto, 'four');
-    if (u.foto) h += '<img class="foto" alt="La foto del pasto" src="' + esc(u.foto) + '">';
     if (u.stima) {
       const s = u.stima, t = totStima(s);
+      h += fotoStrip(u, false);
       h += '<section class="card" aria-labelledby="sth"><h2 id="sth" class="lab0">' + esc(s.titolo || 'Stima') + ': correggi le quantità</h2><ul class="voci">';
-      s.voci.forEach((v, i) => { const m = macroVoce(v); h += '<li><div class="vi"><span class="vn">' + esc(v.nome) + ' <span class="sic s-' + v.sic + '">' + v.sic + '</span></span><span class="vm n">P ' + m.p + ' · C ' + m.c + ' · G ' + m.g + '</span></div><div class="vq"><button type="button" data-a="vq-" data-v="' + i + '" aria-label="Meno ' + esc(v.nome) + '">' + ICON.minus + '</button><span class="n">' + v.grammi + ' g</span><button type="button" data-a="vq+" data-v="' + i + '" aria-label="Più ' + esc(v.nome) + '">' + ICON.plus + '</button></div></li>'; });
-      h += '</ul><p class="tot n">P ' + t.p + ' · C ' + t.c + ' · G ' + t.g + '</p><p class="pw">Circa ' + C.fmtInt(t.kcal) + ' kcal. ' + esc(s.nota || 'Una stima da foto può sbagliare del 15–20%.') + '</p></section>';
+      s.voci.forEach((v, i) => { const m = macroVoce(v); h += '<li><div class="vi"><span class="vn">' + esc(v.nome) + ' ' + tagVoce(v) + '</span><span class="vm n">P ' + m.p + ' · C ' + m.c + ' · G ' + m.g + '</span></div><div class="vq"><button type="button" data-a="vq-" data-v="' + i + '" aria-label="Meno ' + esc(v.nome) + '">' + ICON.minus + '</button><span class="n">' + v.grammi + ' g</span><button type="button" data-a="vq+" data-v="' + i + '" aria-label="Più ' + esc(v.nome) + '">' + ICON.plus + '</button></div></li>'; });
+      h += '</ul><p class="tot n">P ' + t.p + ' · C ' + t.c + ' · G ' + t.g + '</p><p class="pw">Circa ' + C.fmtInt(t.kcal) + ' kcal. ' + esc(s.nota || 'Una stima da foto può sbagliare del 15–20%.') + '</p>' + (u.descr.trim() ? '<p class="pw">Le tue note: «' + esc(u.descr.trim()) + '»</p>' : '') + '</section>';
       h += '<label class="chk"><input type="checkbox" id="psol"' + (u.solito ? ' checked' : '') + '><span>Salva come solito</span></label>';
       if (u.solito) h += '<label class="fld" for="pnsol">Nome del solito<span class="inrow"><input id="pnsol" type="text" autocomplete="off" value="' + esc(u.nomeSolito) + '" placeholder="Per esempio: pranzo in ufficio"></span></label>';
-      h += '<button type="button" class="cta" data-a="pconferma">Conferma ' + esc(u.pasto.toLowerCase()) + '</button><button type="button" class="link2" data-a="pscarta">Scarta la stima</button>';
-      h += '<p class="hint">Gli alimenti confermati entrano nella tua dispensa: sul telefono li ritrovi senza AI. Una richiesta a Sonnet per ogni stima.</p>';
+      h += '<button type="button" class="cta" data-a="pconferma">Conferma ' + esc(u.pasto.toLowerCase()) + '</button><button type="button" class="link2" data-a="pscarta">Rifai la stima</button>';
+      h += '<p class="hint">Gli alimenti confermati entrano nella tua dispensa (quelli dell’etichetta con i valori della confezione): sul telefono li ritrovi senza AI. Una richiesta a Sonnet per ogni stima.</p>';
       return h;
     }
     if (conAI) {
-      /* Dentro Claude la fotocamera parte al primo tocco: il pulsante è l'etichetta dello stesso campo della foto. */
-      h += '<input id="pfoto" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1">';
-      if (u.busy) h += '<p class="coach" role="status">Sonnet sta stimando il pasto…</p>';
-      else if (!u.piatto.length) h += '<label for="pfoto" class="cta" role="button" tabindex="0" data-a="pfotolab">' + (A.ui.aiImg ? 'Fotografa il piatto' : 'Foto non disponibile qui') + '</label>';
+      /* Dentro Claude: fotocamera al primo tocco, poi altre foto (l'etichetta, la confezione) e le note. La stima parte solo da «Stima il pasto». */
+      const nf = u.foto.length, pieno = nf >= maxFoto(), pronto = nf > 0 || !!u.descr.trim(), prim = !u.piatto.length;
+      h += '<input id="pfoto" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1"><input id="pgal" class="vh" type="file" accept="image/*" multiple tabindex="-1">';
+      h += fotoStrip(u, !u.busy);
+      if (A.ui.aiImg && !pieno && !u.busy) {
+        h += '<label for="pfoto" class="' + (nf || !prim ? 'btn2' : 'cta') + '" role="button" tabindex="0" data-a="pfotolab" id="pfotob">' + (nf ? 'Aggiungi una foto' : 'Fotografa il piatto') + '</label>';
+        h += '<div class="links"><label for="pgal" class="link2" role="button" tabindex="0">Scegli dalla galleria</label></div>';
+        h += '<p class="hint">' + (nf ? 'Anche l’etichetta o la confezione: i valori stampati valgono più di una stima. ' + nf + ' di ' + maxFoto() + ' foto.' : 'Puoi aggiungere fino a ' + maxFoto() + ' foto: il piatto e, se c’è, l’etichetta.') + '</p>';
+      } else if (!A.ui.aiImg && !u.busy) h += '<p class="hint">Qui le foto non si possono mandare: scrivi il pasto nelle note.</p>';
+      h += '<label class="fld" for="pdescr">Note: grammi, marca, cottura<textarea id="pdescr" rows="3" placeholder="Per esempio: 80 g di riso a crudo, 150 g di petto di pollo, un cucchiaio d’olio">' + esc(u.descr) + '</textarea></label>';
+      if (u.busy) h += '<p class="coach" role="status">' + (u.busy === 'foto' ? 'Preparo la foto…' : 'Sonnet sta stimando il pasto' + (nf ? ' da ' + (nf === 1 ? 'una foto' : nf + ' foto') : '') + '…') + '</p>';
       if (u.err) h += '<p class="coach" role="status">' + esc(u.err) + '</p>';
-      h += '<label class="fld" for="pdescr">Oppure raccontalo<textarea id="pdescr" rows="2" placeholder="Per esempio: pasta al tonno, circa 100 g di pasta, e un’insalata">' + esc(u.descr) + '</textarea></label>';
-      h += '<button type="button" class="btn2" data-a="stima"' + (u.busy ? ' disabled' : '') + '>Stima dal testo</button>';
+      h += '<button type="button" class="' + (prim && (pronto || !A.ui.aiImg || pieno) ? 'cta' : 'btn2') + '" data-a="stima" id="pstimab"' + (u.busy ? ' disabled' : '') + '>Stima il pasto</button>';
     }
     h += piattoHtml(u, X) + dispensaHtml(u, X);
     if (SOLO) h += '<a class="btn2" href="' + ART_LINK + '" target="_blank" rel="noopener">Foto: apri in Claude</a>';
@@ -2670,7 +2689,7 @@ const Core = (() => {
     const X = extra(sheetId()), x = X.macro.find((m) => m.id === rid); if (!x) return;
     const qi = A.queue.findIndex((q) => q.tab === 'Macro' && q.id === rid && q.op === 'new' && !q.tries);
     if (qi >= 0) A.queue.splice(qi, 1);
-    else C.enqueue(A.queue, { sheet: sheetId(), tab: 'Macro', id: rid, op: 'fix', row: C.macroRow({ data: x.data, pasto: x.pasto, descr: 'annullato: ' + x.descr, void: true, fonte: x.fonte, id: rid }), t: Date.now() });
+    else C.enqueue(A.queue, { sheet: sheetId(), tab: 'Macro', id: rid, op: 'fix', row: C.macroRow({ data: x.data, pasto: x.pasto, descr: 'annullato: ' + x.descr, void: true, fonte: x.fonte, id: rid, note: x.note }), t: Date.now() });
     A.ui.mfix = null; save(); render(); autoKick();
   }
   function correggiPasto() {
@@ -2678,7 +2697,7 @@ const Core = (() => {
     const p = C.num(f.p), c = C.num(f.c), g = C.num(f.g), d = (f.descr || '').replace(/\s+/g, ' ').trim();
     if (!d || [p, c, g].some((n) => n == null || n < 0) || !(p + c + g > 0)) { f.err = 'Servono la descrizione e le tre macro, in grammi.'; render(); return; }
     A.ui.mfix = null;
-    metti('Macro', f.id, C.macroRow({ data: x.data, pasto: f.pasto, descr: d, p, c, g, fonte: /corretto/.test(x.fonte || '') ? x.fonte : (x.fonte ? x.fonte + ' · ' : '') + 'corretto', id: f.id }), 'fix');
+    metti('Macro', f.id, C.macroRow({ data: x.data, pasto: f.pasto, descr: d, p, c, g, fonte: /corretto/.test(x.fonte || '') ? x.fonte : (x.fonte ? x.fonte + ' · ' : '') + 'corretto', id: f.id, note: (f.note || '').replace(/\s+/g, ' ').trim().slice(0, 300) }), 'fix');
   }
   function salvaManuale() {
     const u = A.ui.pasto, p = C.num(u.pp) || 0, c = C.num(u.pc) || 0, g = C.num(u.pg) || 0, d = (u.descr || '').replace(/\s+/g, ' ').trim();
@@ -2700,10 +2719,11 @@ const Core = (() => {
     const u = A.ui.pasto, s = u.stima, t = totStima(s), voci = s.voci.filter((v) => v.grammi > 0), X = extra(sheetId());
     if (!voci.length) return;
     const nome = (u.solito && (u.nomeSolito || '').trim()) || ((u.descr || '').trim() && !s.titolo ? u.descr.trim() : s.titolo || 'Pasto');
-    const rid = addPasto({ pasto: u.pasto, descr: nome + ': ' + voci.map((v) => v.nome + ' ' + v.grammi + ' g').join(', '), p: t.p, c: t.c, g: t.g, fonte: s.fonte + (u.solito ? ' · salvato come solito' : '') });
-    for (const v of voci) inDispensa(X, v, s.fonte);
+    const rid = addPasto({ pasto: u.pasto, descr: nome + ': ' + voci.map((v) => v.nome + ' ' + v.grammi + ' g').join(', '), p: t.p, c: t.c, g: t.g, fonte: s.fonte + (u.solito ? ' · salvato come solito' : ''), note: (u.descr || '').replace(/\s+/g, ' ').trim().slice(0, 300) });
+    for (const v of voci) inDispensa(X, v, v.src === 'etichetta' ? 'etichetta (foto)' : s.fonte);
     save(); autoKick();
-    if (u.foto && db) { A.mini = A.mini || {}; A.mini[rid] = u.foto; withTimeout(db.doc(miniKey(rid)).set({ img: u.foto, data: today() }), 15000).catch(() => { A.ui.miniErr = true; delete A.mini[rid]; }); }
+    const minis = u.foto.map((f) => f.mini).filter(Boolean);
+    if (minis.length && db) { A.mini = A.mini || {}; A.mini[rid] = minis[0]; withTimeout(db.doc(miniKey(rid)).set({ img: minis[0], imgs: minis, data: today() }), 15000).catch(() => { A.ui.miniErr = true; delete A.mini[rid]; }); }
     chiudiPasto();
   }
   /* Miniatura della foto, piccola (320 px, circa 15 KB): si vede nella stima e resta nell'archivio dell'app dentro Claude. */
@@ -2717,31 +2737,65 @@ const Core = (() => {
       return cv.toDataURL('image/jpeg', 0.6);
     } catch (e) { return null; }
   }
-  /* Sonnet stima il pasto da una foto o dal testo. Una sola chiamata per tocco, mai in automatico. */
-  async function stima(file) {
+  /* Sonnet stima il pasto dalle foto (piatto, etichetta, confezione) e dalle note. Una sola chiamata per tocco, mai in automatico.
+     Prima la dispensa: un alimento già noto tiene i suoi valori; un'etichetta fotografata dà i valori della confezione. */
+  V4.promptPasto = (o) => {
+    const disp = (o.alimenti || []).slice(0, 400).map((a) => a.id.replace(/^alimento\//, '') + ' | ' + a.nome + ' | P ' + a.p100 + ' C ' + a.c100 + ' G ' + a.g100).join('\n');
+    return 'Sei un dietista che aiuta Giacomo a contare le macro di un suo pasto.\n' +
+      (o.nFoto ? 'Ti mando ' + (o.nFoto === 1 ? 'una foto' : o.nFoto + ' foto') + ': il piatto e, se ci sono, etichette o confezioni.\n' : 'Non ci sono foto: c’è solo quello che scrive.\n') +
+      (o.testo ? 'Le sue note (valgono più delle foto, soprattutto i grammi): «' + o.testo + '»\n' : '') +
+      'Regole:\n' +
+      '1. Riconosci gli alimenti e le quantità mangiate. I grammi scritti nelle note sono quelli veri: usali così come sono.\n' +
+      '2. Se una foto mostra una tabella nutrizionale, per quel prodotto usa i suoi valori per 100 g, chiamalo con prodotto e marca (per esempio «Yogurt greco 0%, Fage») e metti "etichetta": true.\n' +
+      '3. Altrimenti, se l’alimento è nella dispensa qui sotto (stesso alimento e stesso stato, crudo o cotto), metti in "dispensa" il suo codice e usa i suoi valori.\n' +
+      '4. Altrimenti dai i valori per 100 g da tabelle standard (CREA, poi USDA), con lo stato nel nome («a crudo», «cotto») quando conta. Olio e condimenti sono voci a parte.\n' +
+      '5. Per ogni voce di quanto sei sicuro: «alta» se si vede bene o è scritto, «media», «bassa» se è un’ipotesi (per esempio l’olio).\n' +
+      (disp ? 'Dispensa (codice | nome | macro per 100 g):\n' + disp + '\n' : '') +
+      'Rispondi solo con un oggetto JSON in italiano, in questa forma: {"titolo":"Pasta al tonno","voci":[{"nome":"Pasta di semola, cruda","grammi":100,"p100":13.5,"c100":72.7,"g100":1.2,"sicurezza":"alta","dispensa":"pasta-di-semola-cruda","etichetta":false}],"nota":"una frase su cosa può spostare di più la stima"}. Al massimo 10 voci, grammi interi.';
+  };
+  /* Le voci della risposta: numeri puliti; un codice della dispensa riconosciuto rimette nome e valori della dispensa. */
+  V4.vociStima = (r, alimenti) => {
+    const by = new Map((alimenti || []).map((a) => [a.id, a]));
+    return (r && Array.isArray(r.voci) ? r.voci : []).slice(0, 10).map((v) => {
+      const et = !!(v && (v.etichetta === true || /^(s[iì]|true|vero)$/i.test(String(v.etichetta || ''))));
+      const code = String((v && v.dispensa) || '').trim().replace(/^alimento\//, ''), a = !et && code ? by.get('alimento/' + code) : null;
+      const x = { nome: String((v && v.nome) || '').slice(0, 60), grammi: Math.max(0, Math.round(C.num(v && v.grammi) || 0)), p100: Math.max(0, C.num(v && v.p100) || 0), c100: Math.max(0, C.num(v && v.c100) || 0), g100: Math.max(0, C.num(v && v.g100) || 0), sic: V4.sicurezza(v && v.sicurezza), src: et ? 'etichetta' : 'stima' };
+      if (a) Object.assign(x, { nome: a.nome, p100: a.p100, c100: a.c100, g100: a.g100, src: 'dispensa', sic: 'sicura' });
+      if (et) x.sic = 'sicura';
+      return x;
+    }).filter((v) => v.nome && v.grammi > 0);
+  };
+  async function stima() {
     const u = A.ui.pasto; if (!sample || !u || u.busy) return;
-    const testo = (u.descr || '').replace(/\s+/g, ' ').trim();
-    if (!file && !testo) { u.err = 'Scrivi o detta cosa hai mangiato, oppure usa la foto.'; render(); return; }
+    const testo = (u.descr || '').replace(/\s+/g, ' ').trim(), files = A.ui.aiImg ? u.foto.map((f) => f.file).filter(Boolean) : [];
+    if (!files.length && !testo) { u.err = 'Fotografa il piatto o scrivi nelle note cosa hai mangiato.'; render(); return; }
     u.busy = true; u.err = ''; render();
-    const prompt = 'Sei un dietista che aiuta Giacomo a contare le macro. ' + (file ? 'Nella foto c’è un suo pasto' + (testo ? '; lui aggiunge: «' + testo + '»' : '') + '.' : 'Giacomo descrive un suo pasto: «' + testo + '».') + '\n' +
-      'Riconosci gli alimenti e stima le quantità come consumate. Per ogni voce dai i valori per 100 g dell’alimento nello stato indicato nel nome (scrivi «a crudo» o «cotto» quando conta, per esempio per pasta, riso e carne), da tabelle standard come CREA o USDA. Metti olio e condimenti come voci separate. Per ogni voce di quanto sei sicuro: «alta» se si vede o si capisce bene, «media», «bassa» se è un’ipotesi (per esempio l’olio).\n' +
-      'Rispondi solo con un oggetto JSON in italiano, in questa forma: {"titolo":"Pasta al tonno","voci":[{"nome":"Pasta, a crudo","grammi":100,"p100":13,"c100":71,"g100":1.5,"sicurezza":"alta"}],"nota":"una frase su cosa può spostare di più la stima"}. Al massimo 8 voci, grammi interi.';
+    const X = extra(sheetId());
     try {
       const opts = { model: AI_MODEL, modelTier: 'default', cache: false };
-      if (file) opts.images = [file];
-      const r = await sample.json(prompt, opts);
-      const voci = (r && Array.isArray(r.voci) ? r.voci : []).slice(0, 8).map((v) => ({ nome: String((v && v.nome) || '').slice(0, 60), grammi: Math.max(0, Math.round(C.num(v && v.grammi) || 0)), p100: Math.max(0, C.num(v && v.p100) || 0), c100: Math.max(0, C.num(v && v.c100) || 0), g100: Math.max(0, C.num(v && v.g100) || 0), sic: V4.sicurezza(v && v.sicurezza) })).filter((v) => v.nome && v.grammi > 0);
+      if (files.length) opts.images = files;
+      const r = await sample.json(V4.promptPasto({ nFoto: files.length, testo, alimenti: X.alimenti }), opts);
+      const voci = V4.vociStima(r, X.alimenti);
       if (!voci.length) throw { code: 'empty_completion' };
-      if (A.ui.pasto === u) { u.stima = { titolo: String((r && r.titolo) || '').slice(0, 60), voci, nota: String((r && r.nota) || '').slice(0, 200), fonte: file ? 'stima Sonnet da foto' : 'stima Sonnet da testo' }; u.nomeSolito = u.stima.titolo; }
+      if (A.ui.pasto === u) { u.stima = { titolo: String((r && r.titolo) || '').slice(0, 60), voci, nota: String((r && r.nota) || '').slice(0, 200), fonte: files.length ? 'stima Sonnet da foto' : 'stima Sonnet da testo' }; u.nomeSolito = u.stima.titolo; }
     } catch (e) {
       const c = e && e.code;
       if (c === 'not_granted' || c === 'sampling_disabled' || c === 'not_declared' || c === 'capability_disabled' || c === 'capability_removed') { A.ui.aiOff = true; u.err = ''; }
-      else if (c === 'images_unavailable') { A.ui.aiImg = false; u.err = 'Qui la foto non si può mandare: descrivi il pasto e tocca «Stima dal testo».'; }
-      else if (c === 'image_rejected') u.err = 'Questa foto non va: prova con un’altra.';
+      else if (c === 'images_unavailable') { A.ui.aiImg = false; u.err = 'Qui le foto non si possono mandare: scrivi il pasto nelle note e tocca «Stima il pasto».'; }
+      else if (c === 'image_rejected') u.err = 'Una delle foto non va: toglila o provane un’altra.';
       else if (c === 'rate_limited') u.err = 'Troppe richieste a Claude in poco tempo: riprova tra un po’, o scrivi le macro a mano.';
       else if (c !== 'cancelled') u.err = 'Non sono riuscito a stimare il pasto. Riprova, o scrivi le macro a mano.';
     }
     u.busy = false; render();
+  }
+  /* Le foto scelte: miniatura subito (si vede e resta nell'archivio), il file intero va a Sonnet solo con «Stima il pasto». */
+  async function aggiungiFoto(list) {
+    const u = A.ui.pasto; if (!u) return;
+    const posto = maxFoto() - u.foto.length, fs = [...(list || [])].filter((f) => f && /^image\//.test(f.type || 'image/')).slice(0, Math.max(0, posto));
+    if (!fs.length) { if (posto <= 0) { u.err = 'Al massimo ' + maxFoto() + ' foto per pasto.'; render(); } return; }
+    u.busy = 'foto'; u.err = ''; render();
+    for (const f of fs) { const m = await miniatura(f); if (A.ui.pasto !== u) return; u.foto.push({ file: f, mini: m }); }
+    u.busy = false; u.stima = null; render();
   }
 
   /* ---------- Progressi ---------- */
@@ -3061,7 +3115,7 @@ const Core = (() => {
     if (a === 'solito') { const x = V4.soliti(extra(id).macro, today(), 6)[+v]; if (x) { addPasto({ pasto: pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
     if (a === 'comeieri') { const w = comeIeri(extra(id), today()); if (w) { for (const x of w.pasti) addPasto({ pasto: w.pasto, descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'come ieri' }); vibra('serie'); render(); } return true; }
     if (a === 'chiudi') { const w = (A.ui.vie || [])[+v]; if (w) { for (const x of w.pasti) addPasto({ pasto: pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
-    if (a === 'mcorreggi') { const x = extra(id).macro.find((m) => m.id === v); if (x) { A.ui.mfix = { id: x.id, pasto: x.pasto || pastoOra(), descr: x.descr, p: C.fmtKg(Math.round(x.p * 10) / 10), c: C.fmtKg(Math.round(x.c * 10) / 10), g: C.fmtKg(Math.round(x.g * 10) / 10), err: '' }; render(); } return true; }
+    if (a === 'mcorreggi') { const x = extra(id).macro.find((m) => m.id === v); if (x) { A.ui.mfix = { id: x.id, pasto: x.pasto || pastoOra(), descr: x.descr, note: x.note || '', p: C.fmtKg(Math.round(x.p * 10) / 10), c: C.fmtKg(Math.round(x.c * 10) / 10), g: C.fmtKg(Math.round(x.g * 10) / 10), err: '' }; render(); } return true; }
     if (a === 'mfixx') { A.ui.mfix = null; render(); return true; }
     if (a === 'mfixt') { if (A.ui.mfix) A.ui.mfix.pasto = v; render(); return true; }
     if (a === 'mfixok') { correggiPasto(); return true; }
@@ -3073,10 +3127,11 @@ const Core = (() => {
     if (a === 'nuovopasto') { A.ui.pasto = nuovoPasto(); A.ui.cosa = false; A.view = 'pasto'; render(); scrollTo(0, 0); return true; }
     if (a === 'ptipo') { A.ui.pasto.pasto = v; render(); return true; }
     if (a === 'foto') { const i = $('#pfoto'); if (i) i.click(); return true; }
-    if (a === 'stima') { stima(null); return true; }
+    if (a === 'stima') { stima(); return true; }
+    if (a === 'pfotox') { const u = A.ui.pasto; if (u && !u.busy) { u.foto.splice(+v, 1); u.stima = null; render(); } return true; }
     if (a === 'vq-' || a === 'vq+') { const s = A.ui.pasto && A.ui.pasto.stima, x = s && s.voci[+v]; if (x) { const st = x.grammi > 50 || (a === 'vq+' && x.grammi >= 50) ? 10 : 5; x.grammi = Math.max(0, x.grammi + (a === 'vq+' ? st : -st)); render(); } return true; }
     if (a === 'pconferma') { confermaStima(); return true; }
-    if (a === 'pscarta') { A.ui.pasto.stima = null; A.ui.pasto.foto = null; render(); return true; }
+    if (a === 'pscarta') { A.ui.pasto.stima = null; render(); return true; }
     if (a === 'psalva') { salvaManuale(); return true; }
     if (a === 'misform') { const u = extra(id).misure.slice(-1)[0]; A.ui.mis = {}; for (const x of MIS) A.ui.mis[x[0]] = u && u[x[0]] != null ? C.fmtKg(u[x[0]]) : ''; render(); return true; }
     if (a === 'misx') { A.ui.mis = null; render(); return true; }
@@ -3095,11 +3150,12 @@ const Core = (() => {
   function inputExtra(t) {
     if (t.id === 'pkg' && A.ui.peso) { A.ui.peso.kg = t.value; const b = $('[data-a=peso]'); if (b) b.textContent = salvaTxt(A.ui.peso); }
     else if (t.id === 'pbf' && A.ui.peso) A.ui.peso.bf = t.value;
-    else if (t.id === 'pdescr' && A.ui.pasto) A.ui.pasto.descr = t.value;
+    else if (t.id === 'pdescr' && A.ui.pasto) { A.ui.pasto.descr = t.value; const sb = $('#pstimab'), fb = $('#pfotob'); if (sb && fb && !A.ui.pasto.foto.length && !A.ui.pasto.piatto.length) { const on = !!t.value.trim(); sb.className = on ? 'cta' : 'btn2'; fb.className = on ? 'btn2' : 'cta'; } }
     else if (t.id === 'pnsol' && A.ui.pasto) A.ui.pasto.nomeSolito = t.value;
     else if (t.id === 'psol' && A.ui.pasto) { A.ui.pasto.solito = t.checked; render(); const i = $('#pnsol'); if (i) i.focus(); }
     else if (t.id === 'pcerca' && A.ui.pasto) { A.ui.pasto.cerca = t.value; const X = extra(sheetId()), el = $('#dlist'); if (el) { const tmp = document.createElement('div'); tmp.innerHTML = dispensaHtml(A.ui.pasto, X); const nl = tmp.querySelector('#dlist'); if (nl) el.innerHTML = nl.innerHTML; } }
     else if (t.id === 'mfd' && A.ui.mfix) A.ui.mfix.descr = t.value;
+    else if (t.id === 'mfn' && A.ui.mfix) A.ui.mfix.note = t.value;
     else if ((t.id === 'mfp' || t.id === 'mfc' || t.id === 'mfg') && A.ui.mfix) A.ui.mfix[t.id.slice(2)] = t.value;
     else if ((t.id === 'pp' || t.id === 'pc' || t.id === 'pg') && A.ui.pasto) { A.ui.pasto[t.id] = t.value; const k = $('#pkcal'); if (k) k.textContent = kcalTxt(A.ui.pasto); }
     else if (/^m(vita|petto|braccio|coscia)$/.test(t.id) && A.ui.mis) A.ui.mis[t.id.slice(1)] = t.value;
@@ -3141,7 +3197,7 @@ const Core = (() => {
     inputExtra(t);
     updGo();
   });
-  document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; else if (e.target.id === 'pfoto') { const f = e.target.files && e.target.files[0]; if (f && A.ui.pasto) { A.ui.pasto.busy = true; render(); miniatura(f).then((m) => { if (A.ui.pasto) { A.ui.pasto.foto = m; A.ui.pasto.busy = false; stima(f); } }); } } });
+  document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; else if ((e.target.id === 'pfoto' || e.target.id === 'pgal') && A.ui.pasto) { const fs = [...(e.target.files || [])]; e.target.value = ''; aggiungiFoto(fs); } });
   /* Peso: tenendo premuto − o + il numero corre; il clic che chiude la pressione lunga non aggiunge un altro passo. */
   let holdT = null, holdI = null;
   const holdStop = () => { clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null; };
@@ -3286,7 +3342,7 @@ const Core = (() => {
     mcpWait = (async () => { try { mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { mcp = null; } mcpSettled = true; })();
     mcpWait.then(async () => { renderStatus(); await refresh(); autoKick(); });
     initDb();
-    (async () => { try { sample = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { sample = null; } if (sample) { try { const l = await sample.limits(); A.ui.aiImg = !!(l && l.images); } catch (e) { A.ui.aiImg = false; } } if (A.view === 'cibo' || A.view === 'pasto') render(); })();
+    (async () => { try { sample = window.claude && window.claude.use ? await window.claude.use('sample') : null; } catch (e) { sample = null; } if (sample) { try { const l = await sample.limits(); A.ui.aiImg = !!(l && l.images); A.ui.aiMax = l && l.images && l.images.maxCount ? l.images.maxCount : 4; } catch (e) { A.ui.aiImg = false; } } if (A.view === 'cibo' || A.view === 'pasto') render(); })();
     (async () => { try { dict = window.claude && window.claude.use ? await window.claude.use('dictation') : null; } catch (e) { dict = null; } dictSettled = true; if (dict) { try { wireDict(); } catch (e) { dict = null; } } if (A.view === 'prove') render(); })();
   }
   window.__v3 = { A, reportText, pushDiag, get sync() { return sync; } };
