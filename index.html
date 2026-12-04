@@ -1573,7 +1573,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 25';
+  const BUILD = 'V4 · build 26';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2994,8 +2994,13 @@ const Core = (() => {
       h += '<input id="pfoto" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1"><input id="pgal" class="vh" type="file" accept="image/*" multiple tabindex="-1">';
       h += fotoStrip(u, !u.busy);
       if (A.ui.aiImg && !pieno && !u.busy) {
-        h += '<label for="pfoto" class="' + (nf || !prim ? 'btn2' : 'cta') + '" role="button" tabindex="0" data-a="pfotolab" id="pfotob">' + (nf ? 'Aggiungi una foto' : 'Fotografa il piatto') + '</label>';
-        h += '<div class="links"><label for="pgal" class="link2" role="button" tabindex="0">Scegli dalla galleria</label></div>';
+        if (u.camPersa) {
+          h += '<label for="pgal" class="' + (nf || !prim ? 'btn2' : 'cta') + '" role="button" tabindex="0">Scegli dalla galleria</label>';
+          h += '<div class="links"><label for="pfoto" class="link2" role="button" tabindex="0" data-a="pfotolab" id="pfotob">Riprova con la fotocamera</label></div>';
+        } else {
+          h += '<label for="pfoto" class="' + (nf || !prim ? 'btn2' : 'cta') + '" role="button" tabindex="0" data-a="pfotolab" id="pfotob">' + (nf ? 'Aggiungi una foto' : 'Fotografa il piatto') + '</label>';
+          h += '<div class="links"><label for="pgal" class="link2" role="button" tabindex="0">Scegli dalla galleria</label></div>';
+        }
         h += '<p class="hint">' + (nf ? 'Anche l’etichetta o la confezione: i valori stampati valgono più di una stima. ' + nf + ' di ' + maxFoto() + ' foto.' : 'Puoi aggiungere fino a ' + maxFoto() + ' foto: il piatto e, se c’è, l’etichetta.') + '</p>';
       } else if (!A.ui.aiImg && !u.busy) h += '<p class="hint">Qui le foto non si possono mandare: scrivi il pasto nelle note.</p>';
       h += '<label class="fld" for="pdescr">Note: grammi, marca, cottura<textarea id="pdescr" rows="3" placeholder="Per esempio: 80 g di riso a crudo, 150 g di petto di pollo, un cucchiaio d’olio">' + esc(u.descr) + '</textarea></label>';
@@ -3071,7 +3076,7 @@ const Core = (() => {
     save(); autoKick();
     chiudiPasto();
   }
-  function chiudiPasto() { A.ui.pasto = null; A.ui.cosa = false; A.view = 'cibo'; A.ui.ciboVista = 'oggi'; render(); scrollTo(0, 0); }
+  function chiudiPasto() { togliBozza(); A.ui.pasto = null; A.ui.cosa = false; A.view = 'cibo'; A.ui.ciboVista = 'oggi'; render(); scrollTo(0, 0); }
   function salvaDispensa() {
     const u = A.ui.pasto, X = extra(sheetId()), voci = u.piatto.filter((x) => x.grammi > 0).map((x) => Object.assign({}, X.alimenti.find((a) => a.id === x.id) || x.a, { grammi: x.grammi, qta: qtaTxt(x) }));
     if (!voci.length) return;
@@ -3091,17 +3096,67 @@ const Core = (() => {
     if (minis.length && db) { A.mini = A.mini || {}; A.mini[rid] = minis[0]; withTimeout(db.doc(miniKey(rid)).set({ img: minis[0], imgs: minis, data: today() }), 15000).catch(() => { A.ui.miniErr = true; delete A.mini[rid]; }); }
     chiudiPasto();
   }
-  /* Miniatura della foto, piccola (320 px, circa 15 KB): si vede nella stima e resta nell'archivio dell'app dentro Claude. */
-  async function miniatura(file) {
+  /* Build 26: ogni foto si riduce subito, appena scelta. Il file della fotocamera (12 MP, 4–8 MB, circa 50 MB una volta aperto)
+     non resta mai in memoria: si tengono solo una copia da 1568 px di lato (quella che Sonnet usa davvero, 200–400 KB)
+     e la miniatura da 320 px. Prima le 4 foto intere restavano aperte fino alla stima e il telefono finiva la memoria. */
+  const FOTO_LATO = 1568, FOTO_Q = 0.8, MINI_LATO = 320;
+  const conTempo = (p, ms) => new Promise((ok, ko) => { const t = setTimeout(() => ko(new Error('tempo')), ms); p.then((x) => { clearTimeout(t); ok(x); }, (e) => { clearTimeout(t); ko(e); }); });
+  async function apriFoto(file) {
+    /* createImageBitmap apre la foto già ridotta quando può (meno memoria) e gira la foto come la mostra il telefono. */
+    if (typeof createImageBitmap === 'function') {
+      try { return await conTempo(createImageBitmap(file, { imageOrientation: 'from-image' }), 20000); } catch (e) { /* si prova con Image */ }
+    }
+    const url = URL.createObjectURL(file), img = new Image();
     try {
-      const url = URL.createObjectURL(file), img = new Image();
-      await new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = url; });
-      const W = 320, r = W / Math.max(1, img.naturalWidth), cv = document.createElement('canvas');
-      cv.width = W; cv.height = Math.max(1, Math.round(img.naturalHeight * r)); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
-      URL.revokeObjectURL(url);
-      return cv.toDataURL('image/jpeg', 0.6);
-    } catch (e) { return null; }
+      await conTempo(new Promise((ok, ko) => { img.onload = ok; img.onerror = ko; img.src = url; }), 20000);
+      return img;
+    } finally { URL.revokeObjectURL(url); }
   }
+  function disegna(src, lato, q) {
+    const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
+    if (!(w0 > 0 && h0 > 0)) throw new Error('vuota');
+    const r = Math.min(1, lato / Math.max(w0, h0)), cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(w0 * r)); cv.height = Math.max(1, Math.round(h0 * r));
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(src, 0, 0, cv.width, cv.height);
+    const d = cv.toDataURL('image/jpeg', q);
+    cv.width = 0; cv.height = 0; /* il telefono libera subito la memoria della tela */
+    if (!/^data:image\/jpeg;base64,/.test(d)) throw new Error('jpeg');
+    return d;
+  }
+  async function preparaFoto(file) {
+    let src = null;
+    try {
+      src = await apriFoto(file);
+      return { full: disegna(src, FOTO_LATO, FOTO_Q), mini: disegna(src, MINI_LATO, 0.6) };
+    } catch (e) { return null; } finally { if (src && src.close) try { src.close(); } catch (e) { /* già chiusa */ } }
+  }
+  V4.preparaFoto = preparaFoto;
+  /* La foto ridotta torna un file solo al momento della stima, una alla volta. */
+  function fileDa(d, i) {
+    const b = atob(d.slice(d.indexOf(',') + 1)), u8 = new Uint8Array(b.length);
+    for (let k = 0; k < b.length; k++) u8[k] = b.charCodeAt(k);
+    return new File([u8], 'pasto-' + (i + 1) + '.jpg', { type: 'image/jpeg' });
+  }
+  /* La bozza del pasto (tipo, note, foto ridotte) resta sul telefono: se Android chiude Claude mentre la fotocamera è aperta
+     («low memory»), alla riapertura il pasto è ancora lì e l'app dice cosa è successo, invece di non fare niente. */
+  const BOZZA = LS + '-bozza-pasto', BOZZA_ORE = 6;
+  function salvaBozza(cam) {
+    const u = A.ui.pasto; if (!u) return;
+    const b = { t: Date.now(), cam: cam ? Date.now() : (u.camT || 0), pasto: u.pasto, descr: u.descr || '', foto: u.foto.map((f) => ({ full: f.full, mini: f.mini })) };
+    if (cam) u.camT = b.cam;
+    try { localStorage.setItem(BOZZA, JSON.stringify(b)); return; } catch (e) { /* troppo grande: si tiene senza le foto intere */ }
+    try { b.foto = b.foto.map((f) => ({ mini: f.mini })); localStorage.setItem(BOZZA, JSON.stringify(b)); } catch (e) { /* il telefono non lascia scrivere: si va avanti senza bozza */ }
+  }
+  function togliBozza() { try { localStorage.removeItem(BOZZA); } catch (e) { /* niente */ } }
+  function leggiBozza() {
+    try {
+      const b = JSON.parse(localStorage.getItem(BOZZA) || 'null');
+      if (!b || !(Date.now() - b.t < BOZZA_ORE * 3600000)) { togliBozza(); return null; }
+      return b;
+    } catch (e) { togliBozza(); return null; }
+  }
+  V4.bozza = { salva: salvaBozza, leggi: leggiBozza, togli: togliBozza };
+  const MSG_CAM = 'Il telefono ha chiuso Claude mentre la fotocamera era aperta (memoria bassa) e l’ultima foto si è persa. Il pasto e le note sono salvi. Scatta la foto con la fotocamera del telefono e aggiungila da «Scegli dalla galleria».';
   /* Sonnet stima il pasto dalle foto (piatto, etichetta, confezione) e dalle note. Una sola chiamata per tocco, mai in automatico.
      Prima la dispensa: un alimento già noto tiene i suoi valori; un'etichetta fotografata dà i valori della confezione. */
   V4.promptPasto = (o) => {
@@ -3136,7 +3191,7 @@ const Core = (() => {
   };
   async function stima() {
     const u = A.ui.pasto; if (!sample || !u || u.busy) return;
-    const testo = (u.descr || '').replace(/\s+/g, ' ').trim(), files = A.ui.aiImg ? u.foto.map((f) => f.file).filter(Boolean) : [];
+    const testo = (u.descr || '').replace(/\s+/g, ' ').trim(), files = A.ui.aiImg ? u.foto.map((f, i) => (f.full ? fileDa(f.full, i) : null)).filter(Boolean) : [];
     if (!files.length && !testo) { u.err = 'Fotografa il piatto o scrivi nelle note cosa hai mangiato.'; render(); return; }
     u.busy = true; u.err = ''; render();
     const X = extra(sheetId());
@@ -3157,15 +3212,39 @@ const Core = (() => {
     }
     u.busy = false; render();
   }
-  /* Le foto scelte: miniatura subito (si vede e resta nell'archivio), il file intero va a Sonnet solo con «Stima il pasto». */
+  /* Le foto scelte: si riducono una alla volta (mai due foto intere aperte insieme), poi restano solo la copia ridotta e la miniatura.
+     Ogni errore si vede: una foto che non si apre lo dice, e il tasto non resta mai bloccato su «Preparo la foto…». */
   async function aggiungiFoto(list) {
     const u = A.ui.pasto; if (!u) return;
-    const posto = maxFoto() - u.foto.length, fs = [...(list || [])].filter((f) => f && /^image\//.test(f.type || 'image/')).slice(0, Math.max(0, posto));
-    if (!fs.length) { if (posto <= 0) { u.err = 'Al massimo ' + maxFoto() + ' foto per pasto.'; render(); } return; }
+    u.camT = 0; u.attesa = 0;
+    if (u.busy) return;
+    const tutte = [...(list || [])], posto = maxFoto() - u.foto.length, fs = tutte.filter((f) => f && /^image\//.test(f.type || 'image/')).slice(0, Math.max(0, posto));
+    const n0 = fs.length, scartate = tutte.length - n0; list = null;
+    if (!fs.length) { u.err = tutte.length ? (posto <= 0 ? 'Al massimo ' + maxFoto() + ' foto per pasto.' : 'Questo file non è una foto.') : 'Non è arrivata nessuna foto. Riprova, o sceglila dalla galleria.'; salvaBozza(false); render(); return; }
     u.busy = 'foto'; u.err = ''; render();
-    for (const f of fs) { const m = await miniatura(f); if (A.ui.pasto !== u) return; u.foto.push({ file: f, mini: m }); }
-    u.busy = false; u.stima = null; render();
+    let ko = 0;
+    try {
+      while (fs.length) {
+        const f = fs.shift(), r = await preparaFoto(f);
+        if (A.ui.pasto !== u) return;
+        if (r) { u.foto.push(r); u.stima = null; salvaBozza(false); render(); u.busy = 'foto'; } else ko += 1;
+      }
+    } finally {
+      if (A.ui.pasto === u) {
+        u.busy = false;
+        if (ko) u.err = (ko === 1 ? 'Una foto non si è aperta' : ko + ' foto non si sono aperte') + ' (il telefono può essere a corto di memoria). Riprova, o sceglila dalla galleria.';
+        else if (scartate) u.err = 'Ho tenuto ' + (n0 === 1 ? 'la prima foto' : 'le prime ' + n0 + ' foto') + ': al massimo ' + maxFoto() + ' per pasto.';
+        salvaBozza(false); render();
+      }
+    }
   }
+  /* Tornando dalla fotocamera senza che arrivi una foto (Android l'ha persa), lo si dice invece di restare fermi. */
+  document.addEventListener('visibilitychange', () => {
+    const u = A.ui.pasto;
+    if (document.hidden || !u || !u.camT) return;
+    const t = u.camT;
+    setTimeout(() => { if (A.ui.pasto === u && u.camT === t && !u.busy) { u.camT = 0; u.err = 'Non è arrivata nessuna foto. Se l’hai scattata e non compare, sceglila da «Scegli dalla galleria».'; salvaBozza(false); render(); } }, 2500);
+  });
 
   /* ---------- Progressi ---------- */
   /* Un grafico vero: assi con i chili e le date, punti e, se c'è, una linea. Disegnato in SVG, niente librerie. */
@@ -3575,10 +3654,11 @@ const Core = (() => {
     if (a === 'pmano') { A.ui.pasto.mano = true; render(); return true; }
     if (a === 'togli') { togliPasto(v); return true; }
     if (a === 'nuovopasto') { A.ui.pasto = nuovoPasto(); A.ui.cosa = false; A.view = 'pasto'; render(); scrollTo(0, 0); return true; }
-    if (a === 'ptipo') { A.ui.pasto.pasto = v; render(); return true; }
-    if (a === 'foto') { const i = $('#pfoto'); if (i) i.click(); return true; }
+    if (a === 'ptipo') { A.ui.pasto.pasto = v; salvaBozza(false); render(); return true; }
+    if (a === 'foto') { const i = $('#pfoto'); if (i) { if (A.ui.pasto) salvaBozza(true); i.click(); } return true; }
     if (a === 'stima') { stima(); return true; }
-    if (a === 'pfotox') { const u = A.ui.pasto; if (u && !u.busy) { u.foto.splice(+v, 1); u.stima = null; render(); } return true; }
+    if (a === 'pfotolab') { if (A.ui.pasto) salvaBozza(true); return false; }
+    if (a === 'pfotox') { const u = A.ui.pasto; if (u && !u.busy) { u.foto.splice(+v, 1); u.stima = null; salvaBozza(false); render(); } return true; }
     if (a === 'vq-' || a === 'vq+') { const s = A.ui.pasto && A.ui.pasto.stima, x = s && s.voci[+v]; if (x) { const st = x.grammi > 50 || (a === 'vq+' && x.grammi >= 50) ? 10 : 5; x.grammi = Math.max(0, x.grammi + (a === 'vq+' ? st : -st)); render(); } return true; }
     if (a === 'pconferma') { confermaStima(); return true; }
     if (a === 'pscarta') { A.ui.pasto.stima = null; render(); return true; }
@@ -3600,7 +3680,7 @@ const Core = (() => {
   function inputExtra(t) {
     if (t.id === 'pkg' && A.ui.peso) { A.ui.peso.kg = t.value; const b = $('[data-a=peso]'); if (b) b.textContent = salvaTxt(A.ui.peso); }
     else if (t.id === 'pbf' && A.ui.peso) A.ui.peso.bf = t.value;
-    else if (t.id === 'pdescr' && A.ui.pasto) { A.ui.pasto.descr = t.value; const sb = $('#pstimab'), fb = $('#pfotob'); if (sb && fb && !A.ui.pasto.foto.length && !A.ui.pasto.piatto.length) { const on = !!t.value.trim(); sb.className = on ? 'cta' : 'btn2'; fb.className = on ? 'btn2' : 'cta'; } }
+    else if (t.id === 'pdescr' && A.ui.pasto) { A.ui.pasto.descr = t.value; salvaBozza(false); const sb = $('#pstimab'), fb = $('#pfotob'); if (sb && fb && !A.ui.pasto.foto.length && !A.ui.pasto.piatto.length) { const on = !!t.value.trim(); sb.className = on ? 'cta' : 'btn2'; fb.className = on ? 'btn2' : 'cta'; } }
     else if (t.id === 'pnsol' && A.ui.pasto) A.ui.pasto.nomeSolito = t.value;
     else if ((t.id === 'pnome' || t.id === 'pmarca') && A.ui.pasto) A.ui.pasto[t.id.slice(1)] = t.value;
     else if (t.id === 'pgr' && A.ui.pasto) A.ui.pasto.gr = t.value;
@@ -3800,6 +3880,17 @@ const Core = (() => {
     else if (azione === 'pasto') { A.view = 'pasto'; A.ui.pasto = nuovoPasto(); A.ui.cosa = false; }
     /* Dentro Claude l'app si apre su «Cosa mangi?»: la seduta si fa dal telefono. Una seduta in corso ha la precedenza. */
     else if (!SOLO || location.hash === '#cosa-mangi') { A.view = 'pasto'; A.ui.pasto = nuovoPasto(); A.ui.cosa = true; }
+    /* Build 26: un pasto lasciato a metà (anche perché Android ha chiuso Claude con la fotocamera aperta) si riapre com'era. */
+    if (!A.ses) {
+      const b = leggiBozza();
+      if (b && (b.foto.length || b.descr.trim() || b.cam)) {
+        const u = nuovoPasto(); u.pasto = b.pasto || u.pasto; u.descr = b.descr || ''; u.foto = b.foto.filter((f) => f && f.full && f.mini);
+        const persa = b.cam && Date.now() - b.cam < 30 * 60000;
+        if (persa) { u.camPersa = true; u.err = MSG_CAM; }
+        else if (u.foto.length < b.foto.length) u.err = 'Il pasto lasciato a metà è qui, ma ' + (b.foto.length - u.foto.length === 1 ? 'una foto va riaggiunta' : (b.foto.length - u.foto.length) + ' foto vanno riaggiunte') + ': il telefono non aveva spazio per salvarle.';
+        A.view = 'pasto'; A.ui.pasto = u; A.ui.cosa = !SOLO; salvaBozza(false);
+      }
+    }
     render();
     /* Rientro dal rinnovo dell'accesso chiesto con «Inizia»: la seduta parte da sola. */
     try {
