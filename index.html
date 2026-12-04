@@ -419,6 +419,23 @@ label.cta{cursor:pointer}
 .srl{display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:var(--t-sm)}
 .srl .n{font-size:18px;text-align:right}
 @media (max-height:700px){.ans{padding:10px 14px}.ansb{font-size:20px}.ansb .n{font-size:26px}.wk4{height:28px}}
+
+/* build 21 · correggere pesate e serie passate: ogni serie è un tasto da 44 px */
+.pline{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;min-height:var(--tap);padding:8px 14px;border-radius:var(--r);border:1px solid var(--line);background:var(--surf);color:var(--ink);font-size:var(--t-sm);text-align:left}
+.pline .n{font-size:22px;font-weight:700}
+.pline u{text-underline-offset:3px;font-weight:600}
+.sedr{display:flex;align-items:flex-start;gap:10px;padding:8px 0}
+.sedd{flex:none;min-width:58px;min-height:var(--tap);padding:0 8px;border-radius:12px;border:0;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:700;text-align:left;text-decoration:underline;text-underline-offset:4px;display:flex;align-items:center}
+span.sedd{text-decoration:none}
+.schips{display:flex;flex-wrap:wrap;gap:6px;flex:1;justify-content:flex-end}
+.sedex .schips{justify-content:flex-start;margin-top:6px}
+.schip{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--surf);color:var(--ink);font-size:18px;white-space:nowrap}
+button.schip{border-color:var(--edge)}
+.schip small{font-size:var(--t-xs);color:var(--mut);margin-left:2px}
+span.schip{color:var(--mut)}
+.sedex{padding:10px 0;border-bottom:1px solid var(--line)}
+.sedn{font-size:var(--t-md);font-weight:600;line-height:1.25}
+.sheet .bnum{min-height:64px}
 </style>
 </head>
 <body class="room-casa">
@@ -833,7 +850,7 @@ const Core = (() => {
         for (const it of o.queue()) { if (it.tab === 'Scheda') continue; const k = it.sheet + '|' + it.tab; (groups.get(k) || groups.set(k, []).get(k)).push(it); }
         for (const items of groups.values()) {
           const sheet = items[0].sheet, tab = items[0].tab;
-          const snap = await o.io.snapshot(sheet, tab);
+          const snap = await o.io.snapshot(sheet, tab, items);
           /* Il foglio risponde di nuovo: dopo una lunga assenza di rete il prossimo tentativo non deve aspettare un minuto. */
           S.fails = Math.min(S.fails, 1);
           if (snap.head) { const h = C.headerOk(tab, snap.head); if (!h.ok) throw { code: 'blocked', message: 'Nella scheda ' + tab + ' la colonna ' + (h.col + 1) + ' dovrebbe essere «' + h.want + '» ma è «' + h.got + '». Non scrivo finché non torna a posto.' }; }
@@ -1369,12 +1386,12 @@ const Core = (() => {
       if (r.risc || r.annullata || r.kg == null || r.rip == null || !r.exId) continue;
       const e = byId.get(r.exId), v = C.normVar(r.variante) || C.normVar(e ? e.varDef : ''), k = r.exId + '|' + r.sede + '|' + v;
       const o = gr.get(k) || { key: k, exId: r.exId, sede: r.sede, nome: V.nomeCorto(e ? e.nome : r.esercizio, r.variante || (e && e.varDef) || ''), ordine: e ? e.seduta + String(e.ordine).padStart(2, '0') : 'Z', s: new Map() };
-      const sk = r.idSeduta || r.data, x = o.s.get(sk) || { data: r.data, sets: [] };
-      x.sets.push({ kg: r.kg, rip: r.rip }); if (r.data > x.data) x.data = r.data;
+      const sk = r.idSeduta || r.data, x = o.s.get(sk) || { data: r.data, sid: r.idSeduta, sets: [] };
+      x.sets.push({ kg: r.kg, rip: r.rip, id: r.idRiga, n: r.n }); if (r.data > x.data) x.data = r.data;
       o.s.set(sk, x); gr.set(k, o);
     }
     return [...gr.values()].map((o) => {
-      const sessioni = [...o.s.values()].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0)).map((x) => { let b = null; for (const st of x.sets) { const v = e1(st.kg, st.rip); if (!b || v > b.e1) b = { kg: st.kg, rip: st.rip, e1: v }; } return { data: x.data, sets: x.sets, best: b }; });
+      const sessioni = [...o.s.values()].sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0)).map((x) => { let b = null; for (const st of x.sets) { const v = e1(st.kg, st.rip); if (!b || v > b.e1) b = { kg: st.kg, rip: st.rip, e1: v }; } return { data: x.data, sid: x.sid, sets: x.sets, best: b }; });
       return { key: o.key, exId: o.exId, sede: o.sede, nome: o.nome, ordine: o.ordine, sessioni };
     }).sort((a, b) => (a.sede < b.sede ? 1 : a.sede > b.sede ? -1 : a.ordine < b.ordine ? -1 : a.ordine > b.ordine ? 1 : 0));
   };
@@ -1418,7 +1435,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 20';
+  const BUILD = 'V4 · build 21';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1548,11 +1565,18 @@ const Core = (() => {
   async function getValues(sheet, range) { const p = await gs('get_values', { spreadsheetId: sheet, range }, 30000); return p && Array.isArray(p.values) ? p.values : []; }
   const io = {
     /* Legge la coda della scheda (le ultime righe) per trovare gli ID già scritti. */
-    async snapshot(sheet, tab) {
+    async snapshot(sheet, tab, items) {
       const T = C.TABS[tab], k = sheet + '|' + tab, last = A.known[k] || 0;
       let start = last > 120 ? last - 80 : 1;
       let rows = await getValues(sheet, start > 1 ? tab + '!A' + start + ':' + T.last : tab + '!A:' + T.last);
       if (start > 1 && !rows.length) { start = 1; rows = await getValues(sheet, tab + '!A:' + T.last); }
+      /* Build 21: una correzione di una riga vecchia (una pesata o una serie di settimane fa) può stare sopra le ultime righe lette.
+         Allora si legge tutta la scheda e la riga si trova dal suo ID: mai una scrittura alla cieca su un numero di riga ricordato. */
+      if (start > 1 && (items || []).some((it) => {
+        if (it.op !== 'fix' || rows.some((r) => String((r && r[T.key]) == null ? '' : r[T.key]).trim() === it.id)) return false;
+        const r = A.mem.rowOf && A.mem.rowOf[C.keyOf(it)];
+        return !r || r < start;
+      })) { start = 1; rows = await getValues(sheet, tab + '!A:' + T.last); }
       const cached = A.cache[sheet] && A.cache[sheet].values && A.cache[sheet].values[tab];
       const snap = { start, rows, head: start === 1 ? rows[0] || [] : cached ? cached[0] : null };
       A.known[k] = C.inspect(tab, snap).lastRow;
@@ -1574,10 +1598,18 @@ const Core = (() => {
     const col = (i) => String.fromCharCode(65 + i);
     await gs('update_values', { spreadsheetId: it.sheet, range: 'Scheda!' + col(iV) + ex.row + ':' + col(iA) + ex.row, values: [[C.txt(p.variante), C.txt(alt.join(' | '))]] }, 45000);
   };
+  /* Build 21: le correzioni di serie già nel foglio ma ancora in coda si vedono subito ovunque (progressi, «ultima volta», carichi proposti).
+     Solo sostituzioni di righe che il foglio ha già: le righe nuove della seduta restano fuori, come prima. */
+  function serieCorrette(id, values) {
+    const key = C.TABS.Serie.key, fix = new Map();
+    for (const it of A.queue) if (it.sheet === id && it.tab === 'Serie' && it.op === 'fix') fix.set(it.id, it.row.map((x) => (typeof x === 'string' && x.charAt(0) === "'" ? x.slice(1) : x)));
+    if (!fix.size) return values;
+    return values.map((r, i) => { if (!i) return r; const k = String(r && r[key] != null ? r[key] : '').trim(); return fix.has(k) ? fix.get(k) : r; });
+  }
   function rebuild(id, prevSig) {
     const c = A.cache[id]; if (!c) return;
     const today = C.isoDay(new Date()), v = c.values || {};
-    const scheda = C.parseScheda(v.Scheda || [], today), ps = C.parseSerie(v.Serie || []), sedute = C.parseSedute(v.Sedute || []);
+    const scheda = C.parseScheda(v.Scheda || [], today), ps = C.parseSerie(serieCorrette(id, v.Serie || [])), sedute = C.parseSedute(v.Sedute || []);
     const avvisi = scheda.avvisi.slice();
     const full = c.full || {};
     for (const d of full.dup || []) avvisi.push('Serie: l’ID riga «' + d.id + '» compare due volte (righe ' + d.righe.join(' e ') + '). Dimmelo in chat.');
@@ -2110,6 +2142,9 @@ const Core = (() => {
       return h + avvisiHtml(D);
     }
     const X = extra(id), g = giornata(id), w = g.w, nx = w.prossima;
+    /* Build 21: la mattina, dopo la pesata, il numero resta in vista con «correggi»: un errore si rifà subito. Mai durante la seduta. */
+    const po = pesoOggi(X);
+    if (!A.ses && po && d.getHours() < 13) h += '<button type="button" class="pline" data-a="pfix" data-v="' + esc(po.data) + '"><span class="mt">Peso di stamattina</span><span><span class="n">' + C.fmtKg(po.kg) + '</span> kg · <u>correggi</u></span></button>';
     const resta = () => (w.daFare.length ? 'Questa settimana ' + (w.daFare.length === 1 ? 'resta la seduta ' : 'restano le sedute ') + esc(V4.elenco(w.daFare)) + '.' : 'Settimana fatta: lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte.');
     if (A.ses) {
       const s = A.ses, n = s.esercizi.reduce((t, e) => t + work(e).length, 0), tot = s.esercizi.reduce((t, e) => t + planned(e), 0);
@@ -2121,7 +2156,7 @@ const Core = (() => {
     } else if (g.fatta && A.sel.ancora !== oggi) {
       const cl = A.closed && A.closed.id === g.fatta.id ? A.closed : null, left = cl ? A.queue.filter((q) => q.id.indexOf(cl.id) === 0).length : 0;
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatto</span> · oggi</p><h2 id="sh" class="big">Seduta ' + esc(g.fatta.seduta) + '</h2><p class="sub">' + (g.fatta.serie || 0) + ' serie' + (g.fatta.durata ? ' in ' + g.fatta.durata + ' min' : '') + '. ' + resta() + '</p>' + (left ? '<p class="hint">' + left + (left === 1 ? ' riga ancora in viaggio verso il foglio.' : ' righe ancora in viaggio verso il foglio.') + '</p>' : '') + '</div>';
-      if (w.daFare.length) h += '<button type="button" class="link2" data-a="ancora">Un’altra seduta oggi</button>';
+      h += '<div class="links"><button type="button" class="link2" data-a="psedoggi" data-v="' + esc(g.fatta.id || '') + '">Correggi una serie</button>' + (w.daFare.length ? '<button type="button" class="link2" data-a="ancora">Un’altra seduta oggi</button>' : '') + '</div>';
       h += '</section>' + settimanaHtml(D, w);
     } else if (g.riposo) {
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick">Oggi</p><h2 id="sh" class="big">Riposo</h2><p class="sub">Ieri seduta ' + esc(g.ieri.seduta) + '. La scheda vuole un giorno libero tra due sedute. ' + resta() + '</p></div><button type="button" class="btn2" data-a="alleno">Mi alleno lo stesso</button></section>';
@@ -2182,7 +2217,7 @@ const Core = (() => {
   /* La voce usa il riconoscimento del telefono, senza AI: solo nell'app installata (dentro Claude il microfono è chiuso). */
   const voceOk = () => SOLO && !!SR && !A.ui.voceNo;
   function bstep(id, val, nome, unita, meno, piu, lmeno, lpiu) {
-    return '<div class="bstep" role="group" aria-label="' + nome + '"><label for="' + id + '"><input id="' + id + '" class="n bnum" inputmode="' + (id === 'kg' ? 'decimal' : 'numeric') + '" autocomplete="off" placeholder="–" value="' + esc(val) + '"><span>' + esc(unita) + '</span></label><div class="pm"><button type="button" data-a="' + meno + '" aria-label="' + esc(lmeno) + '">' + ICON.minus + '</button><button type="button" data-a="' + piu + '" aria-label="' + esc(lpiu) + '">' + ICON.plus + '</button></div></div>';
+    return '<div class="bstep" role="group" aria-label="' + nome + '"><label for="' + id + '"><input id="' + id + '" class="n bnum" inputmode="' + (/kg$/.test(id) ? 'decimal' : 'numeric') + '" autocomplete="off" placeholder="–" value="' + esc(val) + '"><span>' + esc(unita) + '</span></label><div class="pm"><button type="button" data-a="' + meno + '" aria-label="' + esc(lmeno) + '">' + ICON.minus + '</button><button type="button" data-a="' + piu + '" aria-label="' + esc(lpiu) + '">' + ICON.plus + '</button></div></div>';
   }
   function vSeduta() {
     const s = A.ses, ex = s.esercizi[s.cur], def = ex.def, ed = A.ui.ed, w = work(ex), lt = lastFor(ex), unita = C.unitOf(def, ex.variante), step = C.stepOf(def, unita), tg = ex.target || bersaglio(ex);
@@ -2772,7 +2807,9 @@ const Core = (() => {
     let h = '<section class="card" aria-labelledby="peh"><p class="kick">' + esc(cap(e.sede)) + ' · ' + ss.length + (ss.length === 1 ? ' seduta' : ' sedute') + ' · <span class="state' + (t === 'sale' ? ' ok' : '') + '">' + PAROLA[t] + '</span></p><h2 id="peh" class="pt2">' + esc(e.nome) + '</h2>';
     h += grafico({ punti: ss.map((x) => ({ x: x.data, y: x.best.kg, t: C.fmtKg(x.best.kg) + ' × ' + x.best.rip })), unisci: true, etichetta: true, testo: 'Chili della serie migliore di ogni seduta: ' + ss.map((x) => C.dayIt(x.data) + ' ' + C.fmtKg(x.best.kg) + ' kg per ' + x.best.rip).join('; ') });
     h += '<p class="pw">Chili della serie migliore di ogni seduta; accanto all’ultima, chili per ripetizioni.</p></section>';
-    h += '<section aria-labelledby="pes"><h2 id="pes" class="lab15">Seduta per seduta</h2><ul class="rows">' + ss.slice().reverse().map((x) => '<li class="srl"><span class="on">' + C.dayIt(x.data) + '</span><span class="n">' + x.sets.map((y) => C.fmtKg(y.kg) + '×' + y.rip).join(' · ') + '</span></li>').join('') + '</ul></section>';
+    /* Build 21: ogni serie si tocca e si corregge; la data apre tutta la seduta. */
+    const byId = new Map(P.D.serie.map((r) => [r.idRiga, r]));
+    h += '<section aria-labelledby="pes"><h2 id="pes" class="lab15">Seduta per seduta · tocca una serie per correggerla</h2><ul class="rows">' + ss.slice().reverse().map((x) => '<li class="sedr">' + (x.sid ? '<button type="button" class="sedd" data-a="psed" data-v="' + esc(x.sid) + '" aria-label="Tutta la seduta di ' + esc(giornoCorto(x.data)) + '">' + C.dayIt(x.data) + '</button>' : '<span class="sedd">' + C.dayIt(x.data) + '</span>') + '<span class="schips">' + x.sets.map((y) => chipSerie(byId.get(y.id) || { kg: y.kg, rip: y.rip, n: y.n, idRiga: y.id })).join('') + '</span></li>').join('') + '</ul></section>';
     return h;
   }
   function progCorpo(P) {
@@ -2789,13 +2826,13 @@ const Core = (() => {
     if (!pesoOggi(X) && !A.ui.pesoForm) h += '<button type="button" class="btn2" data-a="pesoform">Segna il peso di oggi</button>';
     h += '</section>';
     if (!pesoOggi(X) && A.ui.pesoForm) h += pesoCard(X, 'prog');
-    return h + sezMisure(X);
+    return h + pesateHtml(X) + sezMisure(X);
   }
   function progCostanza(P) {
     const w = PP.settimaneSedute(P.D.sedute, P.oggi, 8);
     let h = '<section class="card" aria-labelledby="pcs"><p class="kick">Ultime otto settimane</p><h2 id="pcs" class="sub"><span class="big n">' + w.reduce((t, x) => t + x.n, 0) + '</span> <span class="mt">sedute</span></h2>';
     h += '<ol class="wks" aria-label="Settimana per settimana">' + w.slice().reverse().map((x) => '<li><span>Dal ' + C.dayIt(x.lun) + '</span><span class="n">' + (x.n ? x.n + (x.n === 1 ? ' seduta' : ' sedute') : '–') + '</span><span class="mt">' + (x.n ? x.lettere.split(' ').join(', ') + ' · ' + x.min + ' min' : 'nessuna') + '</span></li>').join('') + '</ol></section>';
-    return h + sezVolume(P.D, P.oggi);
+    return h + ultimeSedute(P.id) + sezVolume(P.D, P.oggi);
   }
   function sezVolume(D, oggi) {
     const v = PP.volume(D.serie, D.scheda, D.sedute, oggi);
@@ -2818,9 +2855,149 @@ const Core = (() => {
     } else h += '<button type="button" class="btn2" data-a="misform">' + (u ? 'Aggiorna le misure' : 'Prendi le misure') + '</button>';
     return h + '</section>';
   }
+  /* ---------- build 21: correggere pesate e serie passate ----------
+     Stessa regola di tutto il resto: la correzione passa dalla coda con l'ID riga e riscrive la stessa riga del foglio, mai una riga nuova. */
+  const giornoCorto = (iso) => { const g = R.giorni(iso, today()); return g === 0 ? 'oggi' : g === 1 ? 'ieri' : giornoSett(iso) + ' ' + C.dayIt(iso); };
+  const giornoLungo = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long' });
+  function pesateHtml(X) {
+    if (!X.peso.length) return '';
+    const xs = X.peso.slice().reverse(), tutte = !!A.ui.pesateTutte, vis = tutte ? xs : xs.slice(0, 7);
+    let h = '<section aria-labelledby="pzh"><h2 id="pzh" class="lab15">Pesate · tocca per correggere</h2><ul class="rows">';
+    h += vis.map((p) => '<li><button type="button" class="orow" data-a="pfix" data-v="' + esc(p.data) + '" aria-label="Correggi la pesata di ' + esc(giornoCorto(p.data)) + ': ' + C.fmtKg(p.kg) + ' chili"><span class="on">' + esc(cap(giornoCorto(p.data))) + '</span><span class="om"><span class="n">' + C.fmtKg(p.kg) + '</span> kg' + (p.bf != null ? ' · ' + C.fmtKg(p.bf) + '%' : '') + '</span></button></li>').join('');
+    return h + '</ul>' + (xs.length > 7 ? '<button type="button" class="link2" data-a="pesate">' + (tutte ? 'Solo le ultime' : 'Tutte le pesate (' + xs.length + ')') + '</button>' : '') + '</section>';
+  }
+  function pfixOpen(data) {
+    const p = extra(sheetId()).peso.find((x) => x.data === data); if (!p || A.ses) return;
+    A.ui.pfix = { data: p.data, id: p.id || '', kg: C.fmtKg(p.kg), bf: p.bf != null ? C.fmtKg(p.bf) : '', nota: p.nota || '', conferma: false, err: '' };
+    render();
+  }
+  const pfixTxt = (f) => (C.num(f.kg) != null ? 'Salva ' + f.kg + ' kg' : 'Salva');
+  function pfixSheet() {
+    const f = A.ui.pfix; if (!f) return '';
+    let h = '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="pfh"><div class="exh"><h2 id="pfh">Correggi la pesata</h2><button type="button" class="icon" data-a="pfixx" aria-label="Chiudi">' + ICON.x + '</button></div>';
+    h += '<p class="pw">' + esc(cap(giornoLungo(f.data))) + '. Nel foglio cambia la stessa riga.</p>';
+    h += '<p class="pbig"><label for="pfkg" class="vh">Peso in chili</label><input id="pfkg" class="n" inputmode="decimal" autocomplete="off" placeholder="–" value="' + esc(f.kg) + '"><span class="mt">kg</span></p>';
+    h += '<div class="psteps" role="group" aria-label="Correggi il peso"><button type="button" class="pst n" data-a="pfkg-" aria-label="Meno 0,1 chili">− 0,1</button><button type="button" class="pst n" data-a="pfkg+" aria-label="Più 0,1 chili">+ 0,1</button></div>';
+    if (f.bfOpen || f.bf) h += '<label class="fld" for="pfbf">Massa grassa della bilancia<span class="inrow"><input id="pfbf" inputmode="decimal" autocomplete="off" placeholder="%" value="' + esc(f.bf) + '"></span></label>';
+    if (f.err) h += '<p class="coach warn">' + esc(f.err) + '</p>';
+    h += '<button type="button" class="cta" data-a="pfixok">' + pfixTxt(f) + '</button>';
+    h += '<div class="links">' + (f.bfOpen || f.bf ? '' : '<button type="button" class="link2" data-a="pfbfopen">Massa grassa</button>') + (f.id ? '<button type="button" class="link2" data-a="pfixtogli">' + (f.conferma ? 'Tocca ancora per toglierla' : 'Togli la pesata') + '</button>' : '') + '</div>';
+    return h + '</section></div>';
+  }
+  function passoPfix(d) {
+    const f = A.ui.pfix; if (!f) return;
+    const cur = C.num(f.kg); f.kg = C.fmtKg(r1(Math.max(0, (cur == null ? 70 : cur) + d * 0.1))); f.conferma = false;
+    const i = $('#pfkg'); if (i) i.value = f.kg;
+    const b = $('[data-a=pfixok]'); if (b) b.textContent = pfixTxt(f);
+  }
+  function salvaPfix() {
+    const f = A.ui.pfix; if (!f) return;
+    const kg = C.num(f.kg), bf = C.num(f.bf);
+    if (kg == null || kg < 30 || kg > 250) { f.err = 'Scrivi il peso in chili, per esempio 70,5.'; render(); return; }
+    if (String(f.bf || '').trim() && (bf == null || bf <= 2 || bf >= 60)) { f.err = 'La massa grassa va in percentuale, per esempio 15.'; render(); return; }
+    const rid = f.id || 'peso/' + f.data;
+    A.ui.pfix = null;
+    metti('Peso', rid, C.pesoRow({ data: f.data, kg, bf: String(f.bf || '').trim() ? bf : null, nota: f.nota, id: rid }), 'fix');
+  }
+  function togliPfix() {
+    const f = A.ui.pfix; if (!f || !f.id) return;
+    if (!f.conferma) { f.conferma = true; render(); return; }
+    A.ui.pfix = null;
+    /* Mai arrivata nel foglio: basta toglierla dalla coda. */
+    const qi = A.queue.findIndex((q) => q.sheet === sheetId() && q.tab === 'Peso' && q.id === f.id && q.op === 'new' && !q.tries);
+    if (qi >= 0) { A.queue.splice(qi, 1); save(); render(); return; }
+    metti('Peso', f.id, C.pesoRow({ data: f.data, kg: null, bf: null, nota: 'tolta', id: f.id }), 'fix');
+  }
+
+  /* Le serie di una seduta: quelle del foglio, più quelle ancora in viaggio (una seduta appena chiusa). Le annullate non si vedono. */
+  function righeSeduta(id, sid) {
+    const D = A.data[id], rows = D.serie.filter((r) => r.idSeduta === sid && !r.annullata), have = new Set(D.serie.filter((r) => r.idSeduta === sid).map((r) => r.idRiga));
+    const q = A.queue.filter((it) => it.sheet === id && it.tab === 'Serie' && it.id.indexOf(sid + '/') === 0 && !have.has(it.id));
+    if (q.length) rows.push(...C.parseSerie([C.TABS.Serie.cols].concat(q.map((it) => it.row.map(un)))).rows.filter((r) => !r.annullata));
+    return rows;
+  }
+  function trovaSerie(id, rid) {
+    const D = A.data[id]; if (!D || !rid) return null;
+    const r = D.serie.find((x) => x.idRiga === rid); if (r) return r;
+    const it = A.queue.find((q) => q.sheet === id && q.tab === 'Serie' && q.id === rid);
+    return it ? C.parseSerie([C.TABS.Serie.cols, it.row.map(un)]).rows[0] : null;
+  }
+  const inSeduta = (r) => !!(A.ses && r && r.idSeduta === A.ses.id);
+  function chipSerie(r) {
+    const t = (r.risc ? 'R · ' : '') + C.fmtKg(r.kg) + ' × ' + (r.rip == null ? '–' : r.rip) + (r.rir ? '<small> · ' + esc(String(r.rir).replace('-', '–')) + '</small>' : '');
+    if (!r.idRiga || inSeduta(r)) return '<span class="schip n">' + t + '</span>';
+    return '<button type="button" class="schip n" data-a="sfix" data-v="' + esc(r.idRiga) + '" aria-label="Correggi ' + (r.risc ? 'il riscaldamento' : 'la serie ' + esc(r.n)) + ': ' + C.fmtKg(r.kg) + ' chili per ' + (r.rip == null ? 'nessuna ripetizione' : r.rip) + '">' + t + '</button>';
+  }
+  function progSeduta(P, sid) {
+    const id = P.id, s = seduteNote(id).find((x) => x.id === sid), rows = righeSeduta(id, sid);
+    if (!rows.length) return '<p class="pw">Nessuna serie di questa seduta nel foglio.</p>';
+    const r0 = rows[0], data = (s && s.data) || r0.data, lettera = (s && s.seduta) || r0.seduta, sede = (s && s.sede) || r0.sede, live = !!(A.ses && A.ses.id === sid), nw = rows.filter((r) => !r.risc).length;
+    let h = '<section class="card" aria-labelledby="psh"><p class="kick">' + esc(cap(sede)) + (s && s.durata ? ' · ' + s.durata + ' min' : '') + ' · ' + nw + ' serie</p><h2 id="psh" class="pt2">Seduta ' + esc(lettera) + ' · ' + esc(giornoCorto(data)) + '</h2>';
+    h += '<p class="pw">' + (live ? 'È la seduta in corso: le serie si correggono dalla seduta.' : 'Tocca una serie per correggere chili, ripetizioni o margine. Nel foglio cambia la stessa riga.') + '</p></section>';
+    const gr = [], m = new Map();
+    for (const r of rows) { const k = (r.exId || r.esercizio) + '|' + C.normVar(r.variante); let g = m.get(k); if (!g) { g = { nome: V4.nomeCorto(r.esercizio, r.variante), rows: [] }; m.set(k, g); gr.push(g); } g.rows.push(r); }
+    for (const g of gr) { g.rows.sort((a, b) => (b.risc - a.risc) || (C.num(a.n) || 0) - (C.num(b.n) || 0)); h += '<section class="sedex"><p class="sedn">' + esc(g.nome) + '</p><div class="schips">' + g.rows.map(chipSerie).join('') + '</div></section>'; }
+    return h;
+  }
+  function ultimeSedute(id) {
+    const sed = seduteNote(id).filter((s) => s.id).slice(-8).reverse();
+    if (!sed.length) return '';
+    return '<section aria-labelledby="ush"><h2 id="ush" class="lab15">Ultime sedute · tocca per vedere e correggere le serie</h2><ul class="rows">' + sed.map((s) => '<li><button type="button" class="orow" data-a="psed" data-v="' + esc(s.id) + '"><span class="on">Seduta ' + esc(s.seduta) + '<small class="mf"> · ' + esc(s.sede || '') + '</small></span><span class="om">' + esc(cap(giornoCorto(s.data))) + (s.serie ? ' · <span class="n">' + s.serie + '</span> serie' : '') + '</span></button></li>').join('') + '</ul></section>';
+  }
+  function sfixOpen(rid) {
+    const id = sheetId(), r = trovaSerie(id, rid); if (!r || r.annullata || inSeduta(r)) return;
+    const D = A.data[id], def = D.scheda.esercizi.find((e) => e.id === r.exId && e.sede === r.sede) || D.scheda.esercizi.find((e) => e.id === r.exId);
+    const unita = r.unita || (def && def.unita) || 'kg totali', step = def ? C.stepOf(def, unita) : /totali/.test(unita) ? 2.5 : 1;
+    A.ui.sfix = { id: rid, kg: C.fmtKg(r.kg), rip: r.rip == null ? '' : String(r.rip), marg: r.rir || '', risc: r.risc, n: r.n, nome: V4.nomeCorto(r.esercizio, r.variante), data: r.data, unita, step, conferma: false, err: '' };
+    render();
+  }
+  const sfixOk = (f) => { const kg = C.num(f.kg), rip = C.num(f.rip); return kg != null && kg >= 0 && kg <= 1000 && rip != null && rip >= 0 && rip <= 300 && rip === Math.round(rip); };
+  function updSgo() { const g = $('#sgo'); if (g && A.ui.sfix) g.disabled = !sfixOk(A.ui.sfix); }
+  function sfixSheet() {
+    const f = A.ui.sfix; if (!f) return '';
+    let h = '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sfh"><div class="exh"><h2 id="sfh">Correggi la serie</h2><button type="button" class="icon" data-a="sfixx" aria-label="Chiudi">' + ICON.x + '</button></div>';
+    h += '<p class="pw"><strong>' + esc(f.nome) + '</strong> · ' + (f.risc ? 'riscaldamento' : 'serie ' + esc(f.n)) + ' · ' + esc(giornoCorto(f.data)) + '. Nel foglio cambia la stessa riga.</p>';
+    h += '<div class="bsteps">' + bstep('skg', f.kg, 'Carico', f.unita.replace('kg totali', 'kg'), 'skg-', 'skg+', 'Meno ' + C.fmtKg(f.step) + ' chili', 'Più ' + C.fmtKg(f.step) + ' chili') + bstep('srip', f.rip, 'Ripetizioni', 'ripetizioni', 'srip-', 'srip+', 'Una ripetizione in meno', 'Una ripetizione in più') + '</div>';
+    if (!f.risc) h += '<p class="lab15">Margine: quante ne avevi ancora</p><div class="marg" role="group" aria-label="Margine della serie">' + [['0', '0', 'al limite'], ['1-2', '1–2', ''], ['3+', '3+', '']].map((m) => '<button type="button" data-a="smarg" data-v="' + m[0] + '" aria-pressed="' + (f.marg === m[0]) + '"><span class="n">' + m[1] + '</span>' + (m[2] ? '<small>' + m[2] + '</small>' : '') + '</button>').join('') + '</div>';
+    if (f.err) h += '<p class="coach warn">' + esc(f.err) + '</p>';
+    h += '<button type="button" class="cta" id="sgo" data-a="sfixok"' + (sfixOk(f) ? '' : ' disabled') + '>Aggiorna la serie</button><button type="button" class="link2" data-a="sfixtogli">' + (f.conferma ? 'Tocca ancora per toglierla' : 'Registrata per sbaglio: togli la serie') + '</button>';
+    return h + '</section></div>';
+  }
+  /* La riga intera, come la scrive la seduta: cambiano solo chili, ripetizioni e margine (o diventa «annullata»). La colonna Limite resta com'era. */
+  function rigaSerie(id, r, x) {
+    const raw = ((A.cache[id] || {}).values || {}).Serie || [], key = C.TABS.Serie.key, orig = raw.find((y, i) => i > 0 && y && String(y[key] == null ? '' : y[key]).trim() === r.idRiga);
+    const row = C.serieRow({ data: r.data, lettera: r.seduta, sede: r.sede, id: r.idSeduta }, { nome: r.esercizio, id: r.exId }, { variante: r.variante, risc: r.risc, n: r.n, kg: x.kg, rip: x.rip, margine: x.marg || null, unita: r.unita, nota: r.nota, void: !!x.void });
+    row[10] = orig && orig[10] != null ? C.txt(orig[10]) : ''; row[key] = C.txt(r.idRiga);
+    return row;
+  }
+  function scriviSerie(id, r, x) {
+    const it = { sheet: id, tab: 'Serie', id: r.idRiga, op: 'fix', row: rigaSerie(id, r, x), t: Date.now(), sig: x.void ? C.sig(null, null, '', r.variante) : C.sig(x.kg, x.rip, x.marg || '', r.variante) };
+    C.enqueue(A.queue, it);
+    /* La firma nuova subito: una lettura del foglio prima della scrittura non deve sembrare una modifica fatta fuori dall'app. */
+    const c = A.cache[id]; if (c && c.sig) { c.sig[r.idRiga] = it.sig; saveCache(); }
+    rebuild(id); save(); render(); autoKick();
+  }
+  function salvaSfix() {
+    const f = A.ui.sfix, id = sheetId(), r = f && trovaSerie(id, f.id);
+    if (!r) { A.ui.sfix = null; render(); return; }
+    if (!sfixOk(f)) { f.err = 'Servono i chili e le ripetizioni, per esempio 60 e 12.'; render(); return; }
+    A.ui.sfix = null;
+    scriviSerie(id, r, { kg: C.num(f.kg), rip: C.num(f.rip), marg: f.risc ? '' : f.marg });
+  }
+  function togliSfix() {
+    const f = A.ui.sfix, id = sheetId(), r = f && trovaSerie(id, f.id); if (!r) return;
+    if (!f.conferma) { f.conferma = true; render(); return; }
+    A.ui.sfix = null;
+    /* Mai arrivata nel foglio: basta toglierla dalla coda. */
+    const qi = A.queue.findIndex((q) => q.sheet === id && q.tab === 'Serie' && q.id === r.idRiga && q.op === 'new' && !q.tries);
+    if (qi >= 0) { A.queue.splice(qi, 1); save(); render(); return; }
+    scriviSerie(id, r, { void: true });
+  }
+  function fixSheets() { return A.view === 'seduta' || A.view === 'fine' ? '' : pfixSheet() + sfixSheet(); }
+
   function vProgressi() {
     const id = sheetId(), D = A.data[id], pv = A.ui.prog || '';
-    const titolo = { forza: 'Forza', corpo: 'Corpo', costanza: 'Costanza' }[pv] || (pv ? 'Esercizio' : 'Progressi');
+    const titolo = { forza: 'Forza', corpo: 'Corpo', costanza: 'Costanza' }[pv] || (pv.indexOf('sed:') === 0 ? 'Seduta' : pv ? 'Esercizio' : 'Progressi');
     let h = pv ? '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="pvai" data-v="' + (A.ui.progDa || '') + '" aria-label="Indietro">' + ICON.back + '</button><p class="stitle">' + titolo + '</p><span></span></header></div>' : '<header class="top"><h1 class="day">Progressi</h1></header>';
     h += '<div id="statusbox">' + statusHtml() + '</div>';
     if (!D) return h + '<p class="hint">Serve una prima lettura del foglio, con la rete.</p>';
@@ -2830,20 +3007,37 @@ const Core = (() => {
     if (pv === 'forza') return h + progForza(P);
     if (pv === 'corpo') return h + progCorpo(P);
     if (pv === 'costanza') return h + progCostanza(P);
+    if (pv.indexOf('sed:') === 0) return h + progSeduta(P, pv.slice(4));
     return h + progEsercizio(P, pv.replace(/^ex:/, ''));
   }
 
   /* ---------- gesti di cibo, peso e progressi ---------- */
   function gestoExtra(a, v, b) {
     const id = sheetId();
-    if (a === 'tab') { if (v === 'progressi' && A.view === 'progressi') A.ui.prog = ''; A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
+    if (a === 'tab') { A.ui.pfix = null; A.ui.sfix = null; if (v === 'progressi' && A.view === 'progressi') A.ui.prog = ''; A.ui.menu = false; A.view = v === 'settimana' ? 'cibo' : v; if (v === 'settimana') A.ui.ciboVista = 'settimana'; else if (v === 'cibo' && !A.ui.ciboVista) A.ui.ciboVista = 'oggi'; A.ui.altra = false; render(); scrollTo(0, 0); return true; }
     if (a === 'cvista') { A.ui.ciboVista = v; render(); return true; }
     if (a === 'pkg-' || a === 'pkg+') { if (A.ui.holdUsed) { A.ui.holdUsed = false; return true; } passoPeso(a === 'pkg+' ? 1 : -1); return true; }
     if (a === 'pieri') { const X = extra(id), last = X.peso[X.peso.length - 1]; if (last) { A.ui.peso = Object.assign({}, A.ui.peso || {}, { kg: C.fmtKg(last.kg), err: '' }); salvaPeso(); } return true; }
     if (a === 'peso') { salvaPeso(); return true; }
     if (a === 'pbfopen') { if (A.ui.peso) A.ui.peso.bfOpen = true; render(); const i = $('#pbf'); if (i) i.focus(); return true; }
     if (a === 'nopeso') { A.sel.pesoNo = today(); A.ui.peso = null; save(); render(); return true; }
-    if (a === 'pvai') { A.ui.prog = v || ''; A.ui.progDa = ''; render(); scrollTo(0, 0); return true; }
+    if (a === 'pvai') { if (v === 'oggi') { A.view = 'home'; A.ui.prog = ''; A.ui.progDa = ''; render(); scrollTo(0, 0); return true; } A.ui.prog = v || ''; A.ui.progDa = /^ex:/.test(v || '') ? 'forza' : ''; render(); scrollTo(0, 0); return true; }
+    /* Build 21: pesate e serie passate. */
+    if (a === 'pfix') { pfixOpen(v); return true; }
+    if (a === 'pfixx') { A.ui.pfix = null; render(); return true; }
+    if (a === 'pfixok') { salvaPfix(); return true; }
+    if (a === 'pfixtogli') { togliPfix(); return true; }
+    if (a === 'pfbfopen') { if (A.ui.pfix) A.ui.pfix.bfOpen = true; render(); const i = $('#pfbf'); if (i) i.focus(); return true; }
+    if (a === 'pfkg-' || a === 'pfkg+') { if (A.ui.holdUsed) { A.ui.holdUsed = false; return true; } passoPfix(a === 'pfkg+' ? 1 : -1); return true; }
+    if (a === 'pesate') { A.ui.pesateTutte = !A.ui.pesateTutte; render(); return true; }
+    if (a === 'psed' || a === 'psedoggi') { if (!v) return true; A.ui.progDa = a === 'psedoggi' ? 'oggi' : A.ui.prog || ''; A.ui.prog = 'sed:' + v; A.view = 'progressi'; A.ui.menu = false; render(); scrollTo(0, 0); return true; }
+    if (a === 'sfix') { sfixOpen(v); return true; }
+    if (a === 'sfixx') { A.ui.sfix = null; render(); return true; }
+    if (a === 'sfixok') { salvaSfix(); return true; }
+    if (a === 'sfixtogli') { togliSfix(); return true; }
+    if (a === 'smarg') { const f = A.ui.sfix; if (f) { f.marg = f.marg === v ? '' : v; f.conferma = false; render(); } return true; }
+    if (a === 'skg-' || a === 'skg+') { const f = A.ui.sfix; if (f) { const cur = C.num(f.kg) || 0; f.kg = C.fmtKg(Math.max(0, Math.round((cur + (a === 'skg+' ? f.step : -f.step)) * 100) / 100)); f.conferma = false; const i = $('#skg'); if (i) i.value = f.kg; updSgo(); } return true; }
+    if (a === 'srip-' || a === 'srip+') { const f = A.ui.sfix; if (f) { const cur = C.num(f.rip); f.rip = String(Math.max(0, cur == null ? 10 : cur + (a === 'srip+' ? 1 : -1))); f.conferma = false; const i = $('#srip'); if (i) i.value = f.rip; updSgo(); } return true; }
     if (a === 'pex') { A.ui.progDa = A.ui.prog || 'forza'; A.ui.prog = 'ex:' + v; render(); scrollTo(0, 0); return true; }
     if (a === 'pesoform') { A.ui.pesoForm = true; A.ui.peso = null; render(); return true; }
     if (a === 'pesox') { A.ui.pesoForm = false; A.ui.peso = null; render(); return true; }
@@ -2909,6 +3103,9 @@ const Core = (() => {
     else if ((t.id === 'mfp' || t.id === 'mfc' || t.id === 'mfg') && A.ui.mfix) A.ui.mfix[t.id.slice(2)] = t.value;
     else if ((t.id === 'pp' || t.id === 'pc' || t.id === 'pg') && A.ui.pasto) { A.ui.pasto[t.id] = t.value; const k = $('#pkcal'); if (k) k.textContent = kcalTxt(A.ui.pasto); }
     else if (/^m(vita|petto|braccio|coscia)$/.test(t.id) && A.ui.mis) A.ui.mis[t.id.slice(1)] = t.value;
+    else if (t.id === 'pfkg' && A.ui.pfix) { A.ui.pfix.kg = t.value; A.ui.pfix.conferma = false; const b = $('[data-a=pfixok]'); if (b) b.textContent = pfixTxt(A.ui.pfix); }
+    else if (t.id === 'pfbf' && A.ui.pfix) A.ui.pfix.bf = t.value;
+    else if ((t.id === 'skg' || t.id === 'srip') && A.ui.sfix) { A.ui.sfix[t.id.slice(1)] = t.value; A.ui.sfix.conferma = false; updSgo(); }
   }
 
   function render() {
@@ -2929,7 +3126,7 @@ const Core = (() => {
     const room = A.view === 'seduta' ? 'palestra' : 'casa';
     if (document.body.className !== 'room-' + room) { document.body.className = 'room-' + room; const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', room === 'palestra' ? '#0B0B0C' : '#F4F1EA'); }
     app.className = 'app v-' + A.view + (navv ? ' has-nav' : '');
-    app.innerHTML = (A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : A.view === 'cibo' ? vCibo() : A.view === 'pasto' ? vPasto() : A.view === 'progressi' ? vProgressi() : vHome()) + (navv ? nav(A.view) : '') + (A.ui.menu ? vMenu() : '');
+    app.innerHTML = (A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : A.view === 'cibo' ? vCibo() : A.view === 'pasto' ? vPasto() : A.view === 'progressi' ? vProgressi() : vHome()) + (navv ? nav(A.view) : '') + fixSheets() + (A.ui.menu ? vMenu() : '');
     lastStatus = null;
     updGo(); tick();
   }
@@ -2949,9 +3146,9 @@ const Core = (() => {
   let holdT = null, holdI = null;
   const holdStop = () => { clearTimeout(holdT); clearInterval(holdI); holdT = holdI = null; };
   document.addEventListener('pointerdown', (e) => {
-    const b = e.target.closest && e.target.closest('[data-a="pkg-"],[data-a="pkg+"]'); if (!b) return;
-    holdStop(); A.ui.holdUsed = false; const d = b.dataset.a === 'pkg+' ? 1 : -1;
-    holdT = setTimeout(() => { A.ui.holdUsed = true; passoPeso(d); holdI = setInterval(() => passoPeso(d), 110); }, 450);
+    const b = e.target.closest && e.target.closest('[data-a="pkg-"],[data-a="pkg+"],[data-a="pfkg-"],[data-a="pfkg+"]'); if (!b) return;
+    holdStop(); A.ui.holdUsed = false; const d = /\+$/.test(b.dataset.a) ? 1 : -1, passo = b.dataset.a.charAt(1) === 'f' ? passoPfix : passoPeso;
+    holdT = setTimeout(() => { A.ui.holdUsed = true; passo(d); holdI = setInterval(() => passo(d), 110); }, 450);
   });
   for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) document.addEventListener(ev, holdStop, true);
   document.addEventListener('click', (e) => {
@@ -2959,7 +3156,7 @@ const Core = (() => {
     const hit = e.target.closest('button,input,textarea');
     if (A.ses && A.ses.diag && hit && !hit.disabled) { A.ses.diag.taps += 1; if ((hit.dataset.a === 'set' || hit.dataset.a === 'marg') && scrollY > 4) A.ses.diag.scrolled += 1; }
     /* Un tocco sul fondo scuro chiude il foglio aperto (menu o Cambia). */
-    if (e.target.classList && e.target.classList.contains('scrim')) { A.ui.menu = false; A.ui.swap = false; render(); return; }
+    if (e.target.classList && e.target.classList.contains('scrim')) { A.ui.menu = false; A.ui.swap = false; A.ui.pfix = null; A.ui.sfix = null; render(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (gestoExtra(a, v, b)) return;
