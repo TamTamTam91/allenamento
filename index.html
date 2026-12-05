@@ -392,10 +392,13 @@ button.kb{border:0;padding:0;background:transparent;color:inherit;font:inherit;b
 
 /* fase 4 · cibo */
 .vie{display:flex;flex-direction:column;gap:6px}
-.via{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;padding:8px 14px;border-radius:var(--r);border:1.5px solid var(--edge);background:transparent;text-align:left;font-size:var(--t-md);font-weight:600}
-.via .n{font-size:22px;white-space:nowrap}
+.via{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;min-height:52px;padding:8px 14px;border-radius:var(--r);border:1.5px solid var(--edge);background:transparent;text-align:left;font-size:var(--t-md);font-weight:600}
+.via > :first-child{flex:1 1 9em;overflow-wrap:anywhere}
+.via .n{flex:none;max-width:100%;margin-inline-start:auto;font-size:22px;text-align:right;overflow-wrap:anywhere}
+.v-cibo .chip{flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
+.v-cibo .chip small{flex:none;max-width:100%}
 .minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:var(--t-sm)}
-.minis p{display:flex;flex-direction:column;line-height:1.2}
+.minis p{display:flex;flex-direction:column;line-height:1.2;overflow-wrap:anywhere}
 .minis .n{font-size:22px}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;border:0;background:transparent;text-align:left}
 .mthumb{flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover}
@@ -1464,11 +1467,25 @@ const Core = (() => {
     if (qm) { let q = C.num(qm[1]); const u = qm[2].toLowerCase(); q = u === 'kg' || u === 'l' ? q * 1000 : u === 'cl' ? q * 10 : q; if (q > 0 && q <= 5000 && !porz.some((x) => Math.abs(x.g - q) < 1)) porz.push({ nome: 'confezione', g: Math.round(q) }); }
     return { nome, marca, p100: pr, c100: cb, g100: gr, completo: pr != null && cb != null && gr != null, porzioni: porz, porz: porz.length ? porz[0].g : 100, ean: String(p.code || '').replace(/\D/g, ''), cat: '', fonte: 'Open Food Facts' + (p.code ? ' · ' + String(p.code).replace(/\D/g, '') : ''), id: V.alimentoId(nome) };
   };
-  /* I soliti: come prima (stessa descrizione, macro dell'ultima volta), ma quelli salvati apposta con «Salva come solito» vengono per primi. */
+  V.gruppoPasto = (id) => (id || '').replace(/-v\d+$/, '');
+  /* Un solito salvato con un nome conserva le singole righe della sua ultima occorrenza. */
   V.soliti = (macro, oggi, max) => {
-    const m = new Map();
+    const m = new Map(), gruppi = new Map();
     for (const x of macro) {
       if (!x.descr || x.data > oggi) continue;
+      const nome = / · salvato come solito: (.+?)(?: · corretto)?$/i.exec(x.fonte || '');
+      const gruppo = V.gruppoPasto(x.id);
+      if (nome && gruppo !== x.id) {
+        const k = gruppo + '|' + x.pasto;
+        if (!gruppi.has(k)) gruppi.set(k, { ...x, descr: nome[1], voci: [], p: 0, c: 0, g: 0, kcal: 0 });
+        const o = gruppi.get(k);
+        o.voci.push(x);
+        for (const n of ['p', 'c', 'g', 'kcal']) o[n] += x[n];
+        continue;
+      }
+      gruppi.set(x, x);
+    }
+    for (const x of gruppi.values()) {
       const k = x.descr.trim().toLowerCase(), o = m.get(k) || { n: 0, last: null, oggi: false, salvato: false };
       o.n += 1; if (!o.last || x.data >= o.last.data) o.last = x; if (x.data === oggi) o.oggi = true; if (/salvato come solito/i.test(x.fonte || '')) o.salvato = true; m.set(k, o);
     }
@@ -1580,8 +1597,8 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 27';
-  const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW#cosa-mangi';
+  const BUILD = 'V4 · build 28';
+  const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
   /* Vero nell'app staccata da Claude (stessa pagina, con Google al posto del connettore). */
@@ -2666,6 +2683,7 @@ const Core = (() => {
   const segno = (x) => (x >= 0 ? '+' : '−') + C.fmtKg(Math.abs(Math.round(x * 100) / 100)) + ' kg';
   const corto = (s) => { const t = String(s || '').split(':')[0].trim(); return t.length > 42 ? t.slice(0, 40).trim() + '…' : t; };
   const fonteTxt = (f) => (/salvato come solito/i.test(f) ? 'Salvato come solito' : /^dispensa/i.test(f) ? 'Dalla dispensa' : /^solito/i.test(f) ? 'Solito' : /^stima/i.test(f) ? 'Stima di Sonnet' + (/foto/i.test(f) ? ' dalla foto' : '') : /^a mano/i.test(f) ? 'Scritto da te' : f || '');
+  const TIPI_PASTO = ['Colazione', 'Pranzo', 'Cena', 'Spuntino'];
   const pastoOra = () => { const h = new Date().getHours(); return h < 11 ? 'Colazione' : h < 15 ? 'Pranzo' : h < 18 ? 'Spuntino' : 'Cena'; };
   const giornoBreve = (iso) => ['D', 'L', 'M', 'M', 'G', 'V', 'S'][new Date(iso + 'T12:00:00').getDay()];
   /* Le righe di cibo, peso, obiettivi e misure ancora in coda si vedono subito, come se fossero già nel foglio. */
@@ -2812,17 +2830,29 @@ const Core = (() => {
       h += '<section class="card mac" aria-labelledby="prh"><div><p class="kick">Proteine ' + dg + '</p><h2 id="prh" class="sub"><span class="big n">' + Math.round(g.p) + '</span> <span class="mut">g su ' + ob.proteine + '</span>' + (resto > 0.5 ? '' : ' <span class="state ok">A posto</span>') + '</h2></div>';
       h += '<div class="bar" role="img" aria-label="' + Math.round(g.p) + ' grammi di proteine su ' + ob.proteine + '"><i style="width:' + Math.min(100, Math.round((g.p / ob.proteine) * 100)) + '%"></i></div>';
       if (resto > 0.5) h += '<p class="pw" id="prresto">' + (passato ? 'Ne sono mancati' : 'Ne mancano') + ' <span class="n">' + Math.round(resto) + '</span> g.</p>';
-      if (vie.length) h += '<p class="lab15">Per chiuderle, dai tuoi soliti</p><div class="vie">' + vie.map((v, i) => '<button type="button" class="via" data-a="chiudi" data-v="' + i + '"><span>' + esc(v.pasti.map((x) => corto(x.descr)).join(' + ')) + '</span><span class="n">' + v.p + ' g</span></button>').join('') + '</div>';
+      if (vie.length) h += '<p class="lab15">Per chiuderle, dai tuoi soliti</p><div class="vie">' + vie.map((v, i) => '<button type="button" class="via" data-a="chiudi" data-v="' + i + '"><span>' + esc(v.pasti.map((x) => corto(x.descr)).join(' + ')) + '</span><span class="n">' + v.p + '&nbsp;g</span></button>').join('') + '</div>';
       h += '<div class="minis">' + [['Carboidrati', g.c, ob.carboidrati], ['Grassi', g.g, ob.grassi], ['kcal', g.kcal, tk]].map((x) => '<p><span class="mt">' + x[0] + '</span><span><span class="n">' + C.fmtInt(x[1]) + '</span><span class="mt"> / ' + C.fmtInt(x[2]) + '</span></span></p>').join('') + '</div></section>';
     } else if (g.pasti) h += '<p class="pw">' + maiusc(nomeGiorno(giorno)) + ': P ' + Math.round(g.p) + ' · C ' + Math.round(g.c) + ' · G ' + Math.round(g.g) + ' · ' + C.fmtInt(g.kcal) + ' kcal</p>';
     const oggiP = X.macro.filter((m) => m.data === giorno);
     if (ieri) h += ieriCard(ieri);
-    if (db) caricaMini(oggiP.filter((m) => /foto/i.test(m.fonte || '')).map((m) => m.id).filter(Boolean));
-    h += '<section aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti ' + dg + (oggiP.length ? ' · tocca per correggere' : '') + '</h2>' + (oggiP.length ? '<ul class="meals">' + oggiP.map((x) => { const im = A.mini && A.mini[x.id]; return '<li><button type="button" class="mrow" data-a="mcorreggi" data-v="' + esc(x.id) + '"' + (x.id ? '' : ' disabled') + '>' + (im ? '<img class="mthumb" alt="" src="' + esc(im) + '">' : '') + '<span class="mi"><span class="mn">' + esc(x.pasto || 'Pasto') + ' · ' + esc(corto(x.descr)) + '</span><span class="mm n">P ' + Math.round(x.p) + ' · C ' + Math.round(x.c) + ' · G ' + Math.round(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></span></button></li>'; }).join('') + '</ul>' : '<p class="pw">Nessun pasto segnato.</p>') + '</section>';
+    if (db) caricaMini([...new Set(oggiP.filter((m) => /foto/i.test(m.fonte || '')).map((m) => V4.gruppoPasto(m.id)).filter(Boolean))]);
+    h += '<section aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti ' + dg + '</h2>';
+    const tipi = new Set([...TIPI_PASTO, ...oggiP.map((x) => x.pasto || 'Pasto')]);
+    for (const tipo of tipi) {
+      const righe = oggiP.filter((x) => (x.pasto || 'Pasto') === tipo), viste = new Set();
+      h += '<div class="flat"><h3 class="lab0">' + esc(tipo) + '</h3>';
+      if (righe.length) h += '<ul class="meals">' + righe.map((x) => {
+        const gruppo = V4.gruppoPasto(x.id), im = !viste.has(gruppo) && A.mini && A.mini[gruppo];
+        if (im) viste.add(gruppo);
+        return '<li><button type="button" class="mrow" data-a="mcorreggi" data-v="' + esc(x.id) + '"' + (x.id ? '' : ' disabled') + '>' + (im ? '<img class="mthumb" alt="" src="' + esc(im) + '">' : '') + '<span class="mi"><span class="mn">' + esc(gruppo === x.id || !x.id ? corto(x.descr) : x.descr) + '</span><span class="mm n">P ' + C.fmtKg(x.p) + ' · C ' + C.fmtKg(x.c) + ' · G ' + C.fmtKg(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></span></button></li>';
+      }).join('') + '</ul>';
+      if (TIPI_PASTO.includes(tipo)) h += '<button type="button" class="link2" data-a="nuovopasto" data-v="' + tipo + '" aria-label="Aggiungi alimenti a ' + tipo.toLowerCase() + '">Aggiungi alimenti</button>';
+      h += '</div>';
+    }
+    h += '</section>';
     /* I soliti di quest'ora prima degli altri: a colazione le colazioni. */
     const ora = passato ? '' : pastoOra(), ord = sol.map((x, i) => ({ x, i })).sort((a, b) => ((b.x.pasto === ora) - (a.x.pasto === ora)) || a.i - b.i);
     if (sol.length) h += '<section aria-labelledby="sth2"><h2 id="sth2" class="lab15">' + (passato ? 'I tuoi soliti, un tocco · vanno ' + (nomeGiorno(giorno) === 'ieri' ? 'su ieri' : 'sul ' + C.dayIt(giorno)) : 'I tuoi soliti, un tocco') + (ora && ord[0].x.pasto === ora ? ' · prima quelli di ' + ora.toLowerCase() : '') + '</h2><div class="chips">' + ord.map((o) => '<button type="button" class="chip" data-a="solito" data-v="' + o.i + '"><span>' + esc(corto(o.x.descr)) + '</span><small class="n">P ' + Math.round(o.x.p) + '</small></button>').join('') + '</div></section>';
-    h += '<button type="button" class="' + (!ob || A.ui.obEdit || ieri ? 'btn2' : 'cta') + '" data-a="nuovopasto">' + (passato ? 'Aggiungi un pasto ' + dg : ai() ? 'Fotografa o racconta un pasto' : 'Aggiungi un pasto') + '</button>';
     if (ob && !A.ui.obEdit && !passato) h += '<button type="button" class="link2" data-a="obedit">Cambia gli obiettivi</button>';
     return h + correggiSheet(X);
   }
@@ -2839,13 +2869,14 @@ const Core = (() => {
   /* Correggere un pasto: stessa riga del foglio, aggiornata. */
   function correggiSheet(X) {
     const f = A.ui.mfix; if (!f) return '';
-    let h = '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="mfh"><div class="exh"><h2 id="mfh">Correggi il pasto</h2><button type="button" class="icon" data-a="mfixx" aria-label="Chiudi">' + ICON.x + '</button></div>';
-    h += seg('Pasto', ['Colazione', 'Pranzo', 'Cena', 'Spuntino'].map((t) => ({ a: 'mfixt', v: t, t })), f.pasto, 'four');
+    let h = '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="mfh"><div class="exh"><h2 id="mfh">Correggi ' + (f.alimento ? 'l’alimento' : 'il pasto') + '</h2><button type="button" class="icon" data-a="mfixx" aria-label="Chiudi">' + ICON.x + '</button></div>';
+    h += seg('Pasto', TIPI_PASTO.map((t) => ({ a: 'mfixt', v: t, t })), f.pasto, 'four');
     h += '<label class="fld" for="mfd">Cosa hai mangiato<textarea id="mfd" rows="2">' + esc(f.descr) + '</textarea></label>';
     h += '<label class="fld" for="mfn">Note<textarea id="mfn" rows="2" placeholder="Grammi, marca, cottura">' + esc(f.note || '') + '</textarea></label>';
     h += '<div class="mgrid">' + [['mfp', 'Proteine', f.p], ['mfc', 'Carboidrati', f.c], ['mfg', 'Grassi', f.g]].map((x) => '<label class="mfld" for="' + x[0] + '"><span>' + x[1] + '</span><input id="' + x[0] + '" class="n" inputmode="decimal" autocomplete="off" value="' + esc(x[2]) + '"></label>').join('') + '</div>';
     if (f.err) h += '<p class="coach">' + esc(f.err) + '</p>';
-    h += '<button type="button" class="cta" data-a="mfixok">Aggiorna il pasto</button><button type="button" class="link2" data-a="togli" data-v="' + esc(f.id) + '">Togli il pasto</button></section></div>';
+    const voce = f.alimento ? 'l’alimento' : 'il pasto';
+    h += '<button type="button" class="cta" data-a="mfixok">Aggiorna ' + voce + '</button><button type="button" class="link2" data-a="togli" data-v="' + esc(f.id) + '">Togli ' + voce + '</button></section></div>';
     return h;
   }
   function ciboSettimana(X, ob, oggi) {
@@ -2869,10 +2900,11 @@ const Core = (() => {
   }
 
   /* ---------- nuovo pasto ---------- */
-  const macroVoce = (v) => ({ p: Math.round((v.grammi * v.p100) / 100), c: Math.round((v.grammi * v.c100) / 100), g: Math.round((v.grammi * v.g100) / 100) });
+  const macroVoce = (v) => V4.macroDi(v, v.grammi);
   const totStima = (s) => { const t = s.voci.reduce((a, v) => { const m = macroVoce(v); return { p: a.p + m.p, c: a.c + m.c, g: a.g + m.g }; }, { p: 0, c: 0, g: 0 }); t.kcal = C.kcal(t.p, t.c, t.g); return t; };
   const kcalTxt = (u) => { const p = C.num(u.pp) || 0, c = C.num(u.pc) || 0, g = C.num(u.pg) || 0; return p || c || g ? 'Circa ' + C.fmtInt(C.kcal(p, c, g)) + ' kcal.' : 'Le calorie le calcolo io dalle macro.'; };
   const nuovoPasto = () => ({ pasto: pastoOra(), descr: '', nome: '', marca: '', gr: '', pp: '', pc: '', pg: '', stima: null, busy: false, err: '', errM: '', piatto: [], cerca: '', mano: false, foto: [], solito: false, nomeSolito: '', db: false, off: null, dbMsg: '' });
+  const linkPastoClaude = (u, voce) => ART_LINK + '#' + (voce ? 'descrivi-a-voce' : 'cosa-mangi') + '?' + new URLSearchParams({ pasto: u.pasto, giorno: u.giorno || '' });
   /* Build 22: più foto per pasto (piatto, etichetta, confezione) e le note con i grammi. Una sola stima, a richiesta. */
   const maxFoto = () => Math.max(1, Math.min(4, A.ui.aiMax || 4));
   const fotoStrip = (u, conX) => (u.foto.length ? '<ul class="fotos" aria-label="Foto del pasto">' + u.foto.map((f, i) => '<li><img alt="Foto ' + (i + 1) + ' del pasto" src="' + esc(f.mini || '') + '">' + (conX ? '<button type="button" class="fx" data-a="pfotox" data-v="' + i + '" aria-label="Togli la foto ' + (i + 1) + '">' + ICON.x + '</button>' : '') + '</li>').join('') + '</ul>' : '');
@@ -2882,19 +2914,24 @@ const Core = (() => {
      Build 23: ogni alimento si conta anche in porzioni di casa («3 × uovo medio»), con i tasti − e + che vanno di una porzione. */
   const conMarca = (a) => (a.marca && V4.slug(a.nome).indexOf(V4.slug(a.marca)) < 0 ? a.nome + ', ' + a.marca : a.nome);
   const qtaTxt = (x) => (x.unit ? V4.qTxt(x.q) + ' × ' + x.unit.nome : '');
+  const alimentoPiatto = (x, X) => x.manuale ? x.a : X.alimenti.find((a) => a.id === x.id) || x.a;
   function piattoHtml(u, X) {
     if (!u.piatto.length) return '';
     let t = { p: 0, c: 0, g: 0 };
     let h = '<section class="card" aria-labelledby="pth"><h2 id="pth" class="lab0">Nel piatto</h2><ul class="voci">';
     u.piatto.forEach((x, i) => {
-      const a = X.alimenti.find((y) => y.id === x.id) || x.a, m = V4.macroDi(a, x.grammi), ps = a.porzioni || [];
+      const a = alimentoPiatto(x, X), m = x.manuale || V4.macroDi(a, x.grammi), ps = a.porzioni || [];
       t = { p: t.p + m.p, c: t.c + m.c, g: t.g + m.g };
-      h += '<li class="pv"><div class="pvr"><div class="vi"><span class="vn">' + esc(conMarca(a)) + '</span>' + (x.unit ? '<span class="vu">' + esc(qtaTxt(x)) + '</span>' : '') + '<span class="vm n">P ' + Math.round(m.p) + ' · C ' + Math.round(m.c) + ' · G ' + Math.round(m.g) + '</span></div><div class="vq"><button type="button" data-a="dq-" data-v="' + i + '" aria-label="Meno ' + esc(a.nome) + '">' + ICON.minus + '</button><span class="n">' + x.grammi + ' g</span><button type="button" data-a="dq+" data-v="' + i + '" aria-label="Più ' + esc(a.nome) + '">' + ICON.plus + '</button></div></div>';
-      if (ps.length) h += '<div class="porz" role="group" aria-label="Conta ' + esc(a.nome) + ' in">' + '<button type="button" class="pchip" data-a="dunit" data-v="' + i + '|g" aria-pressed="' + !x.unit + '">grammi</button>' + ps.map((pp, k) => '<button type="button" class="pchip" data-a="dunit" data-v="' + i + '|' + k + '" aria-pressed="' + !!(x.unit && x.unit.nome === pp.nome && x.unit.g === pp.g) + '">' + esc(pp.nome) + ' <small class="n">' + C.fmtKg(pp.g) + ' g</small></button>').join('') + '</div>';
+      h += '<li class="pv"><div class="pvr"><div class="vi"><span class="vn">' + esc(conMarca(a)) + '</span>' + (x.unit ? '<span class="vu">' + esc(qtaTxt(x)) + '</span>' : '') + '<span class="vm n">P ' + C.fmtKg(m.p) + ' · C ' + C.fmtKg(m.c) + ' · G ' + C.fmtKg(m.g) + '</span></div><div class="vq">';
+      h += x.manuale
+        ? '<span class="n">' + (x.manuale.pesato ? x.grammi + ' g' : '1 porzione') + '</span><button type="button" data-a="dtogli" data-v="' + i + '" aria-label="Togli ' + esc(a.nome) + '">' + ICON.x + '</button>'
+        : '<button type="button" data-a="dq-" data-v="' + i + '" aria-label="Meno ' + esc(a.nome) + '">' + ICON.minus + '</button><span class="n">' + x.grammi + ' g</span><button type="button" data-a="dq+" data-v="' + i + '" aria-label="Più ' + esc(a.nome) + '">' + ICON.plus + '</button>';
+      h += '</div></div>';
+      if (!x.manuale && ps.length) h += '<div class="porz" role="group" aria-label="Conta ' + esc(a.nome) + ' in">' + '<button type="button" class="pchip" data-a="dunit" data-v="' + i + '|g" aria-pressed="' + !x.unit + '">grammi</button>' + ps.map((pp, k) => '<button type="button" class="pchip" data-a="dunit" data-v="' + i + '|' + k + '" aria-pressed="' + !!(x.unit && x.unit.nome === pp.nome && x.unit.g === pp.g) + '">' + esc(pp.nome) + ' <small class="n">' + C.fmtKg(pp.g) + ' g</small></button>').join('') + '</div>';
       h += '</li>';
     });
     h += '</ul><p class="tot n">P ' + Math.round(t.p) + ' · C ' + Math.round(t.c) + ' · G ' + Math.round(t.g) + '</p><p class="pw">Circa ' + C.fmtInt(C.kcal(t.p, t.c, t.g)) + ' kcal. Per togliere un alimento portalo a zero.</p></section>';
-    return h + '<button type="button" class="cta" data-a="dsalva">Salva ' + esc(u.pasto.toLowerCase()) + '</button>';
+    return h;
   }
   /* Quantità iniziale: se la porzione solita è un numero intero di porzioni di casa (150 g = 3 uova medie), si parte da lì. */
   function unitaIniziale(a) {
@@ -2907,7 +2944,7 @@ const Core = (() => {
     if (u.piatto.some((p) => p.id === a.id)) { u.dbMsg = conMarca(a) + ' è già nel piatto.'; return false; }
     const ui = unitaIniziale(a), x = { id: a.id, grammi: ui ? Math.round(ui.q * ui.unit.g) : Math.round(a.porz || 100), a, unit: ui ? ui.unit : null, q: ui ? ui.q : 0 };
     if (fresco) x.nuovo = true;
-    u.piatto.push(x); u.dbMsg = ''; return true;
+    u.piatto.push(x); u.dbMsg = ''; salvaBozza(false); return true;
   }
   /* La banca dati: la dispensa del foglio (CREA, etichette, prodotti già usati) e, nell'app installata, Open Food Facts con il codice a barre. */
   const ONLINE_DB = () => SOLO;
@@ -3002,18 +3039,19 @@ const Core = (() => {
   }
   function vPasto() {
     const u = A.ui.pasto, X = extra(sheetId()), conAI = ai();
-    let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="tab" data-v="cibo" aria-label="Torna al cibo">' + ICON.back + '</button><p class="stitle">' + (u.giorno ? 'Pasto ' + esc(diGiorno(u.giorno)) : A.ui.cosa ? 'Cosa mangi?' : 'Nuovo pasto') + '</p><span></span></header><div id="statusbox">' + statusHtml() + '</div></div>';
+    let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="pastox" aria-label="Torna al cibo">' + ICON.back + '</button><p class="stitle">' + (u.giorno ? 'Alimenti ' + esc(diGiorno(u.giorno)) : A.ui.cosa ? 'Cosa mangi?' : 'Aggiungi alimenti') + '</p><span></span></header><div id="statusbox">' + statusHtml() + '</div></div>';
     if (u.giorno) h += '<p class="coach gpast">Lo segno ' + esc(nomeGiorno(u.giorno) === 'ieri' ? 'su ieri, ' + GIORNI_IT[new Date(u.giorno + 'T12:00:00').getDay()] + ' ' + C.dayIt(u.giorno) : 'su ' + nomeGiorno(u.giorno)) + ', non su oggi.</p>';
-    h += seg('Pasto', ['Colazione', 'Pranzo', 'Cena', 'Spuntino'].map((t) => ({ a: 'ptipo', v: t, t })), u.pasto, 'four');
+    h += seg('Pasto', TIPI_PASTO.map((t) => ({ a: 'ptipo', v: t, t })), u.pasto, 'four');
     if (u.stima) {
       const s = u.stima, t = totStima(s);
       h += fotoStrip(u, false);
       h += '<section class="card" aria-labelledby="sth"><h2 id="sth" class="lab0">' + esc(s.titolo || 'Stima') + ': correggi le quantità</h2><ul class="voci">';
-      s.voci.forEach((v, i) => { const m = macroVoce(v); h += '<li><div class="vi"><span class="vn">' + esc(v.nome) + ' ' + tagVoce(v) + '</span><span class="vm n">P ' + m.p + ' · C ' + m.c + ' · G ' + m.g + '</span></div><div class="vq"><button type="button" data-a="vq-" data-v="' + i + '" aria-label="Meno ' + esc(v.nome) + '">' + ICON.minus + '</button><span class="n">' + v.grammi + ' g</span><button type="button" data-a="vq+" data-v="' + i + '" aria-label="Più ' + esc(v.nome) + '">' + ICON.plus + '</button></div></li>'; });
-      h += '</ul><p class="tot n">P ' + t.p + ' · C ' + t.c + ' · G ' + t.g + '</p><p class="pw">Circa ' + C.fmtInt(t.kcal) + ' kcal. ' + esc(s.nota || 'Una stima da foto può sbagliare del 15–20%.') + '</p>' + (u.descr.trim() ? '<p class="pw">Le tue note: «' + esc(u.descr.trim()) + '»</p>' : '') + '</section>';
+      s.voci.forEach((v, i) => { const m = macroVoce(v); h += '<li><div class="vi"><span class="vn">' + esc(v.nome) + ' ' + tagVoce(v) + '</span><span class="vm n">P ' + C.fmtKg(m.p) + ' · C ' + C.fmtKg(m.c) + ' · G ' + C.fmtKg(m.g) + '</span></div><div class="vq"><button type="button" data-a="vq-" data-v="' + i + '" aria-label="Meno ' + esc(v.nome) + '">' + ICON.minus + '</button><span class="n">' + v.grammi + ' g</span><button type="button" data-a="vq+" data-v="' + i + '" aria-label="Più ' + esc(v.nome) + '">' + ICON.plus + '</button><button type="button" data-a="vtogli" data-v="' + i + '" aria-label="Togli ' + esc(v.nome) + '">' + ICON.x + '</button></div></li>'; });
+      h += '</ul><p class="tot n">P ' + C.fmtKg(t.p) + ' · C ' + C.fmtKg(t.c) + ' · G ' + C.fmtKg(t.g) + '</p><p class="pw">Circa ' + C.fmtInt(t.kcal) + ' kcal.' + (s.nota ? ' ' + esc(s.nota) : '') + '</p>' + (u.descr.trim() ? '<p class="pw">Le tue note: «' + esc(u.descr.trim()) + '»</p>' : '') + '</section>';
       h += '<label class="chk"><input type="checkbox" id="psol"' + (u.solito ? ' checked' : '') + '><span>Salva come solito</span></label>';
       if (u.solito) h += '<label class="fld" for="pnsol">Nome del solito<span class="inrow"><input id="pnsol" type="text" autocomplete="off" value="' + esc(u.nomeSolito) + '" placeholder="Per esempio: pranzo in ufficio"></span></label>';
-      h += '<button type="button" class="cta" data-a="pconferma">Conferma ' + esc(u.pasto.toLowerCase()) + '</button><button type="button" class="link2" data-a="pscarta">Rifai la stima</button>';
+      h += piattoHtml(u, X);
+      h += '<button type="button" class="cta" data-a="pconferma"' + (u.piatto.length || s.voci.some((v) => v.grammi > 0) ? '' : ' disabled') + '>Salva alimenti in ' + esc(u.pasto.toLowerCase()) + '</button><button type="button" class="link2" data-a="pscarta">Rifai la stima</button>';
       h += '<p class="hint">Gli alimenti confermati entrano nella tua dispensa (quelli dell’etichetta con i valori della confezione): sul telefono li ritrovi senza AI. Una richiesta a Sonnet per ogni stima.</p>';
       return h;
     }
@@ -3032,17 +3070,22 @@ const Core = (() => {
         }
         h += '<p class="hint">' + (nf ? 'Anche l’etichetta o la confezione: i valori stampati valgono più di una stima. ' + nf + ' di ' + maxFoto() + ' foto.' : 'Puoi aggiungere fino a ' + maxFoto() + ' foto: il piatto e, se c’è, l’etichetta.') + '</p>';
       } else if (!A.ui.aiImg && !u.busy) h += '<p class="hint">Qui le foto non si possono mandare: scrivi il pasto nelle note.</p>';
-      h += '<label class="fld" for="pdescr">Note: grammi, marca, cottura<textarea id="pdescr" rows="3" placeholder="Per esempio: 80 g di riso a crudo, 150 g di petto di pollo, un cucchiaio d’olio">' + esc(u.descr) + '</textarea></label>';
+      const ascolta = dictOnPasto(u);
+      h += '<button type="button" class="btn2" data-a="pvoce" aria-pressed="' + ascolta + '"' + (u.busy ? ' disabled' : '') + '>' + ICON_MIC + (ascolta ? 'Ferma dettatura' : 'Descrivi a voce') + '</button>';
+      if (u.voceMsg) h += '<p class="hint" role="status">' + esc(u.voceMsg) + '</p>';
+      h += '<label class="fld" for="pdescr">Descrizione e note<textarea id="pdescr" rows="3" placeholder="Per esempio: 80 g di riso a crudo, 150 g di petto di pollo, un cucchiaio d’olio">' + esc(u.descr) + '</textarea></label>';
       if (u.busy) h += '<p class="coach" role="status">' + (u.busy === 'foto' ? 'Preparo la foto…' : 'Sonnet sta stimando il pasto' + (nf ? ' da ' + (nf === 1 ? 'una foto' : nf + ' foto') : '') + '…') + '</p>';
       if (u.err) h += '<p class="coach" role="status">' + esc(u.err) + '</p>';
-      h += '<button type="button" class="' + (prim && (pronto || !A.ui.aiImg || pieno) ? 'cta' : 'btn2') + '" data-a="stima" id="pstimab"' + (u.busy ? ' disabled' : '') + '>Stima il pasto</button>';
+      h += '<button type="button" class="' + (prim && (pronto || !A.ui.aiImg || pieno) ? 'cta' : 'btn2') + '" data-a="stima" id="pstimab"' + (u.busy || ascolta ? ' disabled' : '') + '>Stima il pasto</button>';
     }
     /* Build 23: niente più lista lunga. Le strade sono tasti: foto (dentro Claude), macro a mano, e la banca dati, che si apre solo a richiesta. */
-    h += piattoHtml(u, X);
-    if (u.db) h += dbHtml(u, X);
-    if (SOLO) h += '<a class="btn2" href="' + ART_LINK + '" target="_blank" rel="noopener">' + ICON.cam + 'Foto: apri in Claude</a>';
+    if (SOLO) {
+      h += '<a class="btn2" href="' + esc(linkPastoClaude(u, false)) + '" target="_blank" rel="noopener">' + ICON.cam + 'Fotografa in Claude</a>';
+      h += '<a class="btn2" href="' + esc(linkPastoClaude(u, true)) + '" target="_blank" rel="noopener">' + ICON_MIC + 'Descrivi a voce in Claude</a>';
+    }
     if (!u.mano) h += '<button type="button" class="btn2" data-a="pmano">' + ICON.pen + 'Scrivi le macro a mano</button>';
     if (!u.db) h += '<button type="button" class="btn2" data-a="pdb">' + ICON.search + 'Aggiungi dal database</button><p class="hint">' + (X.alimenti.length ? X.alimenti.length + ' alimenti con marca e porzioni' : 'La dispensa del foglio') + (ONLINE_DB() ? ', più Open Food Facts e il codice a barre.' : '. Le etichette fotografate entrano qui da sole.') + '</p>';
+    if (u.db) h += dbHtml(u, X);
     if (u.mano) {
       /* Build 24: anche un cibo scritto a mano entra nel database, con nome, marca e macro (per 100 g se scrivi i grammi). */
       h += '<section class="flat" aria-labelledby="mah"><h2 id="mah" class="lab15">Macro a mano · entra anche nel database</h2>';
@@ -3051,16 +3094,26 @@ const Core = (() => {
       h += '<p class="pw">Le macro di quello che hai mangiato:</p>';
       h += '<div class="mgrid">' + [['pp', 'Proteine'], ['pc', 'Carboidrati'], ['pg', 'Grassi']].map((x) => '<label class="mfld" for="' + x[0] + '"><span>' + x[1] + '</span><input id="' + x[0] + '" class="n" inputmode="decimal" autocomplete="off" placeholder="0" value="' + esc(u[x[0]] || '') + '"></label>').join('') + '</div><p class="pw" id="pkcal">' + kcalTxt(u) + '</p>';
       if (u.errM) h += '<p class="coach">' + esc(u.errM) + '</p>';
-      h += '<button type="button" class="' + (u.piatto.length || conAI ? 'btn2' : 'cta') + '" data-a="psalva">Salva il pasto scritto a mano</button></section>';
+      h += '<button type="button" class="' + (u.piatto.length || conAI ? 'btn2' : 'cta') + '" data-a="psalva">Aggiungi alimento</button></section>';
     }
+    h += piattoHtml(u, X);
+    if (u.piatto.length) h += '<button type="button" class="cta" data-a="dsalva"' + (u.busy || dictOnPasto(u) ? ' disabled' : '') + '>Salva alimenti in ' + esc(u.pasto.toLowerCase()) + '</button>';
     return h;
   }
-  /* m.data: il giorno del pasto (build 27, anche un giorno passato); senza, oggi. */
-  function addPasto(m) {
-    const now = new Date(), d = m.data && /^\d{4}-\d{2}-\d{2}$/.test(m.data) && m.data <= C.isoDay(now) ? m.data : C.isoDay(now), rid = 'pasto/' + d + '-' + C.pad2(now.getHours()) + C.pad2(now.getMinutes()) + C.pad2(now.getSeconds()) + '-' + rnd4();
-    C.enqueue(A.queue, { sheet: sheetId(), tab: 'Macro', id: rid, op: 'new', row: C.macroRow(Object.assign({}, m, { data: d, id: rid })), t: Date.now() });
-    save(); autoKick();
-    return rid;
+  /* Un ID per alimento. Il prefisso comune collega solo foto e soliti della stessa conferma. */
+  function accodaAlimenti(u, voci) {
+    const now = new Date(), d = u.giorno || C.isoDay(now), id = sheetId();
+    const gruppo = 'pasto/' + d + '-' + C.pad2(now.getHours()) + C.pad2(now.getMinutes()) + C.pad2(now.getSeconds()) + '-' + rnd4() + rnd4();
+    voci.forEach((v, i) => {
+      const rid = gruppo + (v.storico ? '-r' : '-v') + (i + 1);
+      C.enqueue(A.queue, { sheet: id, tab: 'Macro', id: rid, op: 'new', row: C.macroRow({ ...v, data: d, pasto: u.pasto, id: rid }), t: now.getTime() });
+    });
+    return gruppo;
+  }
+  function ripetiAlimenti(voci, pasto, giorno, fonte) {
+    const righe = voci.flatMap((v) => v.voci || [v]).map((v) => ({ ...v, fonte, note: '', storico: !v.id || V4.gruppoPasto(v.id) === v.id }));
+    accodaAlimenti({ pasto, giorno }, righe);
+    save(); render(); autoKick();
   }
   /* La dispensa nel foglio: un alimento nuovo diventa una riga, uno già noto aggiorna porzione solita e ultimo uso nella sua riga. Mai doppioni. */
   function inDispensa(X, v, fonte) {
@@ -3085,7 +3138,7 @@ const Core = (() => {
   function correggiPasto() {
     const f = A.ui.mfix, X = extra(sheetId()), x = X.macro.find((m) => m.id === f.id); if (!x) { A.ui.mfix = null; render(); return; }
     const p = C.num(f.p), c = C.num(f.c), g = C.num(f.g), d = (f.descr || '').replace(/\s+/g, ' ').trim();
-    if (!d || [p, c, g].some((n) => n == null || n < 0) || !(p + c + g > 0)) { f.err = 'Servono la descrizione e le tre macro, in grammi.'; render(); return; }
+    if (!d || [p, c, g].some((n) => n == null || n < 0)) { f.err = 'Servono la descrizione e le tre macro, in grammi.'; render(); return; }
     A.ui.mfix = null;
     metti('Macro', f.id, C.macroRow({ data: x.data, pasto: f.pasto, descr: d, p, c, g, fonte: /corretto/.test(x.fonte || '') ? x.fonte : (x.fonte ? x.fonte + ' · ' : '') + 'corretto', id: f.id, note: (f.note || '').replace(/\s+/g, ' ').trim().slice(0, 600) }), 'fix');
   }
@@ -3093,37 +3146,41 @@ const Core = (() => {
   V4.daMano = (o) => {
     const nome = String(o.nome || '').replace(/\s+/g, ' ').trim().slice(0, 90), marca = String(o.marca || '').replace(/\s+/g, ' ').trim().slice(0, 50), gr = C.num(o.gr);
     const k = gr > 0 ? 100 / gr : 1, r1 = (x) => Math.round(x * k * 10) / 10;
-    return { nome: marca && V4.slug(nome).indexOf(V4.slug(marca)) < 0 ? nome + ', ' + marca : nome, marca, p100: r1(o.p), c100: r1(o.c), g100: r1(o.g), grammi: gr > 0 ? Math.round(gr) : 100, porzioni: gr > 0 ? [{ nome: 'porzione', g: Math.round(gr) }] : [{ nome: 'porzione', g: 100 }], cat: '' };
+    const grammi = gr > 0 ? gr : 100;
+    return { nome: marca && V4.slug(nome).indexOf(V4.slug(marca)) < 0 ? nome + ', ' + marca : nome, marca, p100: r1(o.p), c100: r1(o.c), g100: r1(o.g), grammi, porzioni: [{ nome: 'porzione', g: grammi }], cat: '' };
   };
-  function salvaManuale() {
-    const u = A.ui.pasto, p = C.num(u.pp) || 0, c = C.num(u.pc) || 0, g = C.num(u.pg) || 0, n = (u.nome || u.descr || '').replace(/\s+/g, ' ').trim(), gr = C.num(u.gr);
+  function aggiungiManuale() {
+    const u = A.ui.pasto, valori = [u.pp, u.pc, u.pg], [p, c, g] = valori.map((v) => v.trim() ? C.num(v) : 0), n = u.nome.replace(/\s+/g, ' ').trim(), gr = C.num(u.gr);
     if (!n) { u.errM = 'Scrivi cosa hai mangiato: serve per ritrovarlo nel database e tra i soliti.'; render(); return; }
-    if (!(p > 0 || c > 0 || g > 0) || p < 0 || c < 0 || g < 0) { u.errM = 'Scrivi almeno una delle tre macro, in grammi.'; render(); return; }
+    if (!valori.some((v) => v.trim()) || [p, c, g].some((v) => v == null || v < 0)) { u.errM = 'Scrivi almeno una delle tre macro, in grammi. Puoi inserire 0.'; render(); return; }
     if ((u.gr || '').trim() && !(gr > 0 && gr <= 5000)) { u.errM = 'Controlla i grammi: un numero, per esempio 60.'; render(); return; }
-    const v = V4.daMano({ nome: n, marca: u.marca, gr: u.gr, p, c, g }), X = extra(sheetId());
-    addPasto({ data: u.giorno, pasto: u.pasto, descr: v.nome + (gr > 0 ? ' ' + Math.round(gr) + ' g' : ''), p, c, g, fonte: 'a mano', note: (u.descr || '').replace(/\s+/g, ' ').trim().slice(0, 600) });
-    inDispensa(X, v, gr > 0 ? 'a mano' : 'a mano · per porzione');
-    save(); autoKick();
-    chiudiPasto();
+    const a = V4.daMano({ nome: n, marca: u.marca, gr: u.gr, p, c, g }), id = V4.alimentoId(a.nome);
+    if (u.piatto.some((x) => x.id === id)) { u.errM = a.nome + ' è già nel piatto.'; render(); return; }
+    u.piatto.push({ id, a, grammi: a.grammi, manuale: { p, c, g, pesato: gr > 0 } });
+    Object.assign(u, { nome: '', marca: '', gr: '', pp: '', pc: '', pg: '', errM: '', mano: false });
+    salvaBozza(false); render();
   }
   function chiudiPasto() { togliBozza(); A.ui.pasto = null; A.ui.cosa = false; A.view = 'cibo'; A.ui.ciboVista = 'oggi'; render(); scrollTo(0, 0); }
-  function salvaDispensa() {
-    const u = A.ui.pasto, X = extra(sheetId()), voci = u.piatto.filter((x) => x.grammi > 0).map((x) => Object.assign({}, X.alimenti.find((a) => a.id === x.id) || x.a, { grammi: x.grammi, qta: qtaTxt(x) }));
+  function salvaAlimenti(includiStima) {
+    const u = A.ui.pasto;
+    if (!u || u.busy || dictOnPasto(u)) return;
+    const X = extra(sheetId()), s = includiStima ? u.stima : null, note = taglia(u.descr, 600);
+    const voci = u.piatto.filter((x) => x.grammi > 0).map((x) => {
+      const a = { ...alimentoPiatto(x, X), grammi: x.grammi }, manuale = x.manuale;
+      const fonte = manuale ? 'a mano' : /open food facts/i.test(a.fonte || '') ? 'dispensa · Open Food Facts' : 'dispensa';
+      const qta = (!manuale || manuale.pesato ? ' ' + C.fmtKg(x.grammi) + ' g' : '') + (x.unit ? ' (' + qtaTxt(x) + ')' : '');
+      return { a, ...(manuale || macroVoce(a)), descr: conMarca(a) + qta, fonte, fonteDispensa: manuale ? (manuale.pesato ? fonte : fonte + ' · per porzione') : a.fonte || fonte };
+    });
+    if (s) for (const a of s.voci.filter((v) => v.grammi > 0)) {
+      voci.push({ a, ...macroVoce(a), descr: conMarca(a) + ' ' + a.grammi + ' g', fonte: s.fonte, fonteDispensa: a.src === 'etichetta' ? 'etichetta (foto)' : s.fonte, note });
+    }
     if (!voci.length) return;
-    const t = voci.reduce((a, v) => { const m = V4.macroDi(v, v.grammi); return { p: a.p + m.p, c: a.c + m.c, g: a.g + m.g }; }, { p: 0, c: 0, g: 0 });
-    addPasto({ data: u.giorno, pasto: u.pasto, descr: voci.map((v) => v.nome + ' ' + v.grammi + ' g' + (v.qta ? ' (' + v.qta + ')' : '')).join(', '), p: t.p, c: t.c, g: t.g, fonte: voci.some((v) => /open food facts/i.test(v.fonte || '')) ? 'dispensa · Open Food Facts' : 'dispensa' });
-    for (const v of voci) inDispensa(X, v, v.fonte || 'dispensa');
-    save(); autoKick(); chiudiPasto();
-  }
-  function confermaStima() {
-    const u = A.ui.pasto, s = u.stima, t = totStima(s), voci = s.voci.filter((v) => v.grammi > 0), X = extra(sheetId());
-    if (!voci.length) return;
-    const nome = (u.solito && (u.nomeSolito || '').trim()) || ((u.descr || '').trim() && !s.titolo ? u.descr.trim() : s.titolo || 'Pasto');
-    const rid = addPasto({ data: u.giorno, pasto: u.pasto, descr: nome + ': ' + voci.map((v) => v.nome + ' ' + v.grammi + ' g').join(', '), p: t.p, c: t.c, g: t.g, fonte: s.fonte + (u.solito ? ' · salvato come solito' : ''), note: (u.descr || '').replace(/\s+/g, ' ').trim().slice(0, 600) });
-    for (const v of voci) inDispensa(X, v, v.src === 'etichetta' ? 'etichetta (foto)' : s.fonte);
+    const nome = s && u.solito ? taglia(u.nomeSolito, 90) || s.titolo || u.pasto : '';
+    const gruppo = accodaAlimenti(u, voci.map((v) => ({ ...v, fonte: v.fonte + (nome ? ' · salvato come solito: ' + nome : '') })));
+    for (const v of voci) inDispensa(X, v.a, v.fonteDispensa);
     save(); autoKick();
-    const minis = u.foto.map((f) => f.mini).filter(Boolean);
-    if (minis.length && db) { A.mini = A.mini || {}; A.mini[rid] = minis[0]; withTimeout(db.doc(miniKey(rid)).set({ img: minis[0], imgs: minis, data: u.giorno || today() }), 15000).catch(() => { A.ui.miniErr = true; delete A.mini[rid]; }); }
+    const minis = s ? u.foto.map((f) => f.mini).filter(Boolean) : [];
+    if (minis.length && db) { A.mini = A.mini || {}; A.mini[gruppo] = minis[0]; withTimeout(db.doc(miniKey(gruppo)).set({ img: minis[0], imgs: minis, data: u.giorno || today() }), 15000).catch(() => { A.ui.miniErr = true; delete A.mini[gruppo]; }); }
     chiudiPasto();
   }
   /* Build 26: ogni foto si riduce subito, appena scelta. Il file della fotocamera (12 MP, 4–8 MB, circa 50 MB una volta aperto)
@@ -3172,7 +3229,7 @@ const Core = (() => {
   const BOZZA = LS + '-bozza-pasto', BOZZA_ORE = 6;
   function salvaBozza(cam) {
     const u = A.ui.pasto; if (!u) return;
-    const b = { t: Date.now(), cam: cam ? Date.now() : (u.camT || 0), pasto: u.pasto, giorno: u.giorno || '', descr: u.descr || '', foto: u.foto.map((f) => ({ full: f.full, mini: f.mini })) };
+    const b = { t: Date.now(), cam: cam ? Date.now() : (u.camT || 0), pasto: u.pasto, giorno: u.giorno || '', descr: u.descr || '', foto: u.foto.map((f) => ({ full: f.full, mini: f.mini })), piatto: u.piatto };
     if (cam) u.camT = b.cam;
     try { localStorage.setItem(BOZZA, JSON.stringify(b)); return; } catch (e) { /* troppo grande: si tiene senza le foto intere */ }
     try { b.foto = b.foto.map((f) => ({ mini: f.mini })); localStorage.setItem(BOZZA, JSON.stringify(b)); } catch (e) { /* il telefono non lascia scrivere: si va avanti senza bozza */ }
@@ -3195,7 +3252,7 @@ const Core = (() => {
       (o.nFoto ? 'Ti mando ' + (o.nFoto === 1 ? 'una foto' : o.nFoto + ' foto') + ': il piatto e, se ci sono, etichette o confezioni.\n' : 'Non ci sono foto: c’è solo quello che scrive.\n') +
       (o.testo ? 'Le sue note (valgono più delle foto, soprattutto i grammi): «' + o.testo + '»\n' : '') +
       'Regole:\n' +
-      '1. Riconosci gli alimenti e le quantità mangiate. I grammi scritti nelle note sono quelli veri: usali così come sono.\n' +
+      '1. Riconosci gli alimenti e le quantità mangiate. Restituisci una voce separata per ogni componente riconoscibile o descritto. Usa i grammi delle note così come sono e segnala le quantità stimate.\n' +
       '2. Se una foto mostra una tabella nutrizionale, per quel prodotto usa i suoi valori per 100 g, chiamalo con prodotto e marca (per esempio «Yogurt greco 0%, Fage»), metti "etichetta": true, la marca in "marca" e, se la confezione la stampa, la porzione in "porzione" (per esempio "1 vasetto=170" o "1 misurino=30").\n' +
       '3. Altrimenti, se l’alimento è nella dispensa qui sotto (stesso alimento e stesso stato, crudo o cotto), metti in "dispensa" il suo codice e usa i suoi valori.\n' +
       '4. Altrimenti dai i valori per 100 g da tabelle standard (CREA, poi USDA), con lo stato nel nome («a crudo», «cotto») quando conta. Olio e condimenti sono voci a parte.\n' +
@@ -3220,7 +3277,7 @@ const Core = (() => {
     }).filter((v) => v.nome && v.grammi > 0);
   };
   async function stima() {
-    const u = A.ui.pasto; if (!sample || !u || u.busy) return;
+    const u = A.ui.pasto; if (!sample || !u || u.busy || dictOnPasto(u)) return;
     const testo = (u.descr || '').replace(/\s+/g, ' ').trim(), files = A.ui.aiImg ? u.foto.map((f, i) => (f.full ? fileDa(f.full, i) : null)).filter(Boolean) : [];
     if (!files.length && !testo) { u.err = 'Fotografa il piatto o scrivi nelle note cosa hai mangiato.'; render(); return; }
     u.busy = true; u.err = ''; render();
@@ -3660,10 +3717,10 @@ const Core = (() => {
       A.sel.revNo = today(); save(); render(); return true;
     }
     if (a === 'revno') { A.sel.revNo = today(); save(); render(); return true; }
-    if (a === 'solito') { const x = V4.soliti(extra(id).macro, today(), 6)[+v], gc = giornoCibo(), pas = gc < today(); if (x) { addPasto({ data: gc, pasto: pas ? x.pasto || 'Spuntino' : pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
-    if (a === 'comeieri') { const w = comeIeri(extra(id), today()); if (w) { for (const x of w.pasti) addPasto({ pasto: w.pasto, descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'come ieri' }); vibra('serie'); render(); } return true; }
-    if (a === 'chiudi') { const w = (A.ui.vie || [])[+v]; if (w) { for (const x of w.pasti) addPasto({ pasto: pastoOra(), descr: x.descr, p: x.p, c: x.c, g: x.g, fonte: 'solito' }); render(); } return true; }
-    if (a === 'mcorreggi') { const x = extra(id).macro.find((m) => m.id === v); if (x) { A.ui.mfix = { id: x.id, pasto: x.pasto || pastoOra(), descr: x.descr, note: x.note || '', p: C.fmtKg(Math.round(x.p * 10) / 10), c: C.fmtKg(Math.round(x.c * 10) / 10), g: C.fmtKg(Math.round(x.g * 10) / 10), err: '' }; render(); } return true; }
+    if (a === 'solito') { const x = V4.soliti(extra(id).macro, today(), 6)[+v], gc = giornoCibo(); if (x) ripetiAlimenti([x], gc < today() ? x.pasto || 'Spuntino' : pastoOra(), gc, 'solito'); return true; }
+    if (a === 'comeieri') { const w = comeIeri(extra(id), today()); if (w) { ripetiAlimenti(w.pasti, w.pasto, today(), 'come ieri'); vibra('serie'); } return true; }
+    if (a === 'chiudi') { const w = (A.ui.vie || [])[+v]; if (w) ripetiAlimenti(w.pasti, pastoOra(), today(), 'solito'); return true; }
+    if (a === 'mcorreggi') { const x = extra(id).macro.find((m) => m.id === v); if (x) { A.ui.mfix = { id: x.id, alimento: V4.gruppoPasto(x.id) !== x.id, pasto: x.pasto || pastoOra(), descr: x.descr, note: x.note || '', p: C.fmtKg(Math.round(x.p * 10) / 10), c: C.fmtKg(Math.round(x.c * 10) / 10), g: C.fmtKg(Math.round(x.g * 10) / 10), err: '' }; render(); } return true; }
     if (a === 'mfixx') { A.ui.mfix = null; render(); return true; }
     if (a === 'mfixt') { if (A.ui.mfix) A.ui.mfix.pasto = v; render(); return true; }
     if (a === 'mfixok') { correggiPasto(); return true; }
@@ -3673,27 +3730,36 @@ const Core = (() => {
     if (a === 'dean') { offCodice(v); return true; }
     if (a === 'pdb') { const u = A.ui.pasto; if (u) { u.db = true; render(); const i = $('#pcerca'); if (i) { i.focus(); i.scrollIntoView({ block: 'center' }); } } return true; }
     if (a === 'dbx') { const u = A.ui.pasto; if (u) { u.db = false; u.cerca = ''; u.off = null; u.dbMsg = ''; render(); } return true; }
-    if (a === 'dunit') { const u = A.ui.pasto, [i, k] = String(v).split('|'), x = u && u.piatto[+i]; if (x) { const al = extra(id).alimenti.find((y) => y.id === x.id) || x.a, pp = k === 'g' ? null : (al.porzioni || [])[+k]; if (pp) { x.unit = pp; x.q = Math.max(1, Math.round(x.grammi / pp.g)); x.grammi = Math.round(x.q * pp.g); } else x.unit = null; render(); } return true; }
+    if (a === 'dunit') { const u = A.ui.pasto, [i, k] = String(v).split('|'), x = u && u.piatto[+i]; if (x) { const al = alimentoPiatto(x, extra(id)), pp = k === 'g' ? null : (al.porzioni || [])[+k]; if (pp) { x.unit = pp; x.q = Math.max(1, Math.round(x.grammi / pp.g)); x.grammi = Math.round(x.q * pp.g); } else x.unit = null; salvaBozza(false); render(); } return true; }
     if (a === 'dq-' || a === 'dq+') {
       const u = A.ui.pasto, x = u && u.piatto[+v]; if (!x) return true;
       if (x.unit) { x.q = a === 'dq+' ? (x.q < 1 ? 1 : x.q + 1) : (x.q > 1 ? x.q - 1 : x.q === 1 ? 0.5 : 0); x.grammi = Math.round(x.q * x.unit.g); }
       else x.grammi = Math.max(0, x.grammi + (a === 'dq+' ? passoG(x.grammi, true) : -passoG(x.grammi, false)));
       if (!x.grammi) u.piatto.splice(+v, 1);
-      render(); return true;
+      salvaBozza(false); render(); return true;
     }
-    if (a === 'dsalva') { salvaDispensa(); return true; }
-    if (a === 'pmano') { A.ui.pasto.mano = true; render(); return true; }
+    if (a === 'dtogli') { A.ui.pasto.piatto.splice(+v, 1); salvaBozza(false); render(); return true; }
+    if (a === 'dsalva') { salvaAlimenti(false); return true; }
+    if (a === 'pmano') { A.ui.pasto.mano = true; render(); $('#pnome')?.focus(); return true; }
     if (a === 'togli') { togliPasto(v); return true; }
-    if (a === 'nuovopasto') { A.ui.pasto = nuovoPasto(); if (A.view === 'cibo' && giornoCibo() < today()) A.ui.pasto.giorno = giornoCibo(); A.ui.cosa = false; A.view = 'pasto'; render(); scrollTo(0, 0); return true; }
+    if (a === 'nuovopasto') {
+      const giorno = giornoCibo(), tipo = TIPI_PASTO.includes(v) ? v : pastoOra(), prima = A.ui.pasto;
+      const u = prima && prima.pasto === tipo && (prima.giorno || today()) === giorno ? prima : nuovoPasto();
+      u.pasto = tipo; u.giorno = giorno < today() ? giorno : '';
+      A.ui.pasto = u; A.ui.cosa = false; A.view = 'pasto'; render(); scrollTo(0, 0); return true;
+    }
+    if (a === 'pastox') { A.ui.cosa = false; A.view = 'cibo'; A.ui.ciboVista = 'oggi'; render(); scrollTo(0, 0); return true; }
     if (a === 'ptipo') { A.ui.pasto.pasto = v; salvaBozza(false); render(); return true; }
+    if (a === 'pvoce') { dettaPasto(); return true; }
     if (a === 'foto') { const i = $('#pfoto'); if (i) { if (A.ui.pasto) salvaBozza(true); i.click(); } return true; }
     if (a === 'stima') { stima(); return true; }
     if (a === 'pfotolab') { if (A.ui.pasto) salvaBozza(true); return false; }
     if (a === 'pfotox') { const u = A.ui.pasto; if (u && !u.busy) { u.foto.splice(+v, 1); u.stima = null; salvaBozza(false); render(); } return true; }
     if (a === 'vq-' || a === 'vq+') { const s = A.ui.pasto && A.ui.pasto.stima, x = s && s.voci[+v]; if (x) { const st = x.grammi > 50 || (a === 'vq+' && x.grammi >= 50) ? 10 : 5; x.grammi = Math.max(0, x.grammi + (a === 'vq+' ? st : -st)); render(); } return true; }
-    if (a === 'pconferma') { confermaStima(); return true; }
+    if (a === 'vtogli') { A.ui.pasto.stima.voci.splice(+v, 1); render(); return true; }
+    if (a === 'pconferma') { salvaAlimenti(true); return true; }
     if (a === 'pscarta') { A.ui.pasto.stima = null; render(); return true; }
-    if (a === 'psalva') { salvaManuale(); return true; }
+    if (a === 'psalva') { aggiungiManuale(); return true; }
     if (a === 'misform') { const u = extra(id).misure.slice(-1)[0]; A.ui.mis = {}; for (const x of MIS) A.ui.mis[x[0]] = u && u[x[0]] != null ? C.fmtKg(u[x[0]]) : ''; render(); return true; }
     if (a === 'misx') { A.ui.mis = null; render(); return true; }
     if (a === 'missalva') {
@@ -3728,6 +3794,10 @@ const Core = (() => {
   }
 
   function render() {
+    if (pastoDettato && (A.view !== 'pasto' || A.ui.pasto !== pastoDettato) && !pastoDettato.voceStop) {
+      pastoDettato.voceStop = true;
+      dict.stop().catch(() => { pastoDettato = null; });
+    }
     const D = A.data[sheetId()];
     if (D && D.scheda.lettere.length) {
       const w = V4.settimana(D.scheda.lettere, seduteNote(sheetId()), today(), A.sel.anticipo);
@@ -3868,16 +3938,64 @@ const Core = (() => {
     }
   });
   /* La dettatura va avviata nello stesso gesto, senza attese prima. */
+  let pastoDettato = null;
+  const dictOnPasto = (u) => !!u && pastoDettato === u;
+  function voceTastiera(u) {
+    u.voceMsg = 'Tocca il microfono della tastiera per dettare. Quando hai finito, rileggi il testo e tocca «Stima il pasto».';
+    render(); $('#pdescr')?.focus();
+  }
+  function dettaPasto() {
+    const u = A.ui.pasto;
+    if (!u || u.busy) return;
+    if (dictOnPasto(u)) {
+      dict.stop().catch(() => { if (pastoDettato === u) pastoDettato = null; if (A.view === 'pasto' && A.ui.pasto === u) voceTastiera(u); });
+      return;
+    }
+    if (!dict || pastoDettato || A.ui.dictOn) { voceTastiera(u); return; }
+    pastoDettato = u; u.voceMsg = 'Ti ascolto…'; u.voceStop = false;
+    const errore = () => {
+      if (pastoDettato !== u) return;
+      pastoDettato = null;
+      if (A.view === 'pasto' && A.ui.pasto === u) voceTastiera(u);
+    };
+    try { dict.start().catch(errore); } catch (e) { errore(); return; }
+    render(); $('#pdescr')?.scrollIntoView({ block: 'nearest' });
+  }
   function toggleDict() {
-    if (!dict) return;
+    if (!dict || pastoDettato) return;
     A.prove.b = A.prove.b || {};
     if (A.ui.dictOn) { dict.stop().catch(() => {}); return; }
     A.prove.b.err = '';
     dict.start().catch((e) => { A.prove.b.err = (e && e.code) || 'errore'; A.ui.dictOn = false; save(); if (A.view === 'prove') render(); });
   }
   function wireDict() {
-    dict.onState((e) => { A.ui.dictOn = e.state !== 'idle'; A.prove.b = A.prove.b || {}; if (e.state === 'idle' && e.reason && e.reason !== 'stopped' && e.reason !== 'viewer_stopped') A.prove.b.err = e.reason; if (A.view === 'prove') render(); });
-    dict.onFinal((e) => { const add = e.text || ''; A.ui.dtext = (A.ui.dtext || '') + (A.ui.dtext ? add : add.replace(/^\s+/, '')); A.prove.b = A.prove.b || {}; A.prove.b.chars = (A.prove.b.chars || 0) + add.trim().length; save(); const t = $('#dtext'); if (t) t.value = A.ui.dtext; });
+    dict.onState((e) => {
+      const u = pastoDettato;
+      if (u) {
+        if (e.state !== 'idle') return;
+        pastoDettato = null;
+        if (A.view !== 'pasto' || A.ui.pasto !== u) return;
+        if (e.reason && e.reason !== 'stopped' && e.reason !== 'viewer_stopped') { voceTastiera(u); return; }
+        u.voceMsg = u.descr.trim() ? 'Rileggi il testo, poi tocca «Stima il pasto».' : 'Tocca «Descrivi a voce» per riprovare.';
+        render(); return;
+      }
+      if (A.view !== 'prove') return;
+      A.ui.dictOn = e.state !== 'idle'; A.prove.b = A.prove.b || {};
+      if (e.state === 'idle' && e.reason && e.reason !== 'stopped' && e.reason !== 'viewer_stopped') A.prove.b.err = e.reason;
+      render();
+    });
+    dict.onFinal((e) => {
+      const add = e.text || '', u = pastoDettato;
+      if (u) {
+        if (A.view !== 'pasto' || A.ui.pasto !== u || !add.trim()) return;
+        u.descr = [u.descr.trim(), add.trim()].filter(Boolean).join(' ');
+        const t = $('#pdescr');
+        if (t) { t.value = u.descr; inputExtra(t); } else salvaBozza(false);
+        return;
+      }
+      if (A.view !== 'prove') return;
+      A.ui.dtext = (A.ui.dtext || '') + (A.ui.dtext ? add : add.replace(/^\s+/, '')); A.prove.b = A.prove.b || {}; A.prove.b.chars = (A.prove.b.chars || 0) + add.trim().length; save(); const t = $('#dtext'); if (t) t.value = A.ui.dtext;
+    });
   }
 
   /* ---------- avvio ---------- */
@@ -3905,22 +4023,34 @@ const Core = (() => {
     /* Scorciatoie dall'icona (manifest): ?azione=seduta | peso | pasto. Il parametro si toglie subito dall'indirizzo. */
     let azione = '';
     try { const q = new URLSearchParams(location.search); azione = q.get('azione') || ''; if (azione) { q.delete('azione'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } } catch (e) { azione = ''; }
+    const [sezione, parametri] = location.hash.slice(1).split('?'), ingressoPasto = sezione === 'cosa-mangi' || sezione === 'descrivi-a-voce';
+    const ingresso = new URLSearchParams(parametri);
+    const tipoRichiesto = ingresso.get('pasto'), giornoRichiesto = ingresso.get('giorno');
     if (A.ses) A.view = 'seduta';
     else if (azione === 'seduta') { A.view = 'home'; A.sel.alleno = today(); }
     else if (azione === 'peso') { A.view = 'home'; A.ui.pesoForza = today(); A.sel.pesoNo = ''; }
     else if (azione === 'pasto') { A.view = 'pasto'; A.ui.pasto = nuovoPasto(); A.ui.cosa = false; }
     /* Dentro Claude l'app si apre su «Cosa mangi?»: la seduta si fa dal telefono. Una seduta in corso ha la precedenza. */
-    else if (!SOLO || location.hash === '#cosa-mangi') { A.view = 'pasto'; A.ui.pasto = nuovoPasto(); A.ui.cosa = true; }
+    else if (!SOLO || ingressoPasto) { A.view = 'pasto'; A.ui.pasto = nuovoPasto(); A.ui.cosa = true; }
     /* Build 26: un pasto lasciato a metà (anche perché Android ha chiuso Claude con la fotocamera aperta) si riapre com'era. */
     if (!A.ses) {
       const b = leggiBozza();
-      if (b && (b.foto.length || b.descr.trim() || b.cam)) {
+      if (b && (b.foto.length || b.descr.trim() || b.cam || b.piatto?.length) &&
+          (!TIPI_PASTO.includes(tipoRichiesto) || (tipoRichiesto === b.pasto && (giornoRichiesto || '') === (b.giorno || '')))) {
         const u = nuovoPasto(); u.pasto = b.pasto || u.pasto; u.descr = b.descr || ''; if (b.giorno && /^\d{4}-\d{2}-\d{2}$/.test(b.giorno) && b.giorno < today()) u.giorno = b.giorno; u.foto = b.foto.filter((f) => f && f.full && f.mini);
+        if (Array.isArray(b.piatto)) u.piatto = b.piatto.filter((x) => x && x.a && x.grammi > 0);
         const persa = b.cam && Date.now() - b.cam < 30 * 60000;
         if (persa) { u.camPersa = true; u.err = MSG_CAM; }
         else if (u.foto.length < b.foto.length) u.err = 'Il pasto lasciato a metà è qui, ma ' + (b.foto.length - u.foto.length === 1 ? 'una foto va riaggiunta' : (b.foto.length - u.foto.length) + ' foto vanno riaggiunte') + ': il telefono non aveva spazio per salvarle.';
         A.view = 'pasto'; A.ui.pasto = u; A.ui.cosa = !SOLO; salvaBozza(false);
       }
+    }
+    if (A.view === 'pasto') {
+      const u = A.ui.pasto;
+      if (TIPI_PASTO.includes(tipoRichiesto)) u.pasto = tipoRichiesto;
+      if (giornoRichiesto && /^\d{4}-\d{2}-\d{2}$/.test(giornoRichiesto) && giornoRichiesto < today()) u.giorno = giornoRichiesto;
+      A.ui.ciboGiorno = u.giorno || '';
+      if (sezione === 'descrivi-a-voce') u.voceMsg = 'Tocca «Descrivi a voce» e racconta cosa hai mangiato, con le quantità che conosci.';
     }
     render();
     /* Rientro dal rinnovo dell'accesso chiesto con «Inizia»: la seduta parte da sola. */
