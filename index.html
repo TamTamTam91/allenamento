@@ -430,6 +430,11 @@ button.kb{border:0;padding:0;background:transparent;color:inherit;font:inherit;b
 .sic.s-incerta{border-style:dashed;border-color:var(--ink);color:var(--ink)}
 .cerca{width:100%;min-height:48px;padding:0 14px;border-radius:var(--r);border:1.5px solid var(--edge);background:var(--surf);color:var(--ink);font-size:var(--t-md)}
 .orow .on small{font-weight:400}
+.equipment{display:block;color:var(--mut);font-size:var(--t-sm);font-weight:400;line-height:1.35;overflow-wrap:anywhere}
+.anx > .equipment{margin-left:26px}
+.exl .equipment,.orow .equipment{margin-top:3px}
+.exh .equipment{margin-top:4px}
+.alt .equipment{font-weight:400;font-size:var(--t-sm)}
 a.btn2{text-decoration:none}
 label.cta{cursor:pointer}
 .kbn{height:18px;font-size:14px;color:var(--ink)}
@@ -1684,7 +1689,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 31.1';
+  const BUILD = 'V4 · build 32';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2366,6 +2371,10 @@ const Core = (() => {
     search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>',
     scan: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>'
   };
+  function attrezzoHtml(guida, esercizio, variante) {
+    const attrezzo = C.guidaDi(guida, esercizio, variante)?.attrezzo;
+    return '<span class="equipment">' + esc(attrezzo || 'Attrezzatura da specificare') + '</span>';
+  }
   /* La guida di un esercizio: attrezzo, posizione, passi, errori, la nota della scheda e il video (o una ricerca su YouTube). */
   function guidaHtml(g, def, variante) {
     const gd = C.guidaDi(g, def, variante), nome = variante || def.nome;
@@ -2426,7 +2435,7 @@ const Core = (() => {
     const righe = exs.map((e, i) => {
       const un = C.unitOf(e, e.varDef), t = R.carico(e, C.lastTime(D.serie, e, e.varDef), { passo: C.stepOf(e, un), rientro: cx.pausa.rientro || 0, scarico: !!cx.scarico });
       const kg = t.kg == null ? 'prima volta' : t.kg === 0 && /aggiunti/.test(un) ? 'corpo libero' : C.fmtKg(t.kg) + ' ' + unit(un);
-      return '<li><span class="en">' + esc(V4.nomeCorto(e.nome, e.varDef)) + '</span><span class="ev n">' + (quante[i] || e.serie) + ' × ' + (e.ripMin != null ? e.ripMin + '–' : '') + (e.ripMax != null ? e.ripMax : '') + '</span><span class="ek">' + esc(kg) + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + '</span></li>';
+      return '<li><span class="en">' + esc(V4.nomeCorto(e.nome, e.varDef)) + attrezzoHtml(D.guida, e, e.varDef) + '</span><span class="ev n">' + (quante[i] || e.serie) + ' × ' + (e.ripMin != null ? e.ripMin + '–' : '') + (e.ripMax != null ? e.ripMax : '') + '</span><span class="ek">' + esc(kg) + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + '</span></li>';
     }).join('');
     return '<details class="exs"' + (A.ui.exsOpen ? ' open' : '') + '><summary>Gli esercizi di oggi · ' + exs.length + '</summary><ol class="exl">' + righe + '</ol></details>';
   }
@@ -2488,6 +2497,7 @@ const Core = (() => {
     h += '<ol class="anl">' + exs.map((e, i) => {
       const un = C.unitOf(e, e.varDef), last = ultimaDi(rows, e, escludi), t = R.carico(e, C.lastTime(rows, e, e.varDef, escludi), { passo: C.stepOf(e, un), rientro: cx.pausa.rientro || 0, scarico: !!cx.scarico });
       let x = '<li class="anx"><div class="anh"><span class="ann n">' + (i + 1) + '</span><p class="anm">' + esc(V4.nomeCorto(e.nome, e.varDef)) + '</p><p class="anr"><span class="n">' + quante[i] + ' × ' + ripDi(e) + '</span>' + (e.perLato ? ' per lato' : '') + '</p></div>';
+      x += attrezzoHtml(D.guida, e, e.varDef);
       if (last) {
         const altra = !C.sameVar(last.variante, e.varDef, e), lu = last.unita || un, uc = unitaCorta(lu), cl = (k) => k === 0 && /aggiunti/.test(lu);
         x += '<p class="anw">Ultima volta · ' + esc(giornoCorto(last.data)) + (altra ? ' · con ' + esc(V4.nomeCorto(last.variante, last.variante)) : '') + (uc !== 'kg' ? ' · ' + esc(uc) : '') + '</p>';
@@ -2619,6 +2629,7 @@ const Core = (() => {
   }
   function vSeduta() {
     const s = A.ses, ex = s.esercizi[s.cur], def = ex.def, ed = A.ui.ed, w = work(ex), lt = lastFor(ex), unita = C.unitOf(def, ex.variante), step = C.stepOf(def, unita), tg = ex.target || bersaglio(ex);
+    const D = sesData(), guida = D?.guida;
     const allDone = s.esercizi.every(complete), curDone = complete(ex), editing = ed.edit != null;
     const lw = lt ? lt.sets.filter((x) => !x.risc) : [], lr = lt ? lt.sets.filter((x) => x.risc) : [], tr = ex.sets.filter((x) => x.risc && !x.void);
     const totS = s.esercizi.reduce((t, e) => t + planned(e), 0), fatteS = s.esercizi.reduce((t, e) => t + work(e).length, 0), posE = Math.min(s.esercizi.length, s.esercizi.filter((e, i) => i !== s.cur && work(e).length).length + 1);
@@ -2628,7 +2639,7 @@ const Core = (() => {
     const pr = s.rest && s.rest.shut ? s.esercizi[s.rest.ex] : null, pset = pr && pr.sets[s.rest.k];
     if (pset && !pset.void && !pset.risc && !pset.margine) h += '<section class="mq" aria-label="Margine dell’ultima serie"><p class="rq">' + esc(V4.nomeCorto(pr.def.nome, pset.variante)) + ', serie ' + esc(pset.n) + ' (' + C.fmtKg(pset.kg) + ' × ' + pset.rip + '): <strong>quante ne avevi ancora?</strong></p>' + margBtns(null, false) + '</section>';
     const corto = V4.nomeCorto(def.nome, ex.variante);
-    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(corto) + '</h1><p class="plan">' + (corto !== exName(ex) ? esc(exName(ex)) + ' · ' : '') + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + ' · pausa ' + C.mmss(def.pausa) + '</p><button type="button" class="howto" data-a="guida">Come si fa</button></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
+    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(corto) + '</h1>' + attrezzoHtml(guida, def, ex.variante) + '<p class="plan">' + (corto !== exName(ex) ? esc(exName(ex)) + ' · ' : '') + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + ' · pausa ' + C.mmss(def.pausa) + '</p><button type="button" class="howto" data-a="guida">Come si fa</button></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
     if (!w.some((x) => C.normVar(x.variante) === C.normVar(ex.variante))) h += '<p class="coach">' + esc(tg.testo) + '</p>';
     const rows = [], cell = (x) => (x ? C.fmtKg(x.kg) + ' × ' + x.rip : '–');
     for (let i = 0; i < Math.max(lr.length, tr.length); i++) rows.push({ n: 'R', last: cell(lr[i]), set: tr[i], k: tr[i] ? ex.sets.indexOf(tr[i]) : -1, now: false, delta: '', piano: 'se serve' });
@@ -2667,21 +2678,23 @@ const Core = (() => {
       if (i === s.cur) return;
       const ww = work(e), fin = complete(e), t = e.target || bersaglio(e);
       const meta = fin ? ww.map((x) => C.fmtKg(x.kg) + '×' + x.rip).join(' · ') : (ww.length ? ww.length + '/' + planned(e) : planned(e) + ' serie') + (t.kg != null ? ' · ' + C.fmtKg(t.kg) + ' kg' : '');
-      h += '<li><button type="button" data-a="goto" data-i="' + i + '" class="orow' + (fin ? ' fin' : '') + '"><span class="on">' + esc(V4.nomeCorto(e.def.nome, e.variante)) + (e.dopo && !fin ? ' <span class="tag">dopo</span>' : '') + '</span><span class="om n">' + esc(meta) + (fin ? ' <span class="vh">fatto</span>' : '') + '</span></button></li>';
+      h += '<li><button type="button" data-a="goto" data-i="' + i + '" class="orow' + (fin ? ' fin' : '') + '"><span class="on">' + esc(V4.nomeCorto(e.def.nome, e.variante)) + (e.dopo && !fin ? ' <span class="tag">dopo</span>' : '') + attrezzoHtml(guida, e.def, e.variante) + '</span><span class="om n">' + esc(meta) + (fin ? ' <span class="vh">fatto</span>' : '') + '</span></button></li>';
     });
     h += '</ul></section>';
     if (A.ui.swap) {
       const dove = s.sede === 'casa' ? 'per casa' : 'per la ' + s.sede;
       h += '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sw"><div class="exh"><h2 id="sw">Cambia: ' + esc(def.nome) + '</h2><button type="button" class="icon" data-a="swapx" aria-label="Chiudi">' + ICON.x + '</button></div>';
       if (def.varDef) h += '<label class="chk"><input type="checkbox" id="ric"' + (A.ui.ricorda ? ' checked' : '') + '><span>Ricorda la scelta ' + esc(dove) + '</span></label>';
-      for (const v of def.varianti.length ? def.varianti : ex.variante ? [{ nome: '' }] : []) { const l = sesData() ? C.lastTime(sesData().serie, def, v.nome, s.id) : null; h += '<button type="button" class="alt" data-a="var" data-v="' + esc(v.nome) + '" aria-pressed="' + (C.normVar(v.nome) === C.normVar(ex.variante)) + '"><span>' + esc(v.nome || def.nome) + '</span><small>' + (l ? 'Usata il ' + C.dayIt(l.data) : 'Mai registrata: il carico lo trovi oggi') + '</small></button>'; }
+      for (const v of def.varianti.length ? def.varianti : ex.variante ? [{ nome: '' }] : []) {
+        const l = D ? C.lastTime(D.serie, def, v.nome, s.id) : null;
+        h += '<button type="button" class="alt" data-a="var" data-v="' + esc(v.nome) + '" aria-pressed="' + (C.normVar(v.nome) === C.normVar(ex.variante)) + '"><span>' + esc(v.nome || def.nome) + '</span>' + attrezzoHtml(guida, def, v.nome) + '<small>' + (l ? 'Usata il ' + C.dayIt(l.data) : 'Mai registrata: il carico lo trovi oggi') + '</small></button>';
+      }
       h += '<label class="fld" for="altro">Un altro esercizio<span class="inrow"><input id="altro" type="text" autocomplete="off" placeholder="Per esempio: pressa orizzontale" value="' + esc(A.ui.altro || '') + '"><button type="button" class="ghost" data-a="altro">Usa questo</button></span></label>';
       if (nextOpen(s.cur) >= 0 && !curDone) h += '<button type="button" class="btn2" data-a="dopo">Macchina occupata: lo faccio dopo</button>';
       h += '</section></div>';
     }
     if (A.ui.guida) {
-      const D = sesData();
-      h += '<div class="scrim"><section class="sheet guida" role="dialog" aria-modal="true" aria-labelledby="gdt"><div class="exh"><h2 id="gdt">' + esc(ex.variante || def.nome) + '</h2><button type="button" class="icon" data-a="guidax" aria-label="Chiudi">' + ICON.x + '</button></div>' + guidaHtml(D && D.guida, def, ex.variante) + '</section></div>';
+      h += '<div class="scrim"><section class="sheet guida" role="dialog" aria-modal="true" aria-labelledby="gdt"><div class="exh"><h2 id="gdt">' + esc(ex.variante || def.nome) + '</h2><button type="button" class="icon" data-a="guidax" aria-label="Chiudi">' + ICON.x + '</button></div>' + guidaHtml(guida, def, ex.variante) + '</section></div>';
     }
     return h + restOverlay();
   }
