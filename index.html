@@ -817,6 +817,13 @@ const Core = (() => {
   C.parseObiettivi = (values, todayIso) => {
     const t = C.table(values); let cur = null;
     for (const r of t.rows) { const dal = C.isoDate(r.get('Dal')); if (dal && dal > todayIso) continue; if (!cur || dal >= cur.dal) cur = { dal, proteine: C.num(r.get('Proteine')), carboidrati: C.num(r.get('Carboidrati')), grassi: C.num(r.get('Grassi')), kcal: C.num(r.get('kcal')) }; }
+    if (cur) {
+      for (const r of t.rows) {
+        const dal = C.isoDate(r.get('Dal')), fine = C.isoDate(r.get('Regole fino al'));
+        const min = C.num(r.get('Crescita min kg')), max = C.num(r.get('Crescita max kg')), oltre = C.num(r.get('Riduci oltre kg')), kcal = C.num(r.get('Aumento kcal'));
+        if (dal && dal <= todayIso && todayIso <= fine && min > 0 && max >= min && oltre >= max && kcal > 0 && (!cur.regola || dal >= cur.regola.dal)) cur.regola = { dal, min, max, oltre, kcal };
+      }
+    }
     return cur;
   };
   /* Prossima seduta: la rotazione riprende da dov'era, guardando solo la scheda Sedute del foglio. */
@@ -1367,6 +1374,16 @@ const Core = (() => {
     if (gg.length < K.GIORNI_SEGNATI) return { tipo: 'presto', testo: 'Pasti segnati in ' + gg.length + ' giorni su 7: per cambiare gli obiettivi ne servono almeno ' + K.GIORNI_SEGNATI + '.' };
     const kcal = gg.reduce((t, d) => t + d.kcal, 0) / gg.length, target = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), ritmo = C.fmtKg(Math.round(a.sett * 100) / 100);
     if (kcal < target * 0.9) return { tipo: 'mangia', testo: 'Peso ' + (a.sett >= 0 ? '+' : '') + ritmo + ' kg a settimana, ma mangi in media ' + C.fmtInt(kcal) + ' kcal su ' + C.fmtInt(target) + ': prima arriva agli obiettivi, poi si cambia.' };
+    if (ob.regola) {
+      const reg = ob.regola, delta = Math.round(a.sett * 1000) / 1000;
+      if (a.m7.n < 4 || a.prima.n < 4) return { tipo: 'presto', testo: 'Servono almeno quattro pesate in ciascuna settimana per rivedere il target.' };
+      if (delta < reg.min) {
+        const grammi = Math.round(reg.kcal / 4);
+        return { tipo: 'su', c: ob.carboidrati + grammi, titolo: '+' + grammi + ' g di carboidrati al giorno', testo: 'Con le calorie vicine al target, la media è sotto la crescita prevista. Prova circa ' + reg.kcal + ' kcal in più al giorno e ricontrolla fra due settimane.' };
+      }
+      if (delta > reg.oltre && o.precedente != null && o.precedente > reg.oltre && o.vitaSale) return { tipo: 'giu', c: Math.max(100, ob.carboidrati - K.MENO_CARBO), titolo: 'Riduci di ' + K.MENO_CARBO * 4 + ' kcal al giorno', testo: 'Due aumenti settimanali sopra la soglia insieme a un girovita in crescita. Ricontrolla le medie fra due settimane.' };
+      return { tipo: 'ok', testo: delta > reg.max ? 'Mantieni il target e confronta un’altra settimana di peso e girovita.' : 'La media è nel ritmo previsto. Mantieni il target.' };
+    }
     if (a.sett < K.RITMO_MIN) return { tipo: 'su', c: ob.carboidrati + K.PIU_CARBO, titolo: K.PIU_CARBO + ' g di carboidrati in più al giorno', testo: 'Peso ' + (a.sett >= 0 ? '+' : '') + ritmo + ' kg a settimana, il piano ne chiede ' + C.fmtKg(K.RITMO) + '. Proposta: ' + K.PIU_CARBO + ' g di carboidrati in più al giorno, circa ' + K.PIU_CARBO * 4 + ' kcal, da domani.' };
     if (a.sett > K.RITMO_MAX) return { tipo: 'giu', c: Math.max(100, ob.carboidrati - K.MENO_CARBO), titolo: K.MENO_CARBO + ' g di carboidrati in meno al giorno', testo: 'Peso +' + ritmo + ' kg a settimana: più veloce del previsto (' + C.fmtKg(K.RITMO) + '), rischi di prendere grasso. Proposta: ' + K.MENO_CARBO + ' g di carboidrati in meno al giorno, da domani.' };
     return { tipo: 'ok', testo: 'Peso +' + ritmo + ' kg a settimana: è il ritmo giusto. Obiettivi invariati.' };
@@ -1667,7 +1684,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 31';
+  const BUILD = 'V4 · build 31.1';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1863,7 +1880,7 @@ const Core = (() => {
       v.Sedute = await getValues(id, 'Sedute!A:L');
       /* Schede facoltative: se mancano nel foglio, l'app va avanti senza. */
       const opt = async (r) => { try { return await getValues(id, r); } catch (e) { if (C.classify(normErr(e)).kind !== 'error') throw e; return []; } };
-      v.Obiettivi = await opt('Obiettivi!A:G');
+      v.Obiettivi = await opt('Obiettivi!A:L');
       const ex = await Promise.all([opt('Macro!A:J'), opt('Peso!A:E'), opt('Misure!A:H'), opt('Alimenti!A:L'), opt('Guida!A:G')]);
       v.Macro = ex[0]; v.Peso = ex[1]; v.Misure = ex[2]; v.Alimenti = ex[3]; v.Guida = ex[4];
       /* Un foglio con la dispensa ancora larga 8 colonne rifiuta A:L: si legge A:H, così la dispensa non sparisce. */
@@ -2833,7 +2850,13 @@ const Core = (() => {
   }
   function revisione(X) {
     const oggi = today();
-    return R.revisioneCibo({ obiettivi: X.obiettivi, andamento: PP.andamento(X.peso, oggi), giorni: mediaCibo(X).giorni, oggi });
+    const reg = X.obiettivi && X.obiettivi.regola;
+    const fine = reg ? C.shiftDay(oggi, -1) : oggi;
+    const precedente = reg ? PP.andamento(X.peso.filter((p) => p.data >= reg.dal), C.shiftDay(fine, -7)) : null;
+    const misure = reg ? X.misure.filter((m) => m.vita > 0 && m.data <= oggi && m.data >= reg.dal) : [];
+    const ultima = misure[misure.length - 1], prima = ultima && misure.filter((m) => m.data <= C.shiftDay(ultima.data, -6)).pop();
+    const vitaSale = !!prima && R.giorni(ultima.data, oggi) <= 7 && ultima.vita > prima.vita;
+    return R.revisioneCibo({ obiettivi: X.obiettivi, andamento: PP.andamento(X.peso, fine), giorni: mediaCibo(X).giorni, oggi, precedente: precedente && precedente.m7 && precedente.prima && precedente.m7.n >= 4 && precedente.prima.n >= 4 ? precedente.sett : null, vitaSale });
   }
 
   /* ---------- peso ---------- */
@@ -3014,7 +3037,7 @@ const Core = (() => {
     if (A.ses) return h + '<p class="hint">Il peso resta nascosto durante la seduta.</p>';
     const a = PP.andamento(X.peso, oggi);
     h += '<section class="card" aria-labelledby="pc"><h2 id="pc" class="lab0">Peso e cibo insieme</h2>';
-    h += a.sett != null ? '<p><span class="big n">' + segno(a.sett).replace(' kg', '') + '</span> <span class="mt">kg a settimana</span></p><p class="pw">Sulla media di 7 giorni. Il piano chiede +' + C.fmtKg(R.K.RITMO) + ' kg a settimana.</p></section>' : '<p class="pw">L’andamento del peso compare con almeno tre pesate in ciascuna delle ultime due settimane. Il piano chiede +' + C.fmtKg(R.K.RITMO) + ' kg a settimana.</p></section>';
+    h += a.sett != null ? '<p><span class="big n">' + segno(a.sett).replace(' kg', '') + '</span> <span class="mt">kg a settimana</span></p><p class="pw">Sulla media di 7 giorni. Il piano chiede +' + ritmoVoluto(ob) + ' kg a settimana.</p></section>' : '<p class="pw">L’andamento del peso compare con almeno tre pesate in ciascuna delle ultime due settimane. Il piano chiede +' + ritmoVoluto(ob) + ' kg a settimana.</p></section>';
     const rv = revisione(X);
     if (rv && (rv.tipo === 'su' || rv.tipo === 'giu') && A.sel.revNo !== today()) h += '<section class="prop" aria-label="Proposta del coach"><p class="pk">Il coach propone</p><h2 class="pt2">' + esc(rv.titolo) + '</h2><p class="pw">' + esc(rv.testo) + '</p><div class="two eq"><button type="button" class="btn2" data-a="revno">Non ora</button><button type="button" class="btn2" data-a="revok">Applica</button></div></section>';
     else if (rv) h += '<p class="coach">' + esc(rv.testo) + '</p>';
@@ -3505,7 +3528,8 @@ const Core = (() => {
     const sed = D.sedute.filter((x) => x.data >= C.shiftDay(oggi, -27) && x.data <= oggi), w4 = PP.settimaneSedute(D.sedute, oggi, 4);
     return { id, D, X, oggi, es, f, a, sed, w4 };
   }
-  const ritmo = (a) => (a.sett == null ? null : a.sett < R.K.RITMO_MIN ? 'più lento del voluto' : a.sett > R.K.RITMO_MAX ? 'più veloce del voluto' : 'in linea');
+  const ritmoVoluto = (ob) => ob?.regola ? C.fmtKg(ob.regola.min) + '–' + C.fmtKg(ob.regola.max) : C.fmtKg(R.K.RITMO);
+  const ritmo = (a, ob) => (a.sett == null ? null : a.sett < (ob?.regola?.min ?? R.K.RITMO_MIN) ? 'più lento del voluto' : a.sett > (ob?.regola?.max ?? R.K.RITMO_MAX) ? 'più veloce del voluto' : 'in linea');
   /* Il primo schermo: tre risposte, forza, corpo e costanza. Ognuna si apre nel dettaglio. */
   function progHome(P) {
     const f = P.f, nf = f.sale.length + f.fermo.length + f.scende.length;
@@ -3514,10 +3538,10 @@ const Core = (() => {
     if (nf) h += '<span class="ansb"><span class="n">' + f.sale.length + '</span> ' + (f.sale.length === 1 ? 'sale' : 'salgono') + ' · <span class="n">' + f.fermo.length + '</span> ' + (f.fermo.length === 1 ? 'fermo' : 'fermi') + ' · <span class="n">' + f.scende.length + '</span> ' + (f.scende.length === 1 ? 'scende' : 'scendono') + '</span><span class="anss">' + (f.fermo.length ? (f.fermo.length === 1 ? 'Fermo: ' : 'Fermi: ') + esc(V4.elenco(f.fermo.map((e) => e.nome.toLowerCase()))) + '.' : f.scende.length ? 'Scende: ' + esc(V4.elenco(f.scende.map((e) => e.nome.toLowerCase()))) + '.' : 'Nessun esercizio fermo.') + (f.nuovo.length ? ' ' + f.nuovo.length + ' con una seduta sola.' : '') + '</span>';
     else h += '<span class="ansb">' + (f.nuovo.length ? f.nuovo.length + ' esercizi con una seduta sola' : 'Ancora nessuna serie') + '</span><span class="anss">La tendenza compare dalla seconda seduta di ogni esercizio.</span>';
     h += '</button>';
-    const a = A.ses ? { m7: null, sett: null } : P.a, rt = ritmo(a);
+    const a = A.ses ? { m7: null, sett: null } : P.a, rt = ritmo(a, P.X.obiettivi);
     if (!A.ses) h += '<button type="button" class="ans" data-a="pvai" data-v="corpo"><span class="kick">Corpo · media del peso</span>';
-    if (a.m7 && !A.ses) h += '<span class="ansb"><span class="n">' + C.fmtKg(r1(a.m7.kg)) + '</span> kg' + (a.sett != null ? ' · <span class="n">' + segno(a.sett).replace(' kg', '') + '</span> a settimana' : '') + '</span><span class="anss">' + (rt ? 'Ritmo voluto +' + C.fmtKg(R.K.RITMO) + ': <span class="state' + (rt === 'in linea' ? ' ok' : '') + '">' + rt + '</span>.' : 'Il ritmo compare con tre pesate in due settimane di fila.') + '</span>';
-    else if (!A.ses) h += '<span class="ansb">Nessuna pesata</span><span class="anss">Pesati al mattino: la media di sette giorni dice dove vai, contro il ritmo voluto di +' + C.fmtKg(R.K.RITMO) + ' kg a settimana.</span>';
+    if (a.m7 && !A.ses) h += '<span class="ansb"><span class="n">' + C.fmtKg(r1(a.m7.kg)) + '</span> kg' + (a.sett != null ? ' · <span class="n">' + segno(a.sett).replace(' kg', '') + '</span> a settimana' : '') + '</span><span class="anss">' + (rt ? 'Ritmo voluto +' + ritmoVoluto(P.X.obiettivi) + ': <span class="state' + (rt === 'in linea' ? ' ok' : '') + '">' + rt + '</span>.' : 'Il ritmo compare con tre pesate in due settimane di fila.') + '</span>';
+    else if (!A.ses) h += '<span class="ansb">Nessuna pesata</span><span class="anss">Pesati al mattino: la media di sette giorni dice dove vai, contro il ritmo voluto di +' + ritmoVoluto(P.X.obiettivi) + ' kg a settimana.</span>';
     if (!A.ses) h += '</button>';
     const u = P.D.sedute[P.D.sedute.length - 1];
     h += '<button type="button" class="ans" data-a="pvai" data-v="costanza"><span class="kick">Costanza · ultime quattro settimane</span><span class="ansb"><span class="n">' + P.sed.length + '</span> ' + (P.sed.length === 1 ? 'seduta' : 'sedute') + '</span><span class="wk4" aria-hidden="true">' + P.w4.map((w) => '<i style="height:' + (6 + Math.min(4, w.n) * 7) + 'px" title="' + w.n + '"></i>').join('') + '</span><span class="anss">' + P.w4.map((w) => w.n).join(' · ') + ' a settimana' + (u ? ' · ultima ' + esc(quando(u.data)) + ', seduta ' + esc(u.seduta) : '') + '.</span></button>';
@@ -3584,12 +3608,12 @@ const Core = (() => {
     return h;
   }
   function progCorpo(P) {
-    const X = P.X, oggi = P.oggi, a = P.a, pts = X.peso.filter((p) => p.data >= C.shiftDay(oggi, -41) && p.data <= oggi), rt = ritmo(a);
+    const X = P.X, oggi = P.oggi, a = P.a, pts = X.peso.filter((p) => p.data >= C.shiftDay(oggi, -41) && p.data <= oggi), rt = ritmo(a, P.X.obiettivi);
     let h = '<section class="card" aria-labelledby="pp"><p class="kick">Peso, media di sette giorni</p>';
     if (!a.m7) h += '<h2 id="pp" class="pt2">Nessuna pesata negli ultimi sette giorni</h2>';
     else {
       h += '<h2 id="pp" class="sub"><span class="big n">' + C.fmtKg(r1(a.m7.kg)) + '</span> <span class="mt">kg</span></h2>';
-      h += '<p class="pw">' + (a.sett != null ? segno(a.sett) + ' a settimana, il ritmo voluto è +' + C.fmtKg(R.K.RITMO) + ': <span class="state' + (rt === 'in linea' ? ' ok' : '') + '">' + rt + '</span>.' : 'Il ritmo compare con almeno tre pesate in ciascuna delle ultime due settimane.') + '</p>';
+      h += '<p class="pw">' + (a.sett != null ? segno(a.sett) + ' a settimana, il ritmo voluto è +' + ritmoVoluto(P.X.obiettivi) + ': <span class="state' + (rt === 'in linea' ? ' ok' : '') + '">' + rt + '</span>.' : 'Il ritmo compare con almeno tre pesate in ciascuna delle ultime due settimane.') + '</p>';
       if (pts.length >= 2) h += grafico({ punti: pts.map((p) => ({ x: p.data, y: p.kg })), linea: pts.map((p) => ({ x: p.data, y: PP.mediaPeso(pts, p.data, 7).kg })), testo: 'Pesate delle ultime sei settimane con la media di sette giorni' }) + '<p class="pw">Punti: le pesate. Linea: la media di sette giorni, quella che conta.</p>';
       const bf = X.peso.slice().reverse().find((p) => p.bf != null);
       if (bf) h += '<p class="pw">Massa grassa della bilancia: circa ' + C.fmtKg(r1(bf.bf)) + '% (' + C.dayIt(bf.data) + '). È una stima rumorosa: conta la tendenza su quattro settimane.</p>';
