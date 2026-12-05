@@ -395,11 +395,27 @@ button.kb{border:0;padding:0;background:transparent;color:inherit;font:inherit;b
 .via{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;min-height:52px;padding:8px 14px;border-radius:var(--r);border:1.5px solid var(--edge);background:transparent;text-align:left;font-size:var(--t-md);font-weight:600}
 .via > :first-child{flex:1 1 9em;overflow-wrap:anywhere}
 .via .n{flex:none;max-width:100%;margin-inline-start:auto;font-size:22px;text-align:right;overflow-wrap:anywhere}
-.v-cibo .chip{flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
+.v-cibo .chip{border-radius:var(--r);flex-wrap:wrap;max-width:100%;overflow-wrap:anywhere}
 .v-cibo .chip small{flex:none;max-width:100%}
-.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:var(--t-sm)}
-.minis p{display:flex;flex-direction:column;line-height:1.2;overflow-wrap:anywhere}
+.minis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;font-size:var(--t-sm)}
+.minis p,.cmac{display:flex;flex-direction:column;line-height:1.2;overflow-wrap:anywhere}
 .minis .n{font-size:22px}
+.bar.sm{height:6px}
+.bar i.over{background:var(--warn)}
+.mtop{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+.mres{display:flex;flex-direction:column;align-items:flex-end;line-height:1.1}
+.mres .n{font-size:26px}
+.obbtn{min-height:48px;margin-top:-2px}
+.pasti,.idee{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.pcard{padding:6px 14px 6px 16px;border-radius:var(--r-l);background:var(--surf);border:1px solid var(--line)}
+.phd{display:flex;align-items:center;gap:10px;min-height:52px}
+.pnm{font-size:var(--t-lg);font-weight:700}
+.ptot{flex:1;display:flex;flex-direction:column;align-items:flex-end;line-height:1.15;white-space:nowrap}
+.ptot .n{font-size:var(--t-md);color:var(--ink)}
+.padd{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:var(--tap);padding:0 12px 0 8px;border-radius:12px;border:1.5px solid var(--edge);background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:700}
+.padd svg{width:18px;height:18px}
+.pcard .meals{margin-top:0;border-top:1px solid var(--line)}
+.pcard .meals li:last-child{border-bottom:0}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;border:0;background:transparent;text-align:left}
 .mthumb{flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover}
 .foto{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:var(--r-l)}
@@ -1597,7 +1613,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 28';
+  const BUILD = 'V4 · build 29';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2818,42 +2834,51 @@ const Core = (() => {
     for (const r of todo) A.mini[r] = null;
     Promise.all(todo.map((r) => withTimeout(db.doc(miniKey(r)).get(), 10000).then((sn) => { const d = sn && sn.exists ? sn.data() : null; if (d && typeof d.img === 'string' && /^data:image\/(jpeg|png|webp);base64,/.test(d.img)) A.mini[r] = d.img; }).catch(() => {}))).then(() => { if (A.view === 'cibo') render(); });
   }
+  /* Build 29: la pagina Cibo in tre piani. In alto i numeri del giorno (proteine, carboidrati, grassi, kcal) e subito sotto «Cambia obiettivi»;
+     poi i quattro pasti, ognuno nel suo riquadro col suo «Aggiungi» sulla stessa riga del nome (anche per i pasti già fatti);
+     in fondo le idee dai tuoi soliti, spiegate. */
   function ciboOggi(X, ob, giorno) {
     let h = '';
     const oggi = today(), passato = giorno < oggi, dg = diGiorno(giorno);
     const g = PP.giorniCibo(X.macro, giorno, 1)[0], sol = V4.soliti(X.macro, oggi, 6), ieri = passato ? null : comeIeri(X, oggi);
-    if (!ob || A.ui.obEdit) h += obiettiviCard(X, ob ? 'Cambia gli obiettivi' : 'Obiettivi da fissare');
+    if (!ob) h += obiettiviCard(X, 'Obiettivi da fissare');
     if (ob) {
-      const tk = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), resto = ob.proteine - g.p, vie = ieri || passato ? [] : V4.chiudi(sol, resto);
-      A.ui.vie = vie;
-      /* Build 23: in grande le proteine mangiate (lo stesso numero dei pasti qui sotto), su quelle dell'obiettivo. Quelle che mancano, piccole. */
-      h += '<section class="card mac" aria-labelledby="prh"><div><p class="kick">Proteine ' + dg + '</p><h2 id="prh" class="sub"><span class="big n">' + Math.round(g.p) + '</span> <span class="mut">g su ' + ob.proteine + '</span>' + (resto > 0.5 ? '' : ' <span class="state ok">A posto</span>') + '</h2></div>';
-      h += '<div class="bar" role="img" aria-label="' + Math.round(g.p) + ' grammi di proteine su ' + ob.proteine + '"><i style="width:' + Math.min(100, Math.round((g.p / ob.proteine) * 100)) + '%"></i></div>';
-      if (resto > 0.5) h += '<p class="pw" id="prresto">' + (passato ? 'Ne sono mancati' : 'Ne mancano') + ' <span class="n">' + Math.round(resto) + '</span> g.</p>';
-      if (vie.length) h += '<p class="lab15">Per chiuderle, dai tuoi soliti</p><div class="vie">' + vie.map((v, i) => '<button type="button" class="via" data-a="chiudi" data-v="' + i + '"><span>' + esc(v.pasti.map((x) => corto(x.descr)).join(' + ')) + '</span><span class="n">' + v.p + '&nbsp;g</span></button>').join('') + '</div>';
-      h += '<div class="minis">' + [['Carboidrati', g.c, ob.carboidrati], ['Grassi', g.g, ob.grassi], ['kcal', g.kcal, tk]].map((x) => '<p><span class="mt">' + x[0] + '</span><span><span class="n">' + C.fmtInt(x[1]) + '</span><span class="mt"> / ' + C.fmtInt(x[2]) + '</span></span></p>').join('') + '</div></section>';
+      const tk = ob.kcal || C.kcal(ob.proteine, ob.carboidrati, ob.grassi), resto = ob.proteine - g.p;
+      A.ui.vie = ieri || passato ? [] : V4.chiudi(sol, resto);
+      const pc = (v, t) => (t ? Math.min(100, Math.round((v / t) * 100)) : 0);
+      h += '<section class="card mac" aria-labelledby="prh"><div class="mtop"><div><p class="kick">Proteine ' + dg + '</p><h2 id="prh" class="sub"><span class="big n">' + Math.round(g.p) + '</span> <span class="mut">g su ' + ob.proteine + '</span>' + (resto > 0.5 ? '' : ' <span class="state ok">A posto</span>') + '</h2></div>';
+      if (resto > 0.5) h += '<p class="mres" id="prresto"><span class="mt">' + (passato ? 'mancate' : 'mancano') + '</span><span class="n">' + Math.round(resto) + ' g</span></p>';
+      h += '</div><div class="bar" role="img" aria-label="' + Math.round(g.p) + ' grammi di proteine su ' + ob.proteine + '"><i style="width:' + pc(g.p, ob.proteine) + '%"></i></div>';
+      h += '<div class="minis">' + [['Carboidrati', g.c, ob.carboidrati, ' g'], ['Grassi', g.g, ob.grassi, ' g'], ['Kcal', g.kcal, tk, '']].map((x) => '<div class="cmac"><span class="mt">' + x[0] + '</span><span><span class="n">' + C.fmtInt(x[1]) + '</span><span class="mt"> / ' + C.fmtInt(x[2]) + x[3] + '</span></span><div class="bar sm" role="img" aria-label="' + C.fmtInt(x[1]) + ' su ' + C.fmtInt(x[2]) + '"><i style="width:' + pc(x[1], x[2]) + '%"' + (x[1] > x[2] * 1.1 ? ' class="over"' : '') + '></i></div></div>').join('') + '</div></section>';
+      h += A.ui.obEdit ? obiettiviCard(X, 'Cambia gli obiettivi') : '<button type="button" class="btn2 obbtn" data-a="obedit">Cambia obiettivi</button>';
     } else if (g.pasti) h += '<p class="pw">' + maiusc(nomeGiorno(giorno)) + ': P ' + Math.round(g.p) + ' · C ' + Math.round(g.c) + ' · G ' + Math.round(g.g) + ' · ' + C.fmtInt(g.kcal) + ' kcal</p>';
     const oggiP = X.macro.filter((m) => m.data === giorno);
-    if (ieri) h += ieriCard(ieri);
     if (db) caricaMini([...new Set(oggiP.filter((m) => /foto/i.test(m.fonte || '')).map((m) => V4.gruppoPasto(m.id)).filter(Boolean))]);
-    h += '<section aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti ' + dg + '</h2>';
+    h += '<section class="pasti" aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti ' + dg + '</h2>';
     const tipi = new Set([...TIPI_PASTO, ...oggiP.map((x) => x.pasto || 'Pasto')]);
     for (const tipo of tipi) {
       const righe = oggiP.filter((x) => (x.pasto || 'Pasto') === tipo), viste = new Set();
-      h += '<div class="flat"><h3 class="lab0">' + esc(tipo) + '</h3>';
+      const tp = righe.reduce((t, m) => t + m.p, 0), tkc = righe.reduce((t, m) => t + (m.kcal || C.kcal(m.p, m.c, m.g)), 0);
+      h += '<div class="pcard"><div class="phd"><h3 class="pnm">' + esc(tipo) + '</h3><span class="ptot mt">' + (righe.length ? '<span class="n">P ' + Math.round(tp) + '</span><span>' + C.fmtInt(tkc) + ' kcal</span>' : 'niente') + '</span>';
+      if (TIPI_PASTO.includes(tipo)) h += '<button type="button" class="padd" data-a="nuovopasto" data-v="' + tipo + '" aria-label="Aggiungi alimenti a ' + tipo.toLowerCase() + '">' + ICON.plus + '<span>Aggiungi</span></button>';
+      h += '</div>';
       if (righe.length) h += '<ul class="meals">' + righe.map((x) => {
         const gruppo = V4.gruppoPasto(x.id), im = !viste.has(gruppo) && A.mini && A.mini[gruppo];
         if (im) viste.add(gruppo);
         return '<li><button type="button" class="mrow" data-a="mcorreggi" data-v="' + esc(x.id) + '"' + (x.id ? '' : ' disabled') + '>' + (im ? '<img class="mthumb" alt="" src="' + esc(im) + '">' : '') + '<span class="mi"><span class="mn">' + esc(gruppo === x.id || !x.id ? corto(x.descr) : x.descr) + '</span><span class="mm n">P ' + C.fmtKg(x.p) + ' · C ' + C.fmtKg(x.c) + ' · G ' + C.fmtKg(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></span></button></li>';
       }).join('') + '</ul>';
-      if (TIPI_PASTO.includes(tipo)) h += '<button type="button" class="link2" data-a="nuovopasto" data-v="' + tipo + '" aria-label="Aggiungi alimenti a ' + tipo.toLowerCase() + '">Aggiungi alimenti</button>';
       h += '</div>';
     }
     h += '</section>';
-    /* I soliti di quest'ora prima degli altri: a colazione le colazioni. */
-    const ora = passato ? '' : pastoOra(), ord = sol.map((x, i) => ({ x, i })).sort((a, b) => ((b.x.pasto === ora) - (a.x.pasto === ora)) || a.i - b.i);
-    if (sol.length) h += '<section aria-labelledby="sth2"><h2 id="sth2" class="lab15">' + (passato ? 'I tuoi soliti, un tocco · vanno ' + (nomeGiorno(giorno) === 'ieri' ? 'su ieri' : 'sul ' + C.dayIt(giorno)) : 'I tuoi soliti, un tocco') + (ora && ord[0].x.pasto === ora ? ' · prima quelli di ' + ora.toLowerCase() : '') + '</h2><div class="chips">' + ord.map((o) => '<button type="button" class="chip" data-a="solito" data-v="' + o.i + '"><span>' + esc(corto(o.x.descr)) + '</span><small class="n">P ' + Math.round(o.x.p) + '</small></button>').join('') + '</div></section>';
-    if (ob && !A.ui.obEdit && !passato) h += '<button type="button" class="link2" data-a="obedit">Cambia gli obiettivi</button>';
+    /* In fondo, le idee: come ieri, le combinazioni che chiudono le proteine, i soliti a un tocco. */
+    const vie = A.ui.vie || [], ora = passato ? '' : pastoOra(), ord = sol.map((x, i) => ({ x, i })).sort((a, b) => ((b.x.pasto === ora) - (a.x.pasto === ora)) || a.i - b.i);
+    if (ieri || vie.length || sol.length) {
+      h += '<section class="idee" aria-labelledby="idh"><h2 id="idh" class="lab15">Idee dai tuoi soliti</h2>';
+      if (ieri) h += ieriCard(ieri);
+      if (vie.length) h += '<div class="card"><h3 class="pt2">Ti mancano ' + Math.round(ob.proteine - g.p) + ' g di proteine</h3><p class="pw">Le combinazioni dei tuoi soliti che ti portano più vicino all’obiettivo. Tocca quella che vuoi per segnarla a ' + ora.toLowerCase() + '.</p><div class="vie">' + vie.map((v, i) => '<button type="button" class="via" data-a="chiudi" data-v="' + i + '"><span>' + esc(v.pasti.map((x) => corto(x.descr)).join(' + ')) + '</span><span class="n">+' + v.p + '&nbsp;g</span></button>').join('') + '</div></div>';
+      if (sol.length) h += '<div class="card"><h3 class="pt2">I tuoi soliti</h3><p class="pw">Un tocco e lo segni ' + (passato ? (nomeGiorno(giorno) === 'ieri' ? 'su ieri' : 'sul ' + C.dayIt(giorno)) + ', nel suo pasto' : 'a ' + ora.toLowerCase()) + '. Il numero sono le proteine.</p><div class="chips">' + ord.map((o) => '<button type="button" class="chip" data-a="solito" data-v="' + o.i + '"><span>' + esc(corto(o.x.descr)) + '</span><small class="n">P ' + Math.round(o.x.p) + '</small></button>').join('') + '</div></div>';
+      h += '</section>';
+    }
     return h + correggiSheet(X);
   }
   /* Come ieri: i pasti di ieri dello stesso momento della giornata (colazione, pranzo, spuntino, cena), se oggi non ci sono ancora. */
