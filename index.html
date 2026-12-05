@@ -536,6 +536,10 @@ body{overflow-wrap:break-word}
 .anc[open] summary{margin-bottom:0}
 .gdb{display:flex;flex-direction:column;gap:8px;margin-top:6px;color:var(--ink)}
 .howto{display:inline-flex;align-items:center;min-height:36px;margin:2px 0 -6px;padding:0;border:0;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.ex-actions{display:flex;flex-wrap:wrap;column-gap:16px;align-items:center}
+.ex-actions .howto{min-height:44px;margin:0}
+.note-mic svg{flex:none;margin-right:8px}
+.ses-notes{white-space:pre-wrap;overflow-wrap:anywhere}
 .gdl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:var(--t-sm);line-height:1.4}
 .gdl dt{color:var(--mut)}
 .gdl dd{margin:0}
@@ -869,8 +873,9 @@ const Core = (() => {
     return risc ? (k ? 'R' + (k + 1) : 'R') : String(k + 1);
   };
   /* Il connettore interpreta i valori come farebbe la tastiera del foglio: un testo che sembra numero, data o formula va protetto con l'apostrofo. */
-  C.txt = (v) => {
-    const s = String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').trim();
+  C.txt = (v, multiline = false) => {
+    const raw = String(v == null ? '' : v);
+    const s = (multiline ? raw : raw.replace(/[\r\n]+/g, ' ')).trim();
     if (!s) return '';
     if (/^[=+\-@']/.test(s) || /^[\d\s.,\/:\-–]+$/.test(s) || /^(true|false|vero|falso)$/i.test(s)) return "'" + s;
     return s;
@@ -882,7 +887,7 @@ const Core = (() => {
   ];
   C.sedutaRow = (ses) => [
     ses.data, C.txt(ses.lettera), C.txt(ses.nome), C.txt(ses.sede), C.txt(ses.stato), ses.durataMin == null ? '' : ses.durataMin, ses.fatica == null ? '' : ses.fatica,
-    ses.stretching ? 'sì' : 'no', ses.serieFatte, C.txt(ses.nota || ''), C.txt(ses.id), ses.sett || ''
+    ses.stretching ? 'sì' : 'no', ses.serieFatte, C.txt(ses.nota || '', true), C.txt(ses.id), ses.sett || ''
   ];
   /* Firma di una serie per capire se il foglio è stato corretto fuori dall'app. */
   C.sig = (kg, rip, rir, variante) => [kg == null ? '' : kg, rip == null ? '' : rip, String(rir == null ? '' : rir), C.normVar(variante)].join('|');
@@ -1260,7 +1265,7 @@ const Core = (() => {
   R.notaConScelte = (nota, scelte) => {
     const parti = Object.keys(scelte || {}).filter((k) => scelte[k]).map((k) => k + ' ' + (scelte[k] === 'si' ? 'sì' : 'no'));
     const n = String(nota || '').trim();
-    return parti.length ? (n ? n + ' · ' : '') + 'Scelte: ' + parti.join('; ') : n;
+    return parti.length ? (n ? n + '\n' : '') + 'Scelte: ' + parti.join('; ') : n;
   };
   R.scelte = (nota) => {
     const m = /Scelte:\s*(.*)$/.exec(String(nota || '')), out = {};
@@ -1689,7 +1694,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 32';
+  const BUILD = 'V4 · build 33';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1964,6 +1969,7 @@ const Core = (() => {
   const planned = (ex) => ex.oggi || ex.def.serie;
   const complete = (ex) => work(ex).length >= planned(ex);
   const exName = (ex) => ex.variante || ex.def.nome;
+  const notaEsercizio = (ex) => (ex.notaSeduta || '').trim();
   const sesData = () => (A.ses ? A.data[A.ses.sheet] : null);
   const stepFor = (ex) => C.stepOf(ex.def, C.unitOf(ex.def, ex.variante));
   const minutiSes = (s) => Math.max(1, Math.round((Date.now() - s.startedAt) / 60000));
@@ -2187,7 +2193,12 @@ const Core = (() => {
   function closeSession() {
     const s = A.ses, f = A.ui.fin, now = Date.now(), props = proposte(), scelte = {};
     for (const p of props) if (f.scelte[p.id]) scelte[p.id] = f.scelte[p.id];
-    s.stato = f.stato; s.fatica = f.fatica; s.stretching = !!f.stretching; s.nota = R.notaConScelte(f.nota, scelte);
+    const note = s.esercizi.filter(notaEsercizio).map((ex) => {
+      const nome = ex.def.nome === exName(ex) ? ex.def.nome : ex.def.nome + ' → ' + exName(ex);
+      return nome + ': ' + notaEsercizio(ex);
+    });
+    s.stato = f.stato; s.fatica = f.fatica; s.stretching = !!f.stretching;
+    s.nota = R.notaConScelte([f.nota.trim(), ...note].filter(Boolean).join('\n'), scelte);
     s.durataMin = minutiSes(s); s.serieFatte = s.esercizi.reduce((t, e) => t + work(e).length, 0);
     C.enqueue(A.queue, { sheet: s.sheet, tab: 'Sedute', id: s.id, op: 'new', row: C.sedutaRow(s), t: now });
     /* La variante scelta come fissa va nella scheda Scheda, nella riga di quell'esercizio e di quella sede. */
@@ -2624,6 +2635,68 @@ const Core = (() => {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   /* La voce usa il riconoscimento del telefono, senza AI: solo nell'app installata (dentro Claude il microfono è chiuso). */
   const voceOk = () => SOLO && !!SR && !A.ui.voceNo;
+  const NOTA_MAX = 1000;
+  const NOTA_TASTIERA = 'Puoi dettare con il microfono della tastiera oppure scrivere.';
+  function notaSheet(u) {
+    return '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="en-title">' +
+      '<div class="exh"><h2 id="en-title" tabindex="-1">Nota · ' + esc(exName(u.ex)) + '</h2><button type="button" class="icon" data-a="notax" aria-label="Chiudi nota">' + ICON.x + '</button></div>' +
+      '<label class="fld" for="en-text">Nota per questa seduta<textarea id="en-text" rows="3" maxlength="' + NOTA_MAX + '" placeholder="Per esempio: macchina occupata, ho usato i manubri">' + esc(u.ex.notaSeduta || '') + '</textarea></label>' +
+      '<button type="button" class="btn2 note-mic" data-a="notavoce" aria-pressed="' + !!u.rec + '">' + ICON_MIC + (u.rec ? 'Ferma dettatura' : 'Detta la nota') + '</button>' +
+      '<p class="hint" id="en-status" role="status">' + esc(u.msg || (SR ? '' : NOTA_TASTIERA)) + '</p>' +
+      '<button type="button" class="cta" data-a="notax">Fatto</button></section></div>';
+  }
+  function salvaNota(u, testo) {
+    u.ex.notaSeduta = testo.slice(0, NOTA_MAX);
+    const campo = $('#en-text');
+    if (campo && campo.value !== u.ex.notaSeduta) campo.value = u.ex.notaSeduta;
+    save();
+  }
+  function statoNota(u, messaggio) {
+    u.msg = messaggio;
+    const stato = $('#en-status'), mic = $('[data-a=notavoce]');
+    if (stato) stato.textContent = messaggio;
+    if (mic) {
+      mic.setAttribute('aria-pressed', String(!!u.rec));
+      mic.lastChild.textContent = u.rec ? 'Ferma dettatura' : 'Detta la nota';
+    }
+  }
+  function chiudiNota() {
+    const u = A.ui.exNote;
+    A.ui.exNote = null;
+    if (u?.rec) u.rec.abort();
+  }
+  function dettaNota() {
+    const u = A.ui.exNote;
+    if (!u) return;
+    if (u.rec) { u.rec.stop(); return; }
+    if (!SR || A.ui.voceOn) { statoNota(u, NOTA_TASTIERA); $('#en-text')?.focus(); return; }
+    const fine = (msg) => {
+      if (A.ui.exNote !== u || u.rec !== rec) return;
+      u.rec = null;
+      statoNota(u, msg);
+    };
+    let rec;
+    try {
+      rec = new SR();
+      rec.lang = 'it-IT';
+      rec.continuous = false;
+      rec.interimResults = false;
+      u.rec = rec;
+      rec.onresult = (e) => {
+        if (A.ui.exNote !== u || u.rec !== rec) return;
+        const testo = e.results[e.resultIndex]?.[0]?.transcript?.trim();
+        if (testo) salvaNota(u, [notaEsercizio(u.ex), testo].filter(Boolean).join(' '));
+        fine(testo ? 'Testo trascritto. Puoi correggerlo o continuare a dettare.' : NOTA_TASTIERA);
+      };
+      rec.onerror = (e) => fine(e.error === 'no-speech' ? 'Non ho sentito niente. Riprova o usa il microfono della tastiera.' : NOTA_TASTIERA);
+      rec.onend = () => fine('');
+      rec.start();
+      statoNota(u, 'Ti ascolto…');
+    } catch (e) {
+      fine(NOTA_TASTIERA);
+      $('#en-text')?.focus();
+    }
+  }
   function bstep(id, val, nome, unita, meno, piu, lmeno, lpiu) {
     return '<div class="bstep" role="group" aria-label="' + nome + '"><label for="' + id + '"><input id="' + id + '" class="n bnum" inputmode="' + (/kg$/.test(id) ? 'decimal' : 'numeric') + '" autocomplete="off" placeholder="–" value="' + esc(val) + '"><span>' + esc(unita) + '</span></label><div class="pm"><button type="button" data-a="' + meno + '" aria-label="' + esc(lmeno) + '">' + ICON.minus + '</button><button type="button" data-a="' + piu + '" aria-label="' + esc(lpiu) + '">' + ICON.plus + '</button></div></div>';
   }
@@ -2639,7 +2712,7 @@ const Core = (() => {
     const pr = s.rest && s.rest.shut ? s.esercizi[s.rest.ex] : null, pset = pr && pr.sets[s.rest.k];
     if (pset && !pset.void && !pset.risc && !pset.margine) h += '<section class="mq" aria-label="Margine dell’ultima serie"><p class="rq">' + esc(V4.nomeCorto(pr.def.nome, pset.variante)) + ', serie ' + esc(pset.n) + ' (' + C.fmtKg(pset.kg) + ' × ' + pset.rip + '): <strong>quante ne avevi ancora?</strong></p>' + margBtns(null, false) + '</section>';
     const corto = V4.nomeCorto(def.nome, ex.variante);
-    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(corto) + '</h1>' + attrezzoHtml(guida, def, ex.variante) + '<p class="plan">' + (corto !== exName(ex) ? esc(exName(ex)) + ' · ' : '') + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + ' · pausa ' + C.mmss(def.pausa) + '</p><button type="button" class="howto" data-a="guida">Come si fa</button></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
+    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(corto) + '</h1>' + attrezzoHtml(guida, def, ex.variante) + '<p class="plan">' + (corto !== exName(ex) ? esc(exName(ex)) + ' · ' : '') + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + ' · pausa ' + C.mmss(def.pausa) + '</p><div class="ex-actions"><button type="button" class="howto" data-a="guida">Come si fa</button><button type="button" class="howto" data-a="nota">' + (notaEsercizio(ex) ? 'Modifica nota' : 'Aggiungi nota') + '</button></div></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
     if (!w.some((x) => C.normVar(x.variante) === C.normVar(ex.variante))) h += '<p class="coach">' + esc(tg.testo) + '</p>';
     const rows = [], cell = (x) => (x ? C.fmtKg(x.kg) + ' × ' + x.rip : '–');
     for (let i = 0; i < Math.max(lr.length, tr.length); i++) rows.push({ n: 'R', last: cell(lr[i]), set: tr[i], k: tr[i] ? ex.sets.indexOf(tr[i]) : -1, now: false, delta: '', piano: 'se serve' });
@@ -2696,11 +2769,11 @@ const Core = (() => {
     if (A.ui.guida) {
       h += '<div class="scrim"><section class="sheet guida" role="dialog" aria-modal="true" aria-labelledby="gdt"><div class="exh"><h2 id="gdt">' + esc(ex.variante || def.nome) + '</h2><button type="button" class="icon" data-a="guidax" aria-label="Chiudi">' + ICON.x + '</button></div>' + guidaHtml(guida, def, ex.variante) + '</section></div>';
     }
-    return h + restOverlay();
+    return h + (A.ui.exNote ? notaSheet(A.ui.exNote) : '') + restOverlay();
   }
   /* La voce: «centoquarantuno per dodici, uno di margine» registra la serie e il margine in un colpo. */
   function voce() {
-    if (!voceOk() || A.ui.voceOn || !A.ses) return;
+    if (!voceOk() || A.ui.voceOn || A.ui.exNote || !A.ses) return;
     let rec;
     try { rec = new SR(); } catch (e) { A.ui.voceNo = true; A.ui.voceMsg = 'Su questo telefono il riconoscimento vocale non c’è: usa i tasti.'; render(); return; }
     rec.lang = 'it-IT'; rec.interimResults = false; rec.maxAlternatives = 4; rec.continuous = false;
@@ -2747,7 +2820,7 @@ const Core = (() => {
     h += '<label class="chk"><input type="checkbox" id="str"' + (f.stretching ? ' checked' : '') + '><span>Stretching fatto</span><span class="mut">4 min</span></label>';
     h += '<label class="fld" for="fnota">Note o fastidi<textarea id="fnota" rows="2" placeholder="Scrivi, o detta dal microfono della tastiera">' + esc(f.nota) + '</textarea></label>';
     h += '<button type="button" class="cta" data-a="close">Salva e chiudi</button>';
-    if (!s.esercizi.some((e) => e.sets.some((x) => !x.void))) h += '<button type="button" class="btn2" data-a="discard">Nessuna serie: chiudi senza salvare</button>';
+    if (!s.esercizi.some((e) => e.sets.some((x) => !x.void) || notaEsercizio(e))) h += '<button type="button" class="btn2" data-a="discard">Nessuna serie: chiudi senza salvare</button>';
     return h;
   }
 
@@ -3738,10 +3811,12 @@ const Core = (() => {
   }
   function progSeduta(P, sid) {
     const id = P.id, s = seduteNote(id).find((x) => x.id === sid), rows = righeSeduta(id, sid);
-    if (!rows.length) return '<p class="pw">Nessuna serie di questa seduta nel foglio.</p>';
-    const r0 = rows[0], data = (s && s.data) || r0.data, lettera = (s && s.seduta) || r0.seduta, sede = (s && s.sede) || r0.sede, live = !!(A.ses && A.ses.id === sid), nw = rows.filter((r) => !r.risc).length;
+    if (!rows.length && !s?.note) return '<p class="pw">Nessuna serie di questa seduta nel foglio.</p>';
+    const r0 = rows[0], data = s?.data || r0?.data, lettera = s?.seduta || r0?.seduta, sede = s?.sede || r0?.sede, live = !!(A.ses && A.ses.id === sid), nw = rows.filter((r) => !r.risc).length;
     let h = '<section class="card" aria-labelledby="psh"><p class="kick">' + esc(cap(sede)) + (s && s.durata ? ' · ' + s.durata + ' min' : '') + ' · ' + nw + ' serie</p><h2 id="psh" class="pt2">Seduta ' + esc(lettera) + ' · ' + esc(giornoCorto(data)) + '</h2>';
-    h += '<p class="pw">' + (live ? 'È la seduta in corso: le serie si correggono dalla seduta.' : 'Tocca una serie per correggere chili, ripetizioni o margine. Nel foglio cambia la stessa riga.') + '</p></section>';
+    if (rows.length) h += '<p class="pw">' + (live ? 'È la seduta in corso: le serie si correggono dalla seduta.' : 'Tocca una serie per correggere chili, ripetizioni o margine. Nel foglio cambia la stessa riga.') + '</p>';
+    if (s?.note) h += '<h3 class="lab15">Note della seduta</h3><p class="pw ses-notes">' + esc(s.note) + '</p>';
+    h += '</section>';
     const gr = [], m = new Map();
     for (const r of rows) { const k = (r.exId || r.esercizio) + '|' + C.normVar(r.variante); let g = m.get(k); if (!g) { g = { nome: V4.nomeCorto(r.esercizio, r.variante), rows: [] }; m.set(k, g); gr.push(g); } g.rows.push(r); }
     for (const g of gr) { g.rows.sort((a, b) => (b.risc - a.risc) || (C.num(a.n) || 0) - (C.num(b.n) || 0)); h += '<section class="sedex"><p class="sedn">' + esc(g.nome) + '</p><div class="schips">' + g.rows.map(chipSerie).join('') + '</div></section>'; }
@@ -3954,6 +4029,7 @@ const Core = (() => {
   }
 
   function render() {
+    if (A.ui.exNote && (A.view !== 'seduta' || A.ses?.esercizi[A.ses.cur] !== A.ui.exNote.ex)) chiudiNota();
     if (pastoDettato && (A.view !== 'pasto' || A.ui.pasto !== pastoDettato) && !pastoDettato.voceStop) {
       pastoDettato.voceStop = true;
       dict.stop().catch(() => { pastoDettato = null; });
@@ -3999,6 +4075,7 @@ const Core = (() => {
     const t = e.target;
     if (t.id === 'kg' && A.ui.ed) A.ui.ed.kg = t.value; else if (t.id === 'rip' && A.ui.ed) A.ui.ed.rip = t.value;
     else if (t.id === 'fnota' && A.ui.fin) A.ui.fin.nota = t.value; else if (t.id === 'str' && A.ui.fin) A.ui.fin.stretching = t.checked;
+    else if (t.id === 'en-text' && A.ui.exNote) salvaNota(A.ui.exNote, t.value);
     else if (t.id === 'dtext') A.ui.dtext = t.value; else if (t.id === 'altro') A.ui.altro = t.value; else if (t.id === 'ric') A.ui.ricorda = t.checked;
     inputExtra(t);
     updGo();
@@ -4008,6 +4085,7 @@ const Core = (() => {
   document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('exs')) A.ui.exsOpen = e.target.open; }, true);
   /* Invio nella ricerca della banca dati: un codice a barre si cerca subito; un nome, nell'app installata, anche su Open Food Facts. */
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && A.ui.exNote) { chiudiNota(); render(); $('[data-a=nota]')?.focus(); return; }
     if (e.key !== 'Enter' || e.target.id !== 'pcerca' || !A.ui.pasto) return;
     e.preventDefault();
     const q = (A.ui.pasto.cerca || '').trim();
@@ -4027,7 +4105,7 @@ const Core = (() => {
     const hit = e.target.closest('button,input,textarea');
     if (A.ses && A.ses.diag && hit && !hit.disabled) { A.ses.diag.taps += 1; if ((hit.dataset.a === 'set' || hit.dataset.a === 'marg') && scrollY > 4) A.ses.diag.scrolled += 1; }
     /* Un tocco sul fondo scuro chiude il foglio aperto (menu o Cambia). */
-    if (e.target.classList && e.target.classList.contains('scrim')) { A.ui.menu = false; A.ui.swap = false; A.ui.guida = false; A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; render(); return; }
+    if (e.target.classList && e.target.classList.contains('scrim')) { const notaAperta = !!A.ui.exNote; chiudiNota(); A.ui.menu = false; A.ui.swap = false; A.ui.guida = false; A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; render(); if (notaAperta) $('[data-a=nota]')?.focus(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (gestoExtra(a, v, b)) return;
@@ -4056,6 +4134,9 @@ const Core = (() => {
     else if (a === 'plus30') moreRest();
     else if (a === 'parto') { const r = A.ses && A.ses.rest; if (r) { if (!r.fired) { cancelBeeps(); r.end = Date.now(); r.fired = Date.now(); } r.shut = true; save(); render(); scrollTo(0, 0); } }
     else if (a === 'voce') voce();
+    else if (a === 'nota') { A.ui.exNote = { ex: A.ses.esercizi[A.ses.cur] }; render(); $('#en-title')?.focus(); }
+    else if (a === 'notax') { chiudiNota(); render(); $('[data-a=nota]')?.focus(); }
+    else if (a === 'notavoce') dettaNota();
     else if (a === 'void') voidSet(+b.dataset.k);
     else if (a === 'dopo') { const s = A.ses, nx = nextOpen(s.cur); s.esercizi[s.cur].dopo = true; if (nx >= 0) s.cur = nx; resetEd(); save(); render(); scrollTo(0, 0); }
     else if (a === 'prop') { const f = A.ui.fin; f.scelte[b.dataset.k] = f.scelte[b.dataset.k] === v ? '' : v; render(); }
@@ -4087,7 +4168,7 @@ const Core = (() => {
     else if (a === 'stato') { A.ui.fin.stato = v; render(); }
     else if (a === 'fat') { A.ui.fin.fatica = A.ui.fin.fatica === +v ? null : +v; render(); }
     else if (a === 'close') closeSession();
-    else if (a === 'discard') { if (A.ses && !A.ses.esercizi.some((x) => x.sets.some((y) => !y.void))) { A.ses = null; A.ui.fin = null; A.view = 'home'; cancelBeeps(); save(); render(); scrollTo(0, 0); releaseAwake(); } }
+    else if (a === 'discard') { if (A.ses && !A.ses.esercizi.some((x) => x.sets.some((y) => !y.void) || notaEsercizio(x))) { A.ses = null; A.ui.fin = null; A.view = 'home'; cancelBeeps(); save(); render(); scrollTo(0, 0); releaseAwake(); } }
     else if (a === 'awake') { keepAwake(true).then((r) => { A.prove.a = A.prove.a || {}; A.prove.a.wake = r.wake; A.prove.a.video = r.video; save(); render(); }); }
     else if (a === 'rest') startRest(v);
     else if (a === 'simoff') { A.ui.sim = A.ui.sim || {}; A.ui.sim.off = !A.ui.sim.off; render(); if (!A.ui.sim.off) sync.flush('user'); }
