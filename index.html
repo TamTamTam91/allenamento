@@ -741,7 +741,9 @@ const Core = (() => {
         varDef: varianti.length ? varianti[0].nome : '', varianti,
         serie: Math.max(1, C.num(r.get('Serie')) || 1), ripMin: C.num(r.get('Rip min')), ripMax: C.num(r.get('Rip max')),
         margine: r.get('Margine'), pausa: C.num(r.get('Pausa (s)')) || 90, unita, passo: C.num(r.get('Passo kg')),
-        perLato: /^s/i.test(r.get('Per lato')), nota: r.get('Nota tecnica'), muscoli: C.parseMuscoli(r.get('Muscoli')), dal: C.isoDate(r.get('Attiva dal')), nomeSeduta: r.get('Nome seduta')
+        perLato: /^s/i.test(r.get('Per lato')), nota: r.get('Nota tecnica'), muscoli: C.parseMuscoli(r.get('Muscoli')), dal: C.isoDate(r.get('Attiva dal')), nomeSeduta: r.get('Nome seduta'),
+        giorno: C.num(r.get('Giorno')), gruppo: r.get('Seduta divisa').toUpperCase(), nomeGruppo: r.get('Nome seduta divisa'),
+        giornoDiviso: C.num(r.get('Giorno diviso')), dividiDal: C.isoDate(r.get('Divisibile dal'))
       });
     }
     const valide = all.filter((e) => !e.dal || e.dal <= todayIso);
@@ -756,14 +758,18 @@ const Core = (() => {
     }
     const esercizi = [...slot.values()].sort((a, b) => (a.seduta < b.seduta ? -1 : a.seduta > b.seduta ? 1 : a.sede < b.sede ? -1 : a.sede > b.sede ? 1 : a.ordine - b.ordine));
     const seen = new Map();
-    for (const e of esercizi) { if (seen.has(e.id)) avvisi.push('Scheda: l’ID esercizio «' + e.id + '» compare due volte (righe ' + seen.get(e.id) + ' e ' + e.row + ').'); else seen.set(e.id, e.row); }
+    for (const e of esercizi) {
+      const first = seen.get(e.id);
+      if (first && (first.seduta === e.seduta || first.sede !== e.sede || first.nome !== e.nome)) avvisi.push('Scheda: ID esercizio ambiguo «' + e.id + '» alle righe ' + first.row + ' e ' + e.row + '.');
+      else if (!first) seen.set(e.id, e);
+    }
     const sedute = {};
     for (const e of esercizi) {
       const s = sedute[e.seduta] || (sedute[e.seduta] = { lettera: e.seduta, nome: '', sedi: {} });
       if (e.nomeSeduta && !s.nome) s.nome = e.nomeSeduta;
       (s.sedi[e.sede] || (s.sedi[e.sede] = [])).push(e);
     }
-    return { nome, esercizi, sedute, lettere: Object.keys(sedute).sort(), avvisi };
+    return { nome, esercizi, sedute, lettere: Object.keys(sedute).sort(), avvisi, inizio: esercizi.map((e) => e.dal).filter(Boolean).sort()[0] || '' };
   };
   /* La guida degli esercizi: scheda «Guida» del foglio, una riga per ID esercizio (Variante vuota) più, se serve, una riga per variante.
      Esecuzione ed Errori sono passi separati da «|». */
@@ -1632,6 +1638,26 @@ const Core = (() => {
     return { lun, dom, fatte, daFare, prossima, restano, stretta: daFare.length > 0 && restano < 2 * daFare.length, prossimoLunedi: C.shiftDay(lun, 7), anticipata };
   };
 
+  /* Il diario può indicare il giorno (1=lunedì) e una suddivisione facoltativa della seduta. */
+  V.calendario = (base, lun, sedute, preferenza, attiva) => {
+    if (!base.esercizi.some((e) => e.giorno)) return base;
+    const divisi = base.esercizi.filter((e) => e.gruppo && e.gruppo !== e.seduta && e.dividiDal && e.dividiDal <= lun);
+    const originali = new Set(divisi.map((e) => e.seduta)), gruppi = new Set(divisi.map((e) => e.gruppo));
+    const fatte = sedute.filter((s) => V.settDi(s) === lun).map((s) => s.seduta);
+    if (attiva && V.settDi(attiva) === lun) fatte.push(attiva.seduta);
+    const iniziataIntera = fatte.some((l) => originali.has(l)), iniziataDivisa = fatte.some((l) => gruppi.has(l));
+    const divisa = divisi.length > 0 && !iniziataIntera && (iniziataDivisa || preferenza === base.nome);
+    const workouts = {}, giorni = {};
+    for (const e of base.esercizi) {
+      const lettera = divisa && e.gruppo ? e.gruppo : e.seduta;
+      const sed = workouts[lettera] || (workouts[lettera] = { lettera, nome: divisa && e.nomeGruppo ? e.nomeGruppo : e.nomeSeduta, sedi: {} });
+      (sed.sedi[e.sede] || (sed.sedi[e.sede] = [])).push(e);
+      giorni[lettera] = divisa && e.giornoDiviso ? e.giornoDiviso : e.giorno;
+    }
+    const lettere = Object.keys(workouts).sort((a,b) => giorni[a] - giorni[b] || a.localeCompare(b));
+    return { ...base, sedute: workouts, lettere, giorni, divisa, sceltaFormato: divisi.length > 0 && !iniziataIntera && !iniziataDivisa };
+  };
+
   C.v4 = V;
 })(Core);
 
@@ -1641,7 +1667,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 30';
+  const BUILD = 'V4 · build 31';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1794,9 +1820,9 @@ const Core = (() => {
   };
   /* La variante scelta come fissa: cambia due celle della scheda Scheda (Variante predefinita e Alternative) nella riga di quell'esercizio e di quella sede. */
   io.patch = async (it) => {
-    const p = it.patch, vals = await getValues(it.sheet, 'Scheda!A:S'), head = (vals[0] || []).map((x) => String(x).trim().toLowerCase());
+    const p = it.patch, vals = await getValues(it.sheet, 'Scheda!A:Z'), head = (vals[0] || []).map((x) => String(x).trim().toLowerCase());
     const iV = head.indexOf('variante predefinita'), iA = head.indexOf('alternative');
-    const sc = C.parseScheda(vals, C.isoDay(new Date())), ex = (((sc.sedute[p.seduta] || {}).sedi || {})[p.sede] || []).find((e) => e.id === p.exId);
+    const sc = C.parseScheda(vals, C.isoDay(new Date())), ex = sc.esercizi.find((e) => e.id === p.exId && e.sede === p.sede && (e.seduta === p.seduta || e.gruppo === p.seduta));
     if (iV < 0 || iA !== iV + 1 || iA > 25 || !ex) { A.note = 'Non ho trovato nella scheda Scheda la riga di «' + p.exId + '» (' + p.seduta + ', ' + p.sede + '): «' + p.variante + '» non è stata scritta come scelta fissa.'; return; }
     if (C.normVar(ex.varDef) === C.normVar(p.variante)) return;
     const alt = String((vals[ex.row - 1] || [])[iA] || '').split('|').map((x) => x.trim()).filter(Boolean).filter((x) => C.normVar(x) !== C.normVar(p.variante));
@@ -1823,7 +1849,7 @@ const Core = (() => {
     for (const tab of ['Serie', 'Sedute']) { const h = C.headerOk(tab, (v[tab] || [])[0]); if (!h.ok) avvisi.push('La scheda ' + tab + ' ha un’intestazione diversa dal previsto (colonna ' + (h.col + 1) + ': «' + h.got + '» invece di «' + h.want + '»). Finché resta così, non scrivo.'); }
     for (const tab of C.TABS_EXTRA) { const x = v[tab]; if (x && x.length) { const h = C.headerOk(tab, x[0]); if (!h.ok) avvisi.push('La scheda ' + tab + ' ha un’intestazione diversa dal previsto (colonna ' + (h.col + 1) + ': «' + h.got + '» invece di «' + h.want + '»). Finché resta così, lì non scrivo.'); } }
     if (!scheda.esercizi.length) avvisi.push('La scheda Scheda è vuota o non ha righe valide per oggi.');
-    A.data[id] = { readAt: c.readAt, scheda, serie: ps.rows, senzaId: ps.senzaId, sedute, obiettivi: C.parseObiettivi(v.Obiettivi || [], today), guida: C.parseGuida(v.Guida), avvisi, changes: prevSig ? C.diffSerie(prevSig, ps.rows) : (A.data[id] && A.data[id].changes) || [] };
+    A.data[id] = { readAt: c.readAt, scheda, base: scheda, dataPiano: today, serie: ps.rows, senzaId: ps.senzaId, sedute, obiettivi: C.parseObiettivi(v.Obiettivi || [], today), guida: C.parseGuida(v.Guida), avvisi, changes: prevSig ? C.diffSerie(prevSig, ps.rows) : (A.data[id] && A.data[id].changes) || [] };
   }
   async function refresh() {
     if (A.reading) return;
@@ -1925,6 +1951,24 @@ const Core = (() => {
     const c = A.closed;
     return c && c.sheet === id && c.data && !D.sedute.some((x) => x.id === c.id) ? D.sedute.concat([{ data: c.data, seduta: c.lettera, sede: c.sede, serie: c.serie, durata: c.min, fatica: c.fatica, note: c.note, id: c.id, sett: c.sett || '' }]) : D.sedute;
   }
+  function aggiornaCalendario(id, D) {
+    const oggi = today(), sedute = seduteNote(id);
+    const w = V4.settimana([], sedute, oggi, A.sel.anticipo);
+    const dataPiano = w.anticipata ? w.lun : oggi;
+    if (D.dataPiano !== dataPiano) {
+      D.base = C.parseScheda(A.cache[id].values.Scheda || [], dataPiano);
+      D.dataPiano = dataPiano;
+    }
+    const inCorso = A.ses && A.ses.sheet === id ? { data: A.ses.data, sett: A.ses.sett, seduta: A.ses.lettera } : null;
+    D.scheda = V4.calendario(D.base, w.lun, sedute, (A.sel.formati || {})[id], inCorso);
+    const chiave = id + '|' + w.lun + '|' + D.scheda.nome + '|' + !!D.scheda.divisa;
+    if (A.ui.calendario !== chiave) { A.ui.calendario = chiave; A.sel.lettera = ''; }
+  }
+  function settimanaPiano(D, sedute, oggi) {
+    const piano = D.scheda;
+    const storia = piano.giorni ? sedute.filter((s) => (s.sett || s.data) >= piano.inizio) : sedute;
+    return V4.settimana(piano.lettere, storia, oggi, A.sel.anticipo);
+  }
   /* Da dove si riparte oggi: pausa lunga, settimana di scarico, scelta di tenere le serie in più. */
   function contesto(id, lettera) {
     const sed = seduteNote(id), oggi = today();
@@ -1985,7 +2029,7 @@ const Core = (() => {
     };
     A.ses.esercizi.forEach(bersaglio);
     /* Seduta fatta in anticipo: conta per la settimana prossima (colonna «Settimana» di Sedute). */
-    const wk = V4.settimana(D.scheda.lettere, seduteNote(id), today(), A.sel.anticipo);
+    const wk = settimanaPiano(D, seduteNote(id), today());
     A.ses.sett = wk.anticipata ? wk.lun : '';
     A.closed = null; A.ui.altra = false; resetEd(); A.view = 'seduta'; save(); render(); scrollTo(0, 0);
     const sid = A.ses.id;
@@ -2325,8 +2369,11 @@ const Core = (() => {
   function giornata(id) {
     const sed = seduteNote(id), oggi = today(), last = sed.length ? sed[sed.length - 1] : null;
     let fatta = null; for (const x of sed) if (x.data === oggi) fatta = x;
-    const ieri = last && R.giorni(last.data, oggi) === 1 ? last : null, D = A.data[id], w = V4.settimana(D ? D.scheda.lettere : [], sed, oggi, A.sel.anticipo);
-    return { sed, last, fatta, ieri, w, riposo: !!ieri && !fatta && A.sel.alleno !== oggi && w.daFare.length > 0 && !w.stretta };
+    const ieri = last && R.giorni(last.data, oggi) === 1 ? last : null, D = A.data[id], w = D ? settimanaPiano(D, sed, oggi) : V4.settimana([], sed, oggi, A.sel.anticipo);
+    const calendario = D && D.scheda.giorni;
+    const giorno = R.giorni(w.lun, oggi) + 1;
+    const riposo = calendario ? !w.anticipata && !w.daFare.some((l) => calendario[l] <= giorno) : !!ieri && !w.stretta;
+    return { sed, last, fatta, ieri, w, riposo: riposo && !fatta && A.sel.alleno !== oggi && w.daFare.length > 0 };
   }
   const quando = (iso) => { const g = R.giorni(iso, today()); return g === 0 ? 'oggi' : g === 1 ? 'ieri' : C.dayIt(iso); };
   /* La settimana delle sedute: le fatte restano visibili con il giorno, ma non si scelgono più fino a lunedì. */
@@ -2341,12 +2388,13 @@ const Core = (() => {
     for (const L of D.scheda.lettere) {
       const fatta = w.fatte[L], scegli = modo === 'tutte' || (modo === 'scegli' && !fatta), nome = esc(D.scheda.sedute[L].nome || '');
       const stato = fatta ? '<span class="ro-d"><span class="state ok">Fatta</span> ' + giornoSett(fatta) + '</span>' : '<span class="ro-d">' + (modo !== 'vista' && L === L0 ? 'scelta' : 'da fare') + '</span>';
-      const dentro = '<span class="ro-l">' + esc(L) + (fatta ? ICON.ok : '') + '</span><span class="ro-n">' + nome + '</span>' + stato + ICON_CHEV;
+      const etichetta = D.scheda.giorni ? GG[D.scheda.giorni[L] % 7] + ' · ' + nome : nome;
+      const dentro = '<span class="ro-l">' + esc(L) + (fatta ? ICON.ok : '') + '</span><span class="ro-n">' + etichetta + '</span>' + stato + ICON_CHEV;
       h += '<li class="' + (fatta ? 'done ' : '') + (scegli && L === L0 ? 'next' : '') + '"><button type="button" class="tb" data-a="ante" data-v="' + esc(L) + '" data-m="' + modo + '" aria-haspopup="dialog" aria-label="Seduta ' + esc(L) + ', ' + nome + (fatta ? ', fatta ' + C.dayIt(fatta) : scegli && L === L0 ? ', scelta' : ', da fare') + ': vedi esercizi e carichi">' + dentro + '</button></li>';
     }
     return h + '</ol>';
   }
-  function fineSett(w) { return w.anticipata ? 'Settimana prossima, iniziata in anticipo: le sedute di adesso contano per quella dal ' + C.dayIt(w.lun) + '. Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte.' : 'Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte; quelle non fatte non si recuperano.'; }
+  function fineSett(w) { if (A.data[sheetId()]?.scheda.giorni && !w.anticipata) return 'Puoi spostare i giorni e riprendere dalla seduta successiva.'; return w.anticipata ? 'Settimana prossima, iniziata in anticipo: le sedute di adesso contano per quella dal ' + C.dayIt(w.lun) + '. Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte.' : 'Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte; quelle non fatte non si recuperano.'; }
   function settimanaHtml(D, w) {
     return '<section aria-labelledby="wkh"><h2 id="wkh" class="lab15">' + (w.anticipata ? 'Settimana prossima' : 'Questa settimana') + ' · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</h2>' + tessere(D, w, 'vista') + '<p class="hint">Tocca una seduta per vedere esercizi e carichi. ' + fineSett(w) + '</p></section>';
   }
@@ -2454,7 +2502,7 @@ const Core = (() => {
     h += '<div><h2 id="sh" class="big">Seduta ' + esc(L) + '</h2><p class="sub">' + esc(sed.nome || '') + (exs.length ? ' <span class="mut">· ' + exs.length + ' esercizi · ' + serie + ' serie · circa ' + min + ' min</span>' : '') + '</p></div>';
     const nota = exs.length ? R.notaOggi({ sedute: cx.sed, oggi: cx.oggi, lettera: L, serieScheda: scheda, pausa: cx.pausa, scarico: cx.scarico }) : null;
     if (nota) h += '<p class="coach">' + esc(nota.testo) + '</p>';
-    else if (g.ieri && !g.fatta && w.stretta && A.sel.alleno !== today()) h += '<p class="coach">' + (w.daFare.length === 1 ? 'Ieri ti sei allenato, ma oggi è domenica: se vuoi fare anche la seduta ' + esc(w.daFare[0]) + ', è oggi.' : 'Ieri ti sei allenato, ma restano ' + w.daFare.length + ' sedute e ' + w.restano + ' giorni: se vuoi farle tutte, oggi va bene.') + '</p>';
+    else if (!D.scheda.giorni && g.ieri && !g.fatta && w.stretta && A.sel.alleno !== today()) h += '<p class="coach">' + (w.daFare.length === 1 ? 'Ieri ti sei allenato, ma oggi è domenica: se vuoi fare anche la seduta ' + esc(w.daFare[0]) + ', è oggi.' : 'Ieri ti sei allenato, ma restano ' + w.daFare.length + ' sedute e ' + w.restano + ' giorni: se vuoi farle tutte, oggi va bene.') + '</p>';
     h += seg('Dove ti alleni', sedi.map((x) => ({ a: 'sede', v: x, t: cap(x) })), A.sel.sede);
     h += eserciziHtml(D, exs, quante, cx);
     h += '<button type="button" class="cta" data-a="start"' + (exs.length ? '' : ' disabled') + '>Inizia</button>';
@@ -2480,7 +2528,7 @@ const Core = (() => {
       h += settimanaHtml(D, w);
     } else if (mostraPeso(X)) {
       h += pesoCard(X, 'home');
-      h += '<p class="hint">Poi: ' + (g.fatta ? 'seduta ' + esc(g.fatta.seduta) + ' già fatta oggi.' : g.riposo ? 'riposo, ieri seduta ' + esc(g.ieri.seduta) + '.' : nx ? 'seduta ' + esc(nx) + '. ' + resta() : 'la settimana è già fatta.') + '</p>';
+      h += '<p class="hint">Poi: ' + (g.fatta ? 'seduta ' + esc(g.fatta.seduta) + ' già fatta oggi.' : g.riposo ? 'riposo secondo il calendario' + '.' : nx ? 'seduta ' + esc(nx) + '. ' + resta() : 'la settimana è già fatta.') + '</p>';
     } else if (g.fatta && A.sel.ancora !== oggi) {
       const cl = A.closed && A.closed.id === g.fatta.id ? A.closed : null, left = cl ? A.queue.filter((q) => q.id.indexOf(cl.id) === 0).length : 0;
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatto</span> · oggi</p><h2 id="sh" class="big">Seduta ' + esc(g.fatta.seduta) + '</h2><p class="sub">' + (g.fatta.serie || 0) + ' serie' + (g.fatta.durata ? ' in ' + g.fatta.durata + ' min' : '') + '. ' + resta() + '</p>' + (left ? '<p class="hint">' + left + (left === 1 ? ' riga ancora in viaggio verso il foglio.' : ' righe ancora in viaggio verso il foglio.') + '</p>' : '') + '</div>';
@@ -2488,13 +2536,17 @@ const Core = (() => {
       if (!w.daFare.length && !w.anticipata) h += anticipoHtml(w);
       h += '</section>' + settimanaHtml(D, w);
     } else if (g.riposo) {
-      h += '<section class="card" aria-labelledby="sh"><div><p class="kick">Oggi</p><h2 id="sh" class="big">Riposo</h2><p class="sub">Ieri seduta ' + esc(g.ieri.seduta) + '. La scheda vuole un giorno libero tra due sedute. ' + resta() + '</p></div><button type="button" class="btn2" data-a="alleno">Mi alleno lo stesso</button></section>';
+      h += '<section class="card" aria-labelledby="sh"><div><p class="kick">Oggi</p><h2 id="sh" class="big">Riposo</h2><p class="sub">' + (D.scheda.giorni ? 'Oggi il calendario prevede riposo. ' : 'Ieri seduta ' + esc(g.ieri.seduta) + '. La scheda vuole un giorno libero tra due sedute. ') + resta() + '</p></div><button type="button" class="btn2" data-a="alleno">Mi alleno lo stesso</button></section>';
       h += settimanaHtml(D, w);
     } else if (!w.daFare.length && A.sel.extra !== oggi) {
       h += '<section class="card" aria-labelledby="sh"><div><p class="kick"><span class="state ok">Fatta</span> · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</p><h2 id="sh" class="big">Settimana fatta</h2><p class="sub">' + esc(V4.elenco(D.scheda.lettere)) + ' fatte.</p></div>' + (w.anticipata ? '' : anticipoHtml(w)) + '<div class="links"><button type="button" class="link2" data-a="extra">' + (w.anticipata ? 'Una seduta in più' : 'No, solo una seduta in più') + '</button></div></section>';
       h += settimanaHtml(D, w);
     } else {
       h += sedutaCard(id, D, g);
+    }
+    if (D.scheda.sceltaFormato && !A.ses) {
+      const label = D.scheda.divisa ? 'Passa a 4 sedute' : 'Dividi le tirate e le spinte · 5 sedute';
+      h += '<button type="button" class="btn2" data-a="formato-settimana">' + label + '</button>';
     }
     return h + avvisiHtml(D);
   }
@@ -3870,8 +3922,9 @@ const Core = (() => {
       dict.stop().catch(() => { pastoDettato = null; });
     }
     const D = A.data[sheetId()];
+    if (D) aggiornaCalendario(sheetId(), D);
     if (D && D.scheda.lettere.length) {
-      const w = V4.settimana(D.scheda.lettere, seduteNote(sheetId()), today(), A.sel.anticipo);
+      const w = settimanaPiano(D, seduteNote(sheetId()), today());
       if (D.scheda.lettere.indexOf(A.sel.lettera) < 0 || (w.fatte[A.sel.lettera] && w.daFare.length)) A.sel.lettera = w.prossima || C.nextLetter(D.scheda.lettere, seduteNote(sheetId()));
       const sedi = Object.keys(D.scheda.sedute[A.sel.lettera].sedi);
       if (sedi.indexOf(A.sel.sede) < 0) A.sel.sede = sedi.indexOf('palestra') >= 0 ? 'palestra' : sedi[0];
@@ -3946,6 +3999,13 @@ const Core = (() => {
     if (a === 'alleno') { A.sel.alleno = today(); save(); render(); return; }
     if (a === 'ancora') { A.sel.ancora = today(); A.sel.alleno = today(); save(); render(); return; }
     if (a === 'extra') { A.sel.extra = today(); A.sel.alleno = today(); save(); render(); return; }
+    if (a === 'formato-settimana') {
+      const id = sheetId(), D = A.data[id];
+      if (!D || A.ses || !D.scheda.sceltaFormato) return;
+      A.sel.formati = A.sel.formati || {};
+      A.sel.formati[id] = D.scheda.divisa ? '' : D.scheda.nome;
+      A.ui.ante = null; save(); render(); return;
+    }
     if (a === 'anticipo') { A.sel.anticipo = C.shiftDay(V4.lunedi(today()), 7); A.sel.extra = ''; A.sel.ancora = today(); A.sel.alleno = today(); A.sel.lettera = ''; save(); render(); scrollTo(0, 0); return; }
     if (a === 'anticipox') { A.sel.anticipo = ''; A.sel.ancora = ''; A.sel.lettera = ''; save(); render(); scrollTo(0, 0); return; }
     if (a === 'reread' || a === 'prove') A.ui.menu = false;
