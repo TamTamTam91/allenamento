@@ -529,6 +529,17 @@ body{overflow-wrap:break-word}
 .anc summary{display:inline-flex;align-items:center;min-height:var(--tap);margin:-8px 0 -10px;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:4px;cursor:pointer;list-style:none}
 .anc summary::-webkit-details-marker{display:none}
 .anc[open] summary{margin-bottom:0}
+.gdb{display:flex;flex-direction:column;gap:8px;margin-top:6px;color:var(--ink)}
+.howto{display:inline-flex;align-items:center;min-height:36px;margin:2px 0 -6px;padding:0;border:0;background:transparent;color:var(--ink);font-size:var(--t-sm);font-weight:600;text-decoration:underline;text-underline-offset:4px}
+.gdl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0;font-size:var(--t-sm);line-height:1.4}
+.gdl dt{color:var(--mut)}
+.gdl dd{margin:0}
+.gdh{margin:4px 0 0;font-size:var(--t-sm);font-weight:700}
+.gdp{list-style:decimal}
+.gde{list-style:disc}
+.gdp,.gde{margin:0;padding-left:20px;font-size:var(--t-sm);line-height:1.45;display:flex;flex-direction:column;gap:4px}
+.gdp li,.gde li{display:list-item}
+.gdv{align-self:flex-start;display:inline-flex;align-items:center;min-height:var(--tap);font-size:var(--t-sm);font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .ante .cta,.ante .btn2{margin-top:6px}
 </style>
 </head>
@@ -753,6 +764,23 @@ const Core = (() => {
       (s.sedi[e.sede] || (s.sedi[e.sede] = [])).push(e);
     }
     return { nome, esercizi, sedute, lettere: Object.keys(sedute).sort(), avvisi };
+  };
+  /* La guida degli esercizi: scheda «Guida» del foglio, una riga per ID esercizio (Variante vuota) più, se serve, una riga per variante.
+     Esecuzione ed Errori sono passi separati da «|». */
+  C.parseGuida = (values) => {
+    const t = C.table(values || []), g = {}, lista = (x) => String(x || '').split('|').map((y) => y.trim()).filter(Boolean);
+    for (const r of t.rows) {
+      const id = r.get('ID esercizio'); if (!id) continue;
+      const video = r.get('Video');
+      g[id + '|' + C.normVar(r.get('Variante'))] = { attrezzo: r.get('Attrezzo'), posizione: r.get('Posizione'), passi: lista(r.get('Esecuzione')), errori: lista(r.get('Errori')), video: /^https:\/\//i.test(video) ? video : '' };
+    }
+    return g;
+  };
+  /* La riga della variante usata; per la variante predefinita (o senza varianti) vale anche la riga base. */
+  C.guidaDi = (g, def, variante) => {
+    if (!g || !def) return null;
+    const v = C.normVar(variante || '');
+    return g[def.id + '|' + v] || (!v || v === C.normVar(def.varDef || '') || v === C.normVar(def.nome) ? g[def.id + '|'] || null : null);
   };
   C.unitOf = (ex, variante) => { const v = (ex.varianti || []).find((x) => C.normVar(x.nome) === C.normVar(variante)); return v ? v.unita : ex.unita; };
   C.stepOf = (ex, unita) => (ex.passo && unita === ex.unita ? ex.passo : /totali/.test(unita) ? 2.5 : 1);
@@ -1613,7 +1641,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 29';
+  const BUILD = 'V4 · build 30';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1795,7 +1823,7 @@ const Core = (() => {
     for (const tab of ['Serie', 'Sedute']) { const h = C.headerOk(tab, (v[tab] || [])[0]); if (!h.ok) avvisi.push('La scheda ' + tab + ' ha un’intestazione diversa dal previsto (colonna ' + (h.col + 1) + ': «' + h.got + '» invece di «' + h.want + '»). Finché resta così, non scrivo.'); }
     for (const tab of C.TABS_EXTRA) { const x = v[tab]; if (x && x.length) { const h = C.headerOk(tab, x[0]); if (!h.ok) avvisi.push('La scheda ' + tab + ' ha un’intestazione diversa dal previsto (colonna ' + (h.col + 1) + ': «' + h.got + '» invece di «' + h.want + '»). Finché resta così, lì non scrivo.'); } }
     if (!scheda.esercizi.length) avvisi.push('La scheda Scheda è vuota o non ha righe valide per oggi.');
-    A.data[id] = { readAt: c.readAt, scheda, serie: ps.rows, senzaId: ps.senzaId, sedute, obiettivi: C.parseObiettivi(v.Obiettivi || [], today), avvisi, changes: prevSig ? C.diffSerie(prevSig, ps.rows) : (A.data[id] && A.data[id].changes) || [] };
+    A.data[id] = { readAt: c.readAt, scheda, serie: ps.rows, senzaId: ps.senzaId, sedute, obiettivi: C.parseObiettivi(v.Obiettivi || [], today), guida: C.parseGuida(v.Guida), avvisi, changes: prevSig ? C.diffSerie(prevSig, ps.rows) : (A.data[id] && A.data[id].changes) || [] };
   }
   async function refresh() {
     if (A.reading) return;
@@ -1810,14 +1838,14 @@ const Core = (() => {
       /* Schede facoltative: se mancano nel foglio, l'app va avanti senza. */
       const opt = async (r) => { try { return await getValues(id, r); } catch (e) { if (C.classify(normErr(e)).kind !== 'error') throw e; return []; } };
       v.Obiettivi = await opt('Obiettivi!A:G');
-      const ex = await Promise.all([opt('Macro!A:J'), opt('Peso!A:E'), opt('Misure!A:H'), opt('Alimenti!A:L')]);
-      v.Macro = ex[0]; v.Peso = ex[1]; v.Misure = ex[2]; v.Alimenti = ex[3];
+      const ex = await Promise.all([opt('Macro!A:J'), opt('Peso!A:E'), opt('Misure!A:H'), opt('Alimenti!A:L'), opt('Guida!A:G')]);
+      v.Macro = ex[0]; v.Peso = ex[1]; v.Misure = ex[2]; v.Alimenti = ex[3]; v.Guida = ex[4];
       /* Un foglio con la dispensa ancora larga 8 colonne rifiuta A:L: si legge A:H, così la dispensa non sparisce. */
       if (!v.Alimenti.length) v.Alimenti = await opt('Alimenti!A:H');
       const prev = A.cache[id], iS = C.inspect('Serie', { start: 1, rows: v.Serie }), iD = C.inspect('Sedute', { start: 1, rows: v.Sedute });
       A.known[id + '|Serie'] = iS.lastRow; A.known[id + '|Sedute'] = iD.lastRow;
       const tail = (rows, n) => (rows.length > n + 1 ? [rows[0]].concat(rows.slice(-n)) : rows);
-      A.cache[id] = { readAt: Date.now(), values: { Scheda: v.Scheda, Serie: tail(v.Serie, 600), Sedute: tail(v.Sedute, 200), Obiettivi: v.Obiettivi, Macro: tail(v.Macro, 1500), Peso: tail(v.Peso, 400), Misure: v.Misure, Alimenti: v.Alimenti }, full: { blank: iS.blankRow, dup: C.parseSerie(v.Serie).dup, righe: Math.max(0, iS.lastRow - 1) } };
+      A.cache[id] = { readAt: Date.now(), values: { Scheda: v.Scheda, Serie: tail(v.Serie, 600), Sedute: tail(v.Sedute, 200), Obiettivi: v.Obiettivi, Macro: tail(v.Macro, 1500), Peso: tail(v.Peso, 400), Misure: v.Misure, Alimenti: v.Alimenti, Guida: v.Guida }, full: { blank: iS.blankRow, dup: C.parseSerie(v.Serie).dup, righe: Math.max(0, iS.lastRow - 1) } };
       rebuild(id, prev ? prev.sig : null);
       A.cache[id].sig = C.sigMap(A.data[id].serie);
       saveCache(); save();
@@ -1938,7 +1966,7 @@ const Core = (() => {
   function resetEd() {
     const ex = A.ses.esercizi[A.ses.cur], p = proposal(ex, false);
     A.ui.ed = { kg: p.kg == null ? (/aggiunti/.test(C.unitOf(ex.def, ex.variante)) ? '0' : '') : C.fmtKg(p.kg), rip: p.rip == null ? '' : String(p.rip), risc: false, edit: null };
-    A.ui.swap = false;
+    A.ui.swap = false; A.ui.guida = false;
   }
   function nextOpen(from) {
     const e = A.ses.esercizi;
@@ -2277,6 +2305,20 @@ const Core = (() => {
     search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>',
     scan: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>'
   };
+  /* La guida di un esercizio: attrezzo, posizione, passi, errori, la nota della scheda e il video (o una ricerca su YouTube). */
+  function guidaHtml(g, def, variante) {
+    const gd = C.guidaDi(g, def, variante), nome = variante || def.nome;
+    let h = '';
+    if (gd) {
+      if (gd.attrezzo || gd.posizione) h += '<dl class="gdl">' + (gd.attrezzo ? '<dt>Attrezzo</dt><dd>' + esc(gd.attrezzo) + '</dd>' : '') + (gd.posizione ? '<dt>Posizione</dt><dd>' + esc(gd.posizione) + '</dd>' : '') + '</dl>';
+      if (gd.passi.length) h += '<h3 class="gdh">Esecuzione</h3><ol class="gdp">' + gd.passi.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>';
+      if (gd.errori.length) h += '<h3 class="gdh">Errori da evitare</h3><ul class="gde">' + gd.errori.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+    }
+    if (def.nota) h += '<p class="cue">' + esc(def.nota) + '</p>';
+    if (!h) h += '<p class="pw">La descrizione di questo esercizio non c’è ancora.</p>';
+    const url = gd && gd.video ? gd.video : 'https://www.youtube.com/results?search_query=' + encodeURIComponent(nome + ' esecuzione');
+    return h + '<a class="gdv" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + (gd && gd.video ? 'Guarda il video' : 'Cerca un video su YouTube') + '</a>';
+  }
   const seg = (name, opts, cur, cls) => '<div class="seg ' + (cls || '') + '" role="group" aria-label="' + esc(name) + '">' + opts.map((o) => '<button type="button" data-a="' + o.a + '" data-v="' + esc(o.v) + '" aria-pressed="' + (o.v === cur) + '"' + (o.dis ? ' disabled' : '') + '>' + esc(o.t) + '</button>').join('') + '</div>';
 
   /* Ultima seduta, seduta di oggi e seduta di ieri, dalle sedute lette dal foglio (più quella appena chiusa). */
@@ -2393,7 +2435,7 @@ const Core = (() => {
         x += '<p class="ant">' + quando + ': <strong class="n">' + esc(kgDi(t.kg, un)) + '</strong>' + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + (t.tipo === 'rientro' ? ' · il 10% in meno' : '') + ' · recupero ' + recDi(e.pausa) + '</p>';
         if (t.tipo === 'resta' || t.tipo === 'consolida' || t.tipo === 'limite') x += '<p class="anw">' + esc(t.testo) + '</p>';
       }
-      if (e.nota) x += '<details class="anc"><summary>Come si fa</summary><p>' + esc(e.nota) + '</p></details>';
+      x += '<details class="anc"><summary>Come si fa</summary><div class="gdb">' + guidaHtml(D.guida, e, e.varDef) + '</div></details>';
       return x + '</li>';
     }).join('') + '</ol>';
     if (live) h += '<button type="button" class="cta" data-a="anteriprendi">Riprendi la seduta ' + esc(L) + '</button>';
@@ -2517,7 +2559,7 @@ const Core = (() => {
     const pr = s.rest && s.rest.shut ? s.esercizi[s.rest.ex] : null, pset = pr && pr.sets[s.rest.k];
     if (pset && !pset.void && !pset.risc && !pset.margine) h += '<section class="mq" aria-label="Margine dell’ultima serie"><p class="rq">' + esc(V4.nomeCorto(pr.def.nome, pset.variante)) + ', serie ' + esc(pset.n) + ' (' + C.fmtKg(pset.kg) + ' × ' + pset.rip + '): <strong>quante ne avevi ancora?</strong></p>' + margBtns(null, false) + '</section>';
     const corto = V4.nomeCorto(def.nome, ex.variante);
-    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(corto) + '</h1><p class="plan">' + (corto !== exName(ex) ? esc(exName(ex)) + ' · ' : '') + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + ' · pausa ' + C.mmss(def.pausa) + '</p></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
+    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(corto) + '</h1><p class="plan">' + (corto !== exName(ex) ? esc(exName(ex)) + ' · ' : '') + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + ' · pausa ' + C.mmss(def.pausa) + '</p><button type="button" class="howto" data-a="guida">Come si fa</button></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
     if (!w.some((x) => C.normVar(x.variante) === C.normVar(ex.variante))) h += '<p class="coach">' + esc(tg.testo) + '</p>';
     const rows = [], cell = (x) => (x ? C.fmtKg(x.kg) + ' × ' + x.rip : '–');
     for (let i = 0; i < Math.max(lr.length, tr.length); i++) rows.push({ n: 'R', last: cell(lr[i]), set: tr[i], k: tr[i] ? ex.sets.indexOf(tr[i]) : -1, now: false, delta: '', piano: 'se serve' });
@@ -2567,6 +2609,10 @@ const Core = (() => {
       h += '<label class="fld" for="altro">Un altro esercizio<span class="inrow"><input id="altro" type="text" autocomplete="off" placeholder="Per esempio: pressa orizzontale" value="' + esc(A.ui.altro || '') + '"><button type="button" class="ghost" data-a="altro">Usa questo</button></span></label>';
       if (nextOpen(s.cur) >= 0 && !curDone) h += '<button type="button" class="btn2" data-a="dopo">Macchina occupata: lo faccio dopo</button>';
       h += '</section></div>';
+    }
+    if (A.ui.guida) {
+      const D = sesData();
+      h += '<div class="scrim"><section class="sheet guida" role="dialog" aria-modal="true" aria-labelledby="gdt"><div class="exh"><h2 id="gdt">' + esc(ex.variante || def.nome) + '</h2><button type="button" class="icon" data-a="guidax" aria-label="Chiudi">' + ICON.x + '</button></div>' + guidaHtml(D && D.guida, def, ex.variante) + '</section></div>';
     }
     return h + restOverlay();
   }
@@ -3891,7 +3937,7 @@ const Core = (() => {
     const hit = e.target.closest('button,input,textarea');
     if (A.ses && A.ses.diag && hit && !hit.disabled) { A.ses.diag.taps += 1; if ((hit.dataset.a === 'set' || hit.dataset.a === 'marg') && scrollY > 4) A.ses.diag.scrolled += 1; }
     /* Un tocco sul fondo scuro chiude il foglio aperto (menu o Cambia). */
-    if (e.target.classList && e.target.classList.contains('scrim')) { A.ui.menu = false; A.ui.swap = false; A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; render(); return; }
+    if (e.target.classList && e.target.classList.contains('scrim')) { A.ui.menu = false; A.ui.swap = false; A.ui.guida = false; A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; render(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (gestoExtra(a, v, b)) return;
@@ -3925,6 +3971,8 @@ const Core = (() => {
     else if (a === 'goto') { A.ses.cur = +b.dataset.i; resetEd(); save(); render(); scrollTo(0, 0); }
     else if (a === 'swap') { A.ui.swap = true; A.ui.ricorda = false; render(); }
     else if (a === 'swapx') { A.ui.swap = false; render(); }
+    else if (a === 'guida') { A.ui.guida = true; render(); }
+    else if (a === 'guidax') { A.ui.guida = false; render(); }
     else if (a === 'var' || a === 'altro') {
       const ex = A.ses.esercizi[A.ses.cur], name = a === 'var' ? v : (A.ui.altro || '').replace(/\s+/g, ' ').trim();
       if (a === 'altro' && !name) return;
