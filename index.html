@@ -416,6 +416,12 @@ button.kb{border:0;padding:0;background:transparent;color:inherit;font:inherit;b
 .padd svg{width:18px;height:18px}
 .pcard .meals{margin-top:0;border-top:1px solid var(--line)}
 .pcard .meals li:last-child{border-bottom:0}
+.meals .mrow{flex:1;min-width:0}
+.meals .mmove{flex:none;padding:8px 10px;min-height:44px;font-size:13px;font-weight:650;white-space:nowrap}
+.mmove-form select,.mmove-form input[type=date]{width:100%;min-height:44px;box-sizing:border-box;font:inherit;color:var(--ink);background:var(--surf);border:1.5px solid var(--edge);border-radius:12px;padding:8px 10px}
+.mmove-form #mmove-data-testo{margin:-5px 0 10px}
+.mmove-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0}
+.mmove-notice p{margin:0}
 .mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;border:0;background:transparent;text-align:left}
 .mthumb{flex:none;width:52px;height:52px;border-radius:10px;object-fit:cover}
 .foto{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:var(--r-l)}
@@ -639,6 +645,7 @@ body{overflow-wrap:break-word}
   const tools = {
     get_values: (i) => api(SHEETS + enc(i.spreadsheetId) + '/values/' + enc(i.range)),
     update_values: (i) => api(SHEETS + enc(i.spreadsheetId) + '/values/' + enc(i.range) + '?valueInputOption=USER_ENTERED', { method: 'PUT', headers: json, body: JSON.stringify({ range: i.range, majorDimension: 'ROWS', values: i.values }) }),
+    move_meal_values: (i) => api(SHEETS + enc(i.spreadsheetId) + '/values:batchUpdate', { method: 'POST', headers: json, body: JSON.stringify({ valueInputOption: 'RAW', data: i.data }) }),
     append_values: (i) => api(SHEETS + enc(i.spreadsheetId) + '/values/' + enc(i.range) + ':append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS', { method: 'POST', headers: json, body: JSON.stringify({ majorDimension: 'ROWS', values: i.values }) })
   };
   const shim = {
@@ -910,24 +917,30 @@ const Core = (() => {
     const k = C.keyOf(item), i = queue.findIndex((q) => C.keyOf(q) === k);
     if (i < 0) { queue.push(Object.assign({ tries: 0 }, item)); return queue; }
     const o = queue[i];
-    o.row = item.row; o.sig = item.sig; if (item.patch) o.patch = item.patch;
+    if (item.onlyMeal && !o.onlyMeal) {
+      // Aggiunta o correzione già in coda: conserva la scrittura intera e cambia solo data e pasto.
+      o.row = item.row.concat(o.row.slice(2));
+    } else {
+      o.row = item.row; o.onlyMeal = !!item.onlyMeal;
+    }
+    o.sig = item.sig; if (item.patch) o.patch = item.patch;
     if (item.op === 'fix' && !(o.op === 'new' && !o.tries)) o.op = 'fix';
     return queue;
   };
   /* Fotografia di una scheda del foglio: righe da `start` in giù. Dice dove sono gli ID e se c'è una riga vuota in mezzo ai dati. */
   C.inspect = (tab, snap) => {
-    const key = C.TABS[tab].key, ids = new Map();
+    const key = C.TABS[tab].key, ids = new Map(), duplicates = new Set();
     let last = -1, blank = -1;
     snap.rows.forEach((r, i) => { if (!C.isBlankRow(r)) last = i; });
     for (let i = 0; i <= last; i++) {
       const r = snap.rows[i];
       if (C.isBlankRow(r)) { if (blank < 0) blank = i; continue; }
       const id = r[key] == null ? '' : String(r[key]).trim();
-      if (id && !ids.has(id)) ids.set(id, snap.start + i);
+      if (id) { if (ids.has(id)) duplicates.add(id); else ids.set(id, snap.start + i); }
     }
     /* Cosa c'è in una riga: l'ID, '' se è vuota o oltre la fine, '?' se ha dati senza ID, undefined se è sopra la finestra letta. */
     const idAt = (row) => { const i = row - snap.start; if (i < 0) return undefined; const r = snap.rows[i]; if (C.isBlankRow(r)) return ''; const id = r[key] == null ? '' : String(r[key]).trim(); return id || '?'; };
-    return { ids, idAt, lastRow: last < 0 ? snap.start - 1 : snap.start + last, blankRow: blank < 0 ? 0 : snap.start + blank };
+    return { ids, duplicates, idAt, lastRow: last < 0 ? snap.start - 1 : snap.start + last, blankRow: blank < 0 ? 0 : snap.start + blank };
   };
   /* Dove scrivere ogni voce. Le righe nuove hanno un indirizzo preciso, deciso una volta e ricordato: ripetere la stessa scrittura
      riscrive le stesse celle, quindi una richiesta rispedita dalla rete o una lettura non aggiornata non possono creare doppioni.
@@ -942,6 +955,10 @@ const Core = (() => {
     const fresh = [];
     for (const it of items.slice().sort((a, b) => a.t - b.t)) {
       const k = C.keyOf(it), found = info.ids.get(it.id);
+      if (it.onlyMeal && (!found || info.duplicates.has(it.id))) {
+        // Lo spostamento non può creare una riga, né scegliere arbitrariamente un duplicato.
+        throw { code: 'blocked', message: 'Il pasto non si trova più con un ID univoco nel foglio. Nessuna nuova riga aggiunta.' };
+      }
       if (found) { mem.rowOf[k] = found; if (it.op === 'fix') writes.push({ item: it, row: found, how: 'update' }); else skips.push(it); continue; }
       const r = mem.rowOf[k];
       if (r && r <= top) {
@@ -960,7 +977,7 @@ const Core = (() => {
   /* Righe consecutive in una sola scrittura. */
   C.blocks = (writes) => {
     const out = [];
-    for (const w of writes) { const l = out[out.length - 1]; if (l && l.row + l.items.length === w.row) l.items.push(w); else out.push({ row: w.row, items: [w] }); }
+    for (const w of writes) { const l = out[out.length - 1]; if (l && l.row + l.items.length === w.row && !!l.items[0].item.onlyMeal === !!w.item.onlyMeal) l.items.push(w); else out.push({ row: w.row, items: [w] }); }
     return out;
   };
 
@@ -1006,14 +1023,23 @@ const Core = (() => {
           const p = C.plan(live, info, o.mem(), o.now());
           o.save();
           for (const it of p.skips) ack(it, 'skip');
-          for (const blk of C.blocks(p.writes)) {
-            const sent = blk.items.map((w) => ({ w, row: w.item.row }));
+          const moves = o.io.moveMany ? p.writes.filter((w) => w.item.onlyMeal).map((w) => ({ w, row: w.item.row })) : [];
+          const moved = new Set(moves.map((x) => x.w));
+          if (moves.length) {
+            for (const x of moves) x.w.item.tries = (x.w.item.tries || 0) + 1;
+            o.save();
+            // Una stessa richiesta aggiorna anche le righe non consecutive, senza toccare C:J.
+            await o.io.moveMany(sheet, tab, moves);
+            for (const x of moves) if (x.w.item.row === x.row) ack(x.w.item, 'update');
+          }
+          for (const blk of C.blocks(p.writes.filter((w) => !moved.has(w)))) {
+            const sent = blk.items.map((w) => ({ w, row: w.item.row, onlyMeal: !!w.item.onlyMeal }));
             for (const x of sent) x.w.item.tries = (x.w.item.tries || 0) + 1;
             o.save();
-            try { await o.io.update(sheet, tab, blk.row, sent.map((x) => x.row)); }
+            try { await o.io.update(sheet, tab, blk.row, sent.map((x) => x.row), sent[0].onlyMeal ? 'B' : undefined); }
             catch (err) {
               /* Il foglio non ha più righe libere: solo in quel caso si accoda in fondo, se non ci sono righe vuote in mezzo. */
-              if (!(err && err.code === 'tool_error' && /grid|exceed|limit/i.test(String(err.message || ''))) || blk.row <= info.lastRow) throw err;
+              if (sent[0].onlyMeal || !(err && err.code === 'tool_error' && /grid|exceed|limit/i.test(String(err.message || ''))) || blk.row <= info.lastRow) throw err;
               if (info.blankRow) throw { code: 'blocked', message: 'La scheda ' + tab + ' ha finito le righe e ha una riga vuota in mezzo ai dati (riga ' + info.blankRow + '). Non scrivo finché non viene sistemata.' };
               await o.io.append(sheet, tab, sent.map((x) => x.row));
               for (const x of sent) delete o.mem().rowOf[C.keyOf(x.w.item)];
@@ -1694,7 +1720,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 33';
+  const BUILD = 'V4 · build 35';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -1826,7 +1852,7 @@ const Core = (() => {
     /* Legge la coda della scheda (le ultime righe) per trovare gli ID già scritti. */
     async snapshot(sheet, tab, items) {
       const T = C.TABS[tab], k = sheet + '|' + tab, last = A.known[k] || 0;
-      let start = last > 120 ? last - 80 : 1;
+      let start = last > 120 && !(items || []).some((it) => it.onlyMeal) ? last - 80 : 1;
       let rows = await getValues(sheet, start > 1 ? tab + '!A' + start + ':' + T.last : tab + '!A:' + T.last);
       if (start > 1 && !rows.length) { start = 1; rows = await getValues(sheet, tab + '!A:' + T.last); }
       /* Build 21: una correzione di una riga vecchia (una pesata o una serie di settimane fa) può stare sopra le ultime righe lette.
@@ -1834,7 +1860,7 @@ const Core = (() => {
       if (start > 1 && (items || []).some((it) => {
         if (it.op !== 'fix' || rows.some((r) => String((r && r[T.key]) == null ? '' : r[T.key]).trim() === it.id)) return false;
         const r = A.mem.rowOf && A.mem.rowOf[C.keyOf(it)];
-        return !r || r < start;
+        return it.onlyMeal || !r || r < start;
       })) { start = 1; rows = await getValues(sheet, tab + '!A:' + T.last); }
       const cached = A.cache[sheet] && A.cache[sheet].values && A.cache[sheet].values[tab];
       const snap = { start, rows, head: start === 1 ? rows[0] || [] : cached ? cached[0] : null };
@@ -1843,7 +1869,14 @@ const Core = (() => {
     },
     async append(sheet, tab, rows) { await gs('append_values', { spreadsheetId: sheet, range: tab + '!A1', values: rows }, 45000); const k = sheet + '|' + tab; A.known[k] = (A.known[k] || 1) + rows.length; },
     /* Scrive righe a un indirizzo preciso: ripetere la stessa chiamata non aggiunge nulla. */
-    async update(sheet, tab, row, rows) { await gs('update_values', { spreadsheetId: sheet, range: tab + '!A' + row + ':' + C.TABS[tab].last + (row + rows.length - 1), values: rows }, 45000); const k = sheet + '|' + tab; A.known[k] = Math.max(A.known[k] || 1, row + rows.length - 1); }
+    async update(sheet, tab, row, rows, lastCol) { await gs('update_values', { spreadsheetId: sheet, range: tab + '!A' + row + ':' + (lastCol || C.TABS[tab].last) + (row + rows.length - 1), values: rows }, 45000); const k = sheet + '|' + tab; A.known[k] = Math.max(A.known[k] || 1, row + rows.length - 1); }
+  };
+  if (SOLO) io.moveMany = async (sheet, tab, sent) => {
+    const data = sent.map((x) => ({ range: tab + '!A' + x.w.row + ':B' + x.w.row, values: [[x.row[0], un(x.row[1])]] }));
+    const res = await gs('move_meal_values', { spreadsheetId: sheet, data }, 45000);
+    if (!Array.isArray(res?.responses) || res.responses.length !== data.length || res.responses.some((r) => r.updatedRows !== 1)) {
+      throw { code: 'server_unavailable', message: 'Lo spostamento non è ancora confermato dal foglio.' };
+    }
   };
   /* La variante scelta come fissa: cambia due celle della scheda Scheda (Variante predefinita e Alternative) nella riga di quell'esercizio e di quella sede. */
   io.patch = async (it) => {
@@ -1909,7 +1942,7 @@ const Core = (() => {
     }
     A.reading = false;
     /* Dopo la lettura si ridisegna, tranne in seduta e mentre si scrive in un campo. */
-    const ae = document.activeElement, scrive = ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName);
+    const ae = document.activeElement, scrive = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
     if (A.view === 'home' || ((A.view === 'cibo' || A.view === 'pasto' || A.view === 'progressi') && !scrive)) render(); else renderStatus();
   }
 
@@ -1954,7 +1987,12 @@ const Core = (() => {
     return '<div class="status' + (dec ? ' dec' : '') + '" role="status"><span class="dot" aria-hidden="true"></span><span class="st">' + (dec ? '<strong>Serve un tuo gesto.</strong> ' : '') + esc(m.text) + '</span>' + (m.action ? '<button type="button" class="sbtn" data-a="retry">' + esc(m.action) + '</button>' : '') + '</div>' + (m.help ? '<p class="shelp">' + esc(m.help) + '</p>' : '');
   }
   let lastStatus = null;
-  function renderStatus() { const el = $('#statusbox'); if (!el) return; const h = statusHtml(); if (h !== lastStatus || el.innerHTML !== h) { el.innerHTML = h; lastStatus = h; } }
+  function renderStatus() {
+    const el = $('#statusbox'); if (!el) return;
+    const h = statusHtml(); if (h !== lastStatus || el.innerHTML !== h) { el.innerHTML = h; lastStatus = h; }
+    const nota = $('#mmove-esito [role=status]'), m = A.ui.ultimoSpostamento;
+    if (nota && m) { const txt = messaggioSpostamento(m); if (nota.textContent !== txt) nota.textContent = txt; }
+  }
   /* Per il menu: come sta il foglio, sempre, anche quando va tutto bene. */
   function statoFoglio() {
     const m = statusModel(), D = A.data[sheetId()];
@@ -2909,7 +2947,8 @@ const Core = (() => {
     for (const it of A.queue) {
       if (it.sheet !== id || it.tab !== tab) continue;
       const row = it.row.map(un), i = out.findIndex((r, j) => j > 0 && String(r[key] == null ? '' : r[key]).trim() === it.id);
-      if (i > 0) out[i] = row; else out.push(row);
+      if (it.onlyMeal) { if (i > 0) out[i] = row.concat(out[i].slice(2)); }
+      else if (i > 0) out[i] = row; else out.push(row);
     }
     return out;
   }
@@ -2923,7 +2962,8 @@ const Core = (() => {
     const c = A.cache[it.sheet]; if (!c || !c.values) return;
     const v = c.values[it.tab] && c.values[it.tab].length ? c.values[it.tab] : (c.values[it.tab] = [C.TABS[it.tab].cols.slice()]), key = C.TABS[it.tab].key, row = it.row.map(un);
     const i = v.findIndex((r, j) => j > 0 && String(r[key] == null ? '' : r[key]).trim() === it.id);
-    if (i > 0) v[i] = row; else v.push(row);
+    if (it.onlyMeal) { if (i > 0) v[i] = row.concat(v[i].slice(2)); }
+    else if (i > 0) v[i] = row; else v.push(row);
     clearTimeout(inCopia.t); inCopia.t = setTimeout(saveCache, 1500);
   }
   function metti(tab, rid, row, op) { C.enqueue(A.queue, { sheet: sheetId(), tab, id: rid, op: op || 'fix', row, t: Date.now() }); save(); render(); autoKick(); }
@@ -3044,6 +3084,11 @@ const Core = (() => {
   /* Build 29: la pagina Cibo in tre piani. In alto i numeri del giorno (proteine, carboidrati, grassi, kcal) e subito sotto «Cambia obiettivi»;
      poi i quattro pasti, ognuno nel suo riquadro col suo «Aggiungi» sulla stessa riga del nome (anche per i pasti già fatti);
      in fondo le idee dai tuoi soliti, spiegate. */
+  function messaggioSpostamento(m) {
+    if (!m.ids) return m.msg;
+    const pending = A.queue.some((q) => q.sheet === m.foglio && q.tab === 'Macro' && m.ids.includes(q.id));
+    return m.msg + (pending ? ' In attesa del foglio.' : ' Salvato nel foglio.');
+  }
   function ciboOggi(X, ob, giorno) {
     let h = '';
     const oggi = today(), passato = giorno < oggi, dg = diGiorno(giorno);
@@ -3062,9 +3107,11 @@ const Core = (() => {
     const oggiP = X.macro.filter((m) => m.data === giorno);
     if (db) caricaMini([...new Set(oggiP.filter((m) => /foto/i.test(m.fonte || '')).map((m) => V4.gruppoPasto(m.id)).filter(Boolean))]);
     h += '<section class="pasti" aria-labelledby="mh"><h2 id="mh" class="lab15">Pasti ' + dg + '</h2>';
+    const m = A.ui.ultimoSpostamento;
+    if (m && (!m.foglio || m.foglio === sheetId()) && m.data === giorno) h += '<div class="coach mmove-notice" id="mmove-esito" tabindex="-1"><p role="status">' + esc(messaggioSpostamento(m)) + '</p>' + (m.prima ? '<button type="button" class="link2" data-a="mmoveundo">Annulla spostamento</button>' : '') + '</div>';
     const tipi = new Set([...TIPI_PASTO, ...oggiP.map((x) => x.pasto || 'Pasto')]);
     for (const tipo of tipi) {
-      const righe = oggiP.filter((x) => (x.pasto || 'Pasto') === tipo), viste = new Set();
+      const righe = oggiP.filter((x) => (x.pasto || 'Pasto') === tipo), viste = new Set(), mosse = new Set();
       const tp = righe.reduce((t, m) => t + m.p, 0), tkc = righe.reduce((t, m) => t + (m.kcal || C.kcal(m.p, m.c, m.g)), 0);
       h += '<div class="pcard"><div class="phd"><h3 class="pnm">' + esc(tipo) + '</h3><span class="ptot mt">' + (righe.length ? '<span class="n">P ' + Math.round(tp) + '</span><span>' + C.fmtInt(tkc) + ' kcal</span>' : 'niente') + '</span>';
       if (TIPI_PASTO.includes(tipo)) h += '<button type="button" class="padd" data-a="nuovopasto" data-v="' + tipo + '" aria-label="Aggiungi alimenti a ' + tipo.toLowerCase() + '">' + ICON.plus + '<span>Aggiungi</span></button>';
@@ -3072,7 +3119,9 @@ const Core = (() => {
       if (righe.length) h += '<ul class="meals">' + righe.map((x) => {
         const gruppo = V4.gruppoPasto(x.id), im = !viste.has(gruppo) && A.mini && A.mini[gruppo];
         if (im) viste.add(gruppo);
-        return '<li><button type="button" class="mrow" data-a="mcorreggi" data-v="' + esc(x.id) + '"' + (x.id ? '' : ' disabled') + '>' + (im ? '<img class="mthumb" alt="" src="' + esc(im) + '">' : '') + '<span class="mi"><span class="mn">' + esc(gruppo === x.id || !x.id ? corto(x.descr) : x.descr) + '</span><span class="mm n">P ' + C.fmtKg(x.p) + ' · C ' + C.fmtKg(x.c) + ' · G ' + C.fmtKg(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></span></button></li>';
+        const prima = x.id && !mosse.has(gruppo); if (prima) mosse.add(gruppo);
+        const sposta = prima ? '<button type="button" class="link2 mmove" data-a="mmove" data-v="' + esc(x.id) + '" aria-label="Sposta pasto: ' + esc(corto(x.descr)) + '">Sposta</button>' : '';
+        return '<li><button type="button" class="mrow" data-a="mcorreggi" data-v="' + esc(x.id) + '"' + (x.id ? '' : ' disabled') + '>' + (im ? '<img class="mthumb" alt="" src="' + esc(im) + '">' : '') + '<span class="mi"><span class="mn">' + esc(gruppo === x.id || !x.id ? corto(x.descr) : x.descr) + '</span><span class="mm n">P ' + C.fmtKg(x.p) + ' · C ' + C.fmtKg(x.c) + ' · G ' + C.fmtKg(x.g) + '</span><span class="mf">' + esc(fonteTxt(x.fonte)) + '</span></span></button>' + sposta + '</li>';
       }).join('') + '</ul>';
       h += '</div>';
     }
@@ -3086,7 +3135,7 @@ const Core = (() => {
       if (sol.length) h += '<div class="card"><h3 class="pt2">I tuoi soliti</h3><p class="pw">Un tocco e lo segni ' + (passato ? (nomeGiorno(giorno) === 'ieri' ? 'su ieri' : 'sul ' + C.dayIt(giorno)) + ', nel suo pasto' : 'a ' + ora.toLowerCase()) + '. Il numero sono le proteine.</p><div class="chips">' + ord.map((o) => '<button type="button" class="chip" data-a="solito" data-v="' + o.i + '"><span>' + esc(corto(o.x.descr)) + '</span><small class="n">P ' + Math.round(o.x.p) + '</small></button>').join('') + '</div></div>';
       h += '</section>';
     }
-    return h + correggiSheet(X);
+    return h + correggiSheet(X) + spostaSheet();
   }
   /* Come ieri: i pasti di ieri dello stesso momento della giornata (colazione, pranzo, spuntino, cena), se oggi non ci sono ancora. */
   function comeIeri(X, oggi) {
@@ -3110,6 +3159,73 @@ const Core = (() => {
     const voce = f.alimento ? 'l’alimento' : 'il pasto';
     h += '<button type="button" class="cta" data-a="mfixok">Aggiorna ' + voce + '</button><button type="button" class="link2" data-a="togli" data-v="' + esc(f.id) + '">Togli ' + voce + '</button></section></div>';
     return h;
+  }
+  function pastoDaSpostare(macro, id) {
+    const x = macro.find((m) => m.id === id); if (!id || !x) return [];
+    const gruppo = V4.gruppoPasto(id);
+    // La categoria non identifica un pasto. Riunisci solo gli ingredienti della stessa acquisizione e collocazione.
+    return macro.filter((m) => m.id && m.data === x.data && m.pasto === x.pasto && V4.gruppoPasto(m.id) === gruppo);
+  }
+  const dataSpostabile = (data) => /^\d{4}-\d{2}-\d{2}$/.test(data) && data >= '1900-01-01' && data <= today() && C.shiftDay(data, 0) === data;
+  const dataSpostamentoIt = (iso) => dataSpostabile(iso) ? new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(iso + 'T12:00:00')) : '';
+  function apriSpostaPasto(id) {
+    const righe = pastoDaSpostare(extra(sheetId()).macro, id); if (!righe.length) return;
+    const x = righe[0];
+    A.ui.mfix = null;
+    A.ui.mmove = { foglio: sheetId(), id, da: x.data, tipo: x.pasto || '', data: x.data, pasto: x.pasto || '', righe, err: '' };
+    render(); $('#mmove-data')?.focus();
+  }
+  function spostaSheet() {
+    const f = A.ui.mmove; if (!f) return '';
+    const tipi = [...new Set(TIPI_PASTO.concat(f.tipo))];
+    const titolo = f.righe.length > 1 ? f.righe.length + ' alimenti' : f.righe[0].descr;
+    return '<div class="scrim"><section class="sheet mmove-form" role="dialog" aria-modal="true" aria-labelledby="mmove-title">' +
+      '<div class="exh"><h2 id="mmove-title">Sposta pasto</h2><button type="button" class="icon" data-a="mmovex" aria-label="Chiudi">' + ICON.x + '</button></div>' +
+      '<p class="pw">' + esc(titolo) + ' · da ' + esc(C.dayIt(f.da)) + ', ' + esc(f.tipo || 'Pasto') + '. Ingredienti e quantità non cambiano.</p>' +
+      '<label class="fld" for="mmove-data">Data<input id="mmove-data" type="date" min="1900-01-01" max="' + today() + '" value="' + esc(f.data) + '" required aria-describedby="mmove-data-testo"></label>' +
+      '<p class="hint" id="mmove-data-testo">' + esc(dataSpostamentoIt(f.data)) + '</p>' +
+      '<label class="fld" for="mmove-tipo">Pasto<select id="mmove-tipo">' + tipi.map((t) => '<option value="' + esc(t) + '"' + (t === f.pasto ? ' selected' : '') + '>' + esc(t || 'Pasto') + '</option>').join('') + '</select></label>' +
+      (f.err ? '<p class="coach" role="alert">' + esc(f.err) + '</p>' : '') +
+      '<button type="button" class="cta" data-a="mmoveok">Sposta pasto</button><button type="button" class="btn2" data-a="mmovex">Annulla</button></section></div>';
+  }
+  function chiudiSpostaPasto() {
+    const id = A.ui.mmove?.id; A.ui.mmove = null; render();
+    [...document.querySelectorAll('[data-a=mmove]')].find((b) => b.dataset.v === id)?.focus();
+  }
+  function accodaSpostamento(righe, data, pasto) {
+    const sheet = sheetId(), t = Date.now();
+    for (const x of righe) C.enqueue(A.queue, { sheet, tab: 'Macro', id: x.id, op: 'fix', onlyMeal: true, row: [data, C.txt(pasto)], t });
+    A.ui.ciboGiorno = data; A.ui.ciboVista = 'oggi'; A.ui.mmove = null;
+    save(); render(); autoKick(); $('#mmove-esito')?.focus();
+  }
+  function confermaSpostamento() {
+    const f = A.ui.mmove; if (!f) return;
+    f.data = $('#mmove-data')?.value || ''; f.pasto = $('#mmove-tipo')?.value ?? f.pasto;
+    if (!dataSpostabile(f.data)) { f.err = 'Scegli una data valida, non successiva a oggi.'; render(); $('#mmove-data')?.focus(); return; }
+    if (!TIPI_PASTO.includes(f.pasto) && f.pasto !== f.tipo) return;
+    if (f.data === f.da && f.pasto === f.tipo) { chiudiSpostaPasto(); return; }
+    const righe = pastoDaSpostare(extra(sheetId()).macro, f.id), ids = righe.map((m) => m.id), prima = f.righe.map((m) => m.id);
+    if (f.foglio !== sheetId() || righe.length !== prima.length || new Set(ids).size !== righe.length || !prima.every((id) => ids.includes(id)) || !righe.every((r) => r.data === f.da && r.pasto === f.tipo)) {
+      f.err = 'Il pasto è cambiato mentre era aperto. Chiudi e riaprilo per controllare.'; render(); return;
+    }
+    A.ui.ultimoSpostamento = { foglio: f.foglio, data: f.data, pasto: f.pasto, ids, prima: {data: f.da, pasto: f.tipo}, msg: 'Spostato: ' + C.dayIt(f.data) + ' · ' + (f.pasto || 'Pasto') + '.' };
+    accodaSpostamento(righe, f.data, f.pasto);
+  }
+  function annullaSpostamento() {
+    const m = A.ui.ultimoSpostamento; if (!m?.prima || m.foglio !== sheetId()) return;
+    const righe = extra(sheetId()).macro.filter((r) => m.ids.includes(r.id));
+    if (righe.length !== m.ids.length || new Set(righe.map((r) => r.id)).size !== m.ids.length || !righe.every((r) => r.data === m.data && r.pasto === m.pasto)) {
+      A.ui.ultimoSpostamento = { data: m.data, msg: 'Il pasto è già cambiato: non ho annullato lo spostamento.' }; render(); return;
+    }
+    const pendenti = A.queue.filter((q) => q.sheet === m.foglio && q.tab === 'Macro' && m.ids.includes(q.id));
+    if (!sync.state.busy && pendenti.length === m.ids.length && pendenti.every((q) => q.onlyMeal && !q.tries)) {
+      A.queue = A.queue.filter((q) => !pendenti.includes(q));
+      A.ui.ciboGiorno = m.prima.data;
+      A.ui.ultimoSpostamento = { data: m.prima.data, msg: 'Spostamento annullato prima dell’invio.' };
+      save(); render(); autoKick(); $('#mmove-esito')?.focus(); return;
+    }
+    A.ui.ultimoSpostamento = { foglio: m.foglio, data: m.prima.data, ids: m.ids, msg: 'Spostamento annullato.' };
+    accodaSpostamento(righe, m.prima.data, m.prima.pasto);
   }
   function ciboSettimana(X, ob, oggi) {
     const mc = mediaCibo(X), gg = mc.giorni, tp = ob ? ob.proteine : 0;
@@ -3956,6 +4072,10 @@ const Core = (() => {
     if (a === 'comeieri') { const w = comeIeri(extra(id), today()); if (w) { ripetiAlimenti(w.pasti, w.pasto, today(), 'come ieri'); vibra('serie'); } return true; }
     if (a === 'chiudi') { const w = (A.ui.vie || [])[+v]; if (w) ripetiAlimenti(w.pasti, pastoOra(), today(), 'solito'); return true; }
     if (a === 'mcorreggi') { const x = extra(id).macro.find((m) => m.id === v); if (x) { A.ui.mfix = { id: x.id, alimento: V4.gruppoPasto(x.id) !== x.id, pasto: x.pasto || pastoOra(), descr: x.descr, note: x.note || '', p: C.fmtKg(Math.round(x.p * 10) / 10), c: C.fmtKg(Math.round(x.c * 10) / 10), g: C.fmtKg(Math.round(x.g * 10) / 10), err: '' }; render(); } return true; }
+    if (a === 'mmove') { apriSpostaPasto(v); return true; }
+    if (a === 'mmovex') { chiudiSpostaPasto(); return true; }
+    if (a === 'mmoveok') { confermaSpostamento(); return true; }
+    if (a === 'mmoveundo') { annullaSpostamento(); return true; }
     if (a === 'mfixx') { A.ui.mfix = null; render(); return true; }
     if (a === 'mfixt') { if (A.ui.mfix) A.ui.mfix.pasto = v; render(); return true; }
     if (a === 'mfixok') { correggiPasto(); return true; }
@@ -4018,6 +4138,8 @@ const Core = (() => {
     else if (t.id === 'pgr' && A.ui.pasto) A.ui.pasto.gr = t.value;
     else if (t.id === 'psol' && A.ui.pasto) { A.ui.pasto.solito = t.checked; render(); const i = $('#pnsol'); if (i) i.focus(); }
     else if (t.id === 'pcerca' && A.ui.pasto) { A.ui.pasto.cerca = t.value; A.ui.pasto.dbMsg = ''; dbAggiorna(); }
+    else if (t.id === 'mmove-data' && A.ui.mmove) { A.ui.mmove.data = t.value; const desc = $('#mmove-data-testo'); if (desc) desc.textContent = dataSpostamentoIt(t.value); }
+    else if (t.id === 'mmove-tipo' && A.ui.mmove) A.ui.mmove.pasto = t.value;
     else if (t.id === 'mfd' && A.ui.mfix) A.ui.mfix.descr = t.value;
     else if (t.id === 'mfn' && A.ui.mfix) A.ui.mfix.note = t.value;
     else if ((t.id === 'mfp' || t.id === 'mfc' || t.id === 'mfg') && A.ui.mfix) A.ui.mfix[t.id.slice(2)] = t.value;
@@ -4053,6 +4175,7 @@ const Core = (() => {
     if (document.body.className !== 'room-' + room) { document.body.className = 'room-' + room; const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.setAttribute('content', room === 'palestra' ? '#0B0B0C' : '#F4F1EA'); }
     app.className = 'app v-' + A.view + (navv ? ' has-nav' : '');
     app.innerHTML = (A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : A.view === 'cibo' ? vCibo() : A.view === 'pasto' ? vPasto() : A.view === 'progressi' ? vProgressi() : vHome()) + (navv ? nav(A.view) : '') + fixSheets() + anteSheet() + (A.ui.menu ? vMenu() : '');
+    if (A.view === 'cibo' && A.ui.mmove) { const wrap = $('.mmove-form')?.closest('.scrim'); for (const el of app.children) if (el !== wrap) el.inert = true; }
     lastStatus = null;
     updGo(); tick();
   }
@@ -4085,6 +4208,12 @@ const Core = (() => {
   document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('exs')) A.ui.exsOpen = e.target.open; }, true);
   /* Invio nella ricerca della banca dati: un codice a barre si cerca subito; un nome, nell'app installata, anche su Open Food Facts. */
   document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && A.ui.mmove) { e.preventDefault(); chiudiSpostaPasto(); return; }
+    if (e.key === 'Tab' && A.ui.mmove) {
+      const x = [...document.querySelectorAll('.mmove-form button,.mmove-form input,.mmove-form select')];
+      if (e.shiftKey && document.activeElement === x[0]) { e.preventDefault(); x.at(-1)?.focus(); }
+      else if (!e.shiftKey && document.activeElement === x.at(-1)) { e.preventDefault(); x[0]?.focus(); }
+    }
     if (e.key === 'Escape' && A.ui.exNote) { chiudiNota(); render(); $('[data-a=nota]')?.focus(); return; }
     if (e.key !== 'Enter' || e.target.id !== 'pcerca' || !A.ui.pasto) return;
     e.preventDefault();
