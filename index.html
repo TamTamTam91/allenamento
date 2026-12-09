@@ -1720,7 +1720,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 35';
+  const BUILD = 'V4 · build 36';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2774,7 +2774,7 @@ const Core = (() => {
     else if (w.length && !(s.rest && !s.rest.shut)) h += '<p class="plan">Per correggere una serie fatta, toccala.</p>';
     if (A.ui.voceMsg) h += '<p class="coach" role="status">' + esc(A.ui.voceMsg) + '</p>';
     /* Carico e ripetizioni in grande (72 px) e il pulsante agganciati al fondo dello schermo: la serie si registra con un tocco, senza scorrere. */
-    h += '<div class="dock"><div class="bsteps">' + bstep('kg', ed.kg, 'Carico', unita.replace(/^kg /, 'kg ').replace('kg totali', 'kg'), 'kg-', 'kg+', 'Meno ' + C.fmtKg(step) + ' chili', 'Più ' + C.fmtKg(step) + ' chili') + bstep('rip', ed.rip, 'Ripetizioni', 'ripetizioni', 'rip-', 'rip+', 'Una ripetizione in meno', 'Una ripetizione in più') + '</div>';
+    h += '<div class="dock"><div class="bsteps">' + bstep('rip', ed.rip, 'Ripetizioni', 'ripetizioni', 'rip-', 'rip+', 'Una ripetizione in meno', 'Una ripetizione in più') + bstep('kg', ed.kg, 'Carico', unita.replace(/^kg /, 'kg ').replace('kg totali', 'kg'), 'kg-', 'kg+', 'Meno ' + C.fmtKg(step) + ' chili', 'Più ' + C.fmtKg(step) + ' chili') + '</div>';
     const mic = voceOk() && !editing && !ed.risc ? '<button type="button" class="mic" data-a="voce" aria-pressed="' + !!A.ui.voceOn + '" aria-label="Detta la serie, per esempio: centoquarantuno per dodici, uno di margine">' + ICON_MIC + '</button>' : '';
     if (editing) h += '<div class="two"><button type="button" class="btn2" data-a="cancel">Lascia com’è</button><button type="button" class="cta" id="go" data-a="set">Aggiorna</button></div></div><button type="button" class="link2" data-a="void" data-k="' + ed.edit + '">Registrata per sbaglio: annullala</button>';
     else if (allDone && curDone && !ed.risc) h += '<button type="button" class="cta" data-a="fine">Tutto fatto: chiudi la seduta</button></div><button type="button" class="btn2" id="go" data-a="set">Aggiungi la serie ' + (w.length + 1) + '</button>';
@@ -3956,7 +3956,7 @@ const Core = (() => {
     const f = A.ui.sfix; if (!f) return '';
     let h = '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sfh"><div class="exh"><h2 id="sfh">Correggi la serie</h2><button type="button" class="icon" data-a="sfixx" aria-label="Chiudi">' + ICON.x + '</button></div>';
     h += '<p class="pw"><strong>' + esc(f.nome) + '</strong> · ' + (f.risc ? 'riscaldamento' : 'serie ' + esc(f.n)) + ' · ' + esc(giornoCorto(f.data)) + '. Nel foglio cambia la stessa riga.</p>';
-    h += '<div class="bsteps">' + bstep('skg', f.kg, 'Carico', f.unita.replace('kg totali', 'kg'), 'skg-', 'skg+', 'Meno ' + C.fmtKg(f.step) + ' chili', 'Più ' + C.fmtKg(f.step) + ' chili') + bstep('srip', f.rip, 'Ripetizioni', 'ripetizioni', 'srip-', 'srip+', 'Una ripetizione in meno', 'Una ripetizione in più') + '</div>';
+    h += '<div class="bsteps">' + bstep('srip', f.rip, 'Ripetizioni', 'ripetizioni', 'srip-', 'srip+', 'Una ripetizione in meno', 'Una ripetizione in più') + bstep('skg', f.kg, 'Carico', f.unita.replace('kg totali', 'kg'), 'skg-', 'skg+', 'Meno ' + C.fmtKg(f.step) + ' chili', 'Più ' + C.fmtKg(f.step) + ' chili') + '</div>';
     if (!f.risc) h += '<p class="lab15">Margine: quante ne avevi ancora</p><div class="marg" role="group" aria-label="Margine della serie">' + [['0', '0', 'al limite'], ['1-2', '1–2', ''], ['3+', '3+', '']].map((m) => '<button type="button" data-a="smarg" data-v="' + m[0] + '" aria-pressed="' + (f.marg === m[0]) + '"><span class="n">' + m[1] + '</span>' + (m[2] ? '<small>' + m[2] + '</small>' : '') + '</button>').join('') + '</div>';
     if (f.err) h += '<p class="coach warn">' + esc(f.err) + '</p>';
     h += '<button type="button" class="cta" id="sgo" data-a="sfixok"' + (sfixOk(f) ? '' : ' disabled') + '>Aggiorna la serie</button><button type="button" class="link2" data-a="sfixtogli">' + (f.conferma ? 'Tocca ancora per toglierla' : 'Registrata per sbaglio: togli la serie') + '</button>';
