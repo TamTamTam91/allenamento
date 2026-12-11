@@ -520,6 +520,11 @@ body{overflow-wrap:break-word}
 .wkt .tb{position:relative;padding-right:22px}
 .wkt .ro-c{position:absolute;top:11px;right:7px;color:var(--mut)}
 .wkt li.next .ro-c{color:var(--ink)}
+.wkt .ro-kit{display:block;align-self:stretch;margin-top:auto;padding-top:5px;font-weight:800;font-size:var(--t-sm);line-height:1.2;color:var(--ink);overflow-wrap:anywhere}
+.wkt .ro-kit b{display:block;padding:5px 0 0;border-top:1px solid var(--line);font-size:var(--t-xs)}
+.wkt .ro-kit.need{font-size:var(--t-md);color:var(--warn)}
+.wkt .ro-kit.none{font-weight:600;color:var(--mut)}
+.wkt .tb > .ro-kit{margin-right:-12px}
 .ante .exh .big{font-size:var(--n-m)}
 .ante .seg{margin-top:2px}
 .anl{display:flex;flex-direction:column;margin-top:2px}
@@ -759,7 +764,8 @@ const Core = (() => {
         margine: r.get('Margine'), pausa: C.num(r.get('Pausa (s)')) || 90, unita, passo: C.num(r.get('Passo kg')),
         perLato: /^s/i.test(r.get('Per lato')), nota: r.get('Nota tecnica'), muscoli: C.parseMuscoli(r.get('Muscoli')), dal: C.isoDate(r.get('Attiva dal')), nomeSeduta: r.get('Nome seduta'),
         giorno: C.num(r.get('Giorno')), gruppo: r.get('Seduta divisa').toUpperCase(), nomeGruppo: r.get('Nome seduta divisa'),
-        giornoDiviso: C.num(r.get('Giorno diviso')), dividiDal: C.isoDate(r.get('Divisibile dal'))
+        giornoDiviso: C.num(r.get('Giorno diviso')), dividiDal: C.isoDate(r.get('Divisibile dal')),
+        daPortare: r.get('Da portare')
       });
     }
     const valide = all.filter((e) => !e.dal || e.dal <= todayIso);
@@ -1720,7 +1726,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 36';
+  const BUILD = 'V4 · build 37';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2457,15 +2463,32 @@ const Core = (() => {
   /* Build 25: ogni tessera si tocca e apre il riassunto della seduta (anteSheet). Dove la scelta c'era già ('scegli', 'tutte'),
      il tocco sceglie anche la seduta, come prima; nelle altre schermate ('vista': riposo, peso, seduta fatta o in corso) la apre e basta. */
   const ICON_CHEV = '<svg class="ro-c" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+  /* Solo attrezzi personali di esercizi attivi in palestra. "Da portare" nella Scheda
+     può indicare più oggetti separati da |, oppure "nessuno" per escludere il promemoria. */
+  function kitSeduta(sed) {
+    const kit = new Map(), palestra = sed.sedi.palestra || [];
+    for (const e of palestra) {
+      const explicit = String(e.daPortare || '').trim();
+      const usaCinghie = e.id === 'hanging-leg-raise' && /cinghi|harness|straps/i.test(e.varDef || e.nome);
+      const usaImbracaturaCollo = /^collo-cavo-(avanti|indietro|lato)$/.test(e.id) && /imbracatura|harness/i.test(e.varDef || e.nome);
+      const raw = explicit || (usaCinghie ? 'Cinghie per le braccia' : usaImbracaturaCollo ? 'Imbracatura da collo' : '');
+      for (const item of raw.split('|').map((x) => x.trim()).filter(Boolean)) {
+        const key = item.toLocaleLowerCase('it');
+        if (!/^(nessun[oa]?|niente|[-–—])$/.test(key) && !kit.has(key)) kit.set(key, item);
+      }
+    }
+    return palestra.length ? ([...kit.values()].join(' · ') || 'Nessun extra') : 'Non prevista in palestra';
+  }
   function tessere(D, w, modo) {
     const L0 = A.sel.lettera;
     let h = '<ol class="rot wkt">';
     for (const L of D.scheda.lettere) {
-      const fatta = w.fatte[L], scegli = modo === 'tutte' || (modo === 'scegli' && !fatta), nome = esc(D.scheda.sedute[L].nome || '');
+      const sed = D.scheda.sedute[L], fatta = w.fatte[L], scegli = modo === 'tutte' || (modo === 'scegli' && !fatta), nome = esc(sed.nome || '');
+      const kit = kitSeduta(sed), kitHtml = '<span class="ro-kit ' + (kit === 'Nessun extra' || !sed.sedi.palestra?.length ? 'none' : 'need') + '"><b>Da portare</b>' + esc(kit) + '</span>';
       const stato = fatta ? '<span class="ro-d"><span class="state ok">Fatta</span> ' + giornoSett(fatta) + '</span>' : '<span class="ro-d">' + (modo !== 'vista' && L === L0 ? 'scelta' : 'da fare') + '</span>';
       const etichetta = D.scheda.giorni ? GG[D.scheda.giorni[L] % 7] + ' · ' + nome : nome;
-      const dentro = '<span class="ro-l">' + esc(L) + (fatta ? ICON.ok : '') + '</span><span class="ro-n">' + etichetta + '</span>' + stato + ICON_CHEV;
-      h += '<li class="' + (fatta ? 'done ' : '') + (scegli && L === L0 ? 'next' : '') + '"><button type="button" class="tb" data-a="ante" data-v="' + esc(L) + '" data-m="' + modo + '" aria-haspopup="dialog" aria-label="Seduta ' + esc(L) + ', ' + nome + (fatta ? ', fatta ' + C.dayIt(fatta) : scegli && L === L0 ? ', scelta' : ', da fare') + ': vedi esercizi e carichi">' + dentro + '</button></li>';
+      const dentro = '<span class="ro-l">' + esc(L) + (fatta ? ICON.ok : '') + '</span><span class="ro-n">' + etichetta + '</span>' + stato + kitHtml + ICON_CHEV;
+      h += '<li class="' + (fatta ? 'done ' : '') + (scegli && L === L0 ? 'next' : '') + '"><button type="button" class="tb" data-a="ante" data-v="' + esc(L) + '" data-m="' + modo + '" aria-haspopup="dialog" aria-label="Seduta ' + esc(L) + ', ' + nome + (fatta ? ', fatta ' + C.dayIt(fatta) : scegli && L === L0 ? ', scelta' : ', da fare') + '. Da portare in palestra: ' + esc(kit) + '. Vedi esercizi e carichi">' + dentro + '</button></li>';
     }
     return h + '</ol>';
   }
