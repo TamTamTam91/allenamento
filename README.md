@@ -16,3 +16,9 @@ Qui c'è solo il codice. I dati stanno nel Google di Giacomo (foglio «Diario al
 - Fogli: Serie, Sedute (con «Settimana» in colonna L dalla build 23, facoltativa), Scheda (con la colonna «Muscoli»), Macro (con «Note» in colonna J dalla build 22), Peso, Obiettivi, Misure e Alimenti (la dispensa, dalla build 14; dal 4/12 con 104 alimenti di base dalle tabelle CREA, fonte «CREA · codice»; dalla build 23 con Marca, Categoria, Porzioni «nome=grammi; …» e Codice a barre nelle colonne I–L, facoltative), tutte con «ID riga» quando l'app ci scrive. Le colonne facoltative (`opt` in `C.TABS`) non bloccano la scrittura se il foglio non le ha ancora. La stima dei pasti da foto o da testo usa Sonnet e c'è solo nella versione dentro Claude.
 - Per pubblicare: caricare i file nella radice di questo spazio (ramo main). GitHub Pages pubblica da solo.
 - Non mettere qui dati, chiavi segrete o file di Giacomo: questo spazio è pubblico.
+
+### Crediti delle illustrazioni
+
+[Exercise data by RepDB (repdb.co)](https://repdb.co/) · [RepDB Free Tier License v1.0](exercise-media/REPDB-LICENSE-DATA.md). Le illustrazioni sono mostrate in Ghisa solo per la variante corrispondente.
+
+Foto del pushdown alla corda: Amanda Mills, [CDC Public Health Image Library n. 14122](https://wwwn.cdc.gov/PHIL/Details.aspx?pid=14122), pubblico dominio.

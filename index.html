@@ -587,6 +587,21 @@ body{overflow-wrap:break-word}
 .gdp li,.gde li{display:list-item}
 .gdv{align-self:flex-start;display:inline-flex;align-items:center;min-height:var(--tap);font-size:var(--t-sm);font-weight:600;color:var(--ink);text-decoration:underline;text-underline-offset:4px}
 .ante .cta,.ante .btn2{margin-top:6px}
+/* I nomi lunghi vanno a capo; non spariscono la posizione e l’attrezzo. */
+.exh > div,.orow .on,.exl .en,.anm{min-width:0;overflow-wrap:anywhere}
+.exh h1,.exh h2{overflow-wrap:anywhere}
+.ex .exh .ghost{flex:none}
+.exl li{grid-template-columns:minmax(0,1fr) auto}
+.sheet.guida .icon{margin-left:0}
+.sheet.guida{gap:10px}
+.ex-photos{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0 0 4px}
+.ex-frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(94px,100%),1fr));gap:8px;margin:0}
+.ex-frames[hidden],.ex-frames figure[hidden]{display:none}
+.ex-frames figure{min-width:0;margin:0}
+.ex-frames img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+.ex-frames figcaption,.ex-photo-source{font-size:var(--t-xs);color:var(--mut);overflow-wrap:anywhere}
+.ex-frames figcaption{font-weight:600;margin-top:3px}
+.ex-photo-source a{text-underline-offset:2px;color:inherit}
 </style>
 </head>
 <body class="room-casa">
@@ -1479,12 +1494,87 @@ const Core = (() => {
   const V = {};
 
   /* Nome corto in grande: la variante scelta, oppure il nome della scheda fino alla prima virgola. */
-  V.nomeCorto = (nome, variante) => {
-    let s = String(variante || nome || '').replace(/\s*\([^)]*\)/g, '').trim();
-    if (s.indexOf(',') > 0) s = s.split(',')[0].trim();
-    if (s.length > 24) { const m = /^(.{8,}?)\s+(?:da|dal|con|su|sopra|dietro)\s/i.exec(s); if (m) s = m[1]; }
-    if (s.length > 24) s = s.replace(/\s+alla macchina$/i, '');
-    return s;
+  /* Nomi di interfaccia: non cambiano ID, varianti, impostazioni o serie nel foglio. */
+  const NOMI_ESERCIZI = {
+  "panca-inclinata-manubri": "Distensioni con manubri · panca poco inclinata",
+  "panca-inclinata-manubri-gym": "Distensioni con manubri · panca poco inclinata",
+  "rematore-manubri-panca": "Rematore con manubri · petto su panca inclinata, gomiti al fianco",
+  "alzate-laterali-manubri": "Alzate laterali con manubri",
+  "aperture-inverse-panca": "Reverse fly con manubri · petto su panca inclinata",
+  "curl-panca-inclinata": "Curl bicipiti con manubri · panca inclinata, palmi in su",
+  "scrollate-manubri": "Scrollate per trapezi con manubri",
+  "squat-diviso": "Split squat con un manubrio · una mano in appoggio",
+  "ponte-passi": "Ponte per femorali a corpo libero · cammina coi talloni",
+  "ponte-glutei": "Ponte glutei a terra · manubrio sul bacino",
+  "adduzione-fianco": "Adduzione dell’anca sul fianco · solleva la gamba sotto",
+  "abduzione-fianco": "Abduzione dell’anca sul fianco · solleva la gamba sopra",
+  "calf-raise": "Calf raise su una gamba · una mano in appoggio",
+  "crunch-supino": "Crunch addominale a terra · peso al petto facoltativo",
+  "squat-manubrio-petto": "Goblet squat · un manubrio davanti al petto",
+  "rematore-un-braccio": "Rematore a un braccio con manubrio · in appoggio, gomito al fianco",
+  "panca-piana-manubri": "Distensioni con manubri · panca piana",
+  "panca-piana-manubri-gym": "Distensioni con manubri · panca piana",
+  "stacco-rumeno-casa": "Stacco rumeno con due manubri",
+  "stacco-rumeno-palestra": "Stacco rumeno con due manubri",
+  "tricipiti-sdraiato": "Estensione tricipiti da sdraiato · due manubri",
+  "spinte-multipower": "Distensioni al multipower · panca poco inclinata",
+  "spinte-multipower|spinte al multipower": "Distensioni al multipower · panca poco inclinata",
+  "spinte-multipower|spinte con manubri": "Distensioni con manubri · panca poco inclinata",
+  "rematore-macchina": "Rematore alla macchina · petto in appoggio, gomiti verso i fianchi",
+  "alzata-laterale-cavo": "Alzata laterale a un braccio · cavo dietro il fianco",
+  "aperture-pec-deck": "Reverse pec deck · aperture inverse alla macchina",
+  "curl-cavo": "Curl bicipiti a un braccio · cavo basso, braccio dietro il busto",
+  "scrollate-palestra": "Scrollate per trapezi · manubri o macchina",
+  "scrollate-palestra|scrollate con manubri": "Scrollate per trapezi con manubri",
+  "scrollate-palestra|scrollate alla macchina": "Scrollate per trapezi alla macchina",
+  "press": "Leg press alla macchina · schiena in appoggio",
+  "press|leg press": "Leg press alla macchina · schiena in appoggio",
+  "press|hack squat": "Hack squat alla macchina · spalle in appoggio",
+  "leg-curl": "Leg curl alla macchina · da sdraiato a pancia in giù",
+  "leg-curl|leg curl da disteso": "Leg curl alla macchina · da sdraiato a pancia in giù",
+  "leg-curl|leg curl da seduto": "Leg curl alla macchina · da seduto",
+  "hip-thrust": "Hip thrust per glutei alla macchina",
+  "adduzione": "Adduzione delle anche alla macchina · chiudi le gambe",
+  "abduzione": "Abduzione delle anche alla macchina · apri le gambe",
+  "calf-press": "Calf press per polpacci · sulla leg press",
+  "crunch": "Crunch addominale in ginocchio · corda al cavo alto",
+  "crunch|crunch al cavo alto in ginocchio": "Crunch addominale in ginocchio · corda al cavo alto",
+  "crunch|crunch machine": "Crunch addominale alla macchina · da seduto",
+  "leg-extension": "Leg extension alla macchina (quadricipiti)",
+  "lat-machine": "Lat pulldown alla macchina · presa neutra o comoda",
+  "chest-press": "Chest press orizzontale alla macchina · da seduto",
+  "tricipiti-cavo": "Estensione tricipiti sopra la testa · corda al cavo alto",
+  "collo-avanti-casa": "Flessione del collo con imbracatura · in avanti",
+  "collo-indietro-casa": "Estensione del collo con imbracatura · all’indietro",
+  "collo-lato-casa": "Inclinazione laterale del collo con imbracatura",
+  "collo-avanti": "Flessione del collo con imbracatura · in avanti",
+  "collo-indietro": "Estensione del collo con imbracatura · all’indietro",
+  "collo-lato": "Inclinazione laterale del collo con imbracatura",
+  "hanging-leg-raise": "Hanging leg raise per addominali · cinghie per le braccia",
+  "croci-manubri": "Croci per il petto con manubri · panca piana",
+  "croci-pec": "Croci per il petto alla macchina · pec deck",
+  "pushdown-corda": "Pushdown tricipiti · corda al cavo alto",
+  "collo-iso-avanti": "Flessione isometrica del collo · mano sulla fronte",
+  "collo-cavo-avanti": "Flessione del collo · imbracatura al cavo",
+  "collo-iso-indietro": "Estensione isometrica del collo · mano sulla nuca",
+  "collo-cavo-indietro": "Estensione del collo · imbracatura al cavo",
+  "collo-iso-lato": "Inclinazione laterale isometrica del collo · mano sulla tempia",
+  "collo-cavo-lato": "Inclinazione laterale del collo · imbracatura al cavo",
+  "crunch-inverso": "Crunch inverso per addominali · sul tappetino",
+  "pullover-manubrio": "Pullover con un manubrio · panca piana",
+  "rematore-aperto-casa": "Rematore con manubri · petto su panca inclinata, gomiti aperti",
+  "rematore-aperto-gym": "Rematore alla macchina · petto in appoggio, gomiti aperti",
+  "curl-martello-casa": "Curl a martello con manubri · da seduto",
+  "curl-martello-gym": "Curl a martello con manubri · presa neutra",
+  "tricipiti-sopratesta-casa": "Estensione tricipiti sopra la testa · da seduto con un manubrio",
+  "crunch-inverso-panca": "Crunch inverso per addominali · su panca piana",
+  "rematore-cavo-basso-gomiti-aperti": "Rematore al cavo basso · da seduto, gomiti aperti"
+};
+  V.chiaveVariante = (nome) => String(nome || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  V.nomeEsercizio = (def, variante) => {
+    const nomeVar = String(variante || '').trim(), nomeBase = String(def.nome || '').trim();
+    const key = String(def.id || '') + (nomeVar ? '|' + V.chiaveVariante(nomeVar) : '');
+    return Object.prototype.hasOwnProperty.call(NOMI_ESERCIZI, key) ? NOMI_ESERCIZI[key] : (nomeVar || nomeBase);
   };
 
   /* Numeri detti in italiano: «centoquarantuno», «ventidue e mezzo», «141», «22,5». */
@@ -1662,7 +1752,7 @@ const Core = (() => {
     for (const r of serie) {
       if (r.risc || r.annullata || r.kg == null || r.rip == null || !r.exId) continue;
       const e = byId.get(r.exId), v = C.normVar(r.variante) || C.normVar(e ? e.varDef : ''), k = r.exId + '|' + r.sede + '|' + v;
-      const o = gr.get(k) || { key: k, exId: r.exId, sede: r.sede, nome: V.nomeCorto(e ? e.nome : r.esercizio, r.variante || (e && e.varDef) || ''), ordine: e ? e.seduta + String(e.ordine).padStart(2, '0') : 'Z', s: new Map() };
+      const o = gr.get(k) || { key: k, exId: r.exId, sede: r.sede, nome: V.nomeEsercizio(e || { id: r.exId, nome: r.esercizio }, r.variante || (e && e.varDef) || ''), ordine: e ? e.seduta + String(e.ordine).padStart(2, '0') : 'Z', s: new Map() };
       const sk = r.idSeduta || r.data, x = o.s.get(sk) || { data: r.data, sid: r.idSeduta, sets: [] };
       x.sets.push({ kg: r.kg, rip: r.rip, id: r.idRiga, n: r.n }); if (r.data > x.data) x.data = r.data;
       o.s.set(sk, x); gr.set(k, o);
@@ -1704,7 +1794,7 @@ const Core = (() => {
       for (const mu of e.muscoli || []) {
         const m = M.get(mu) || { nome: mu, sett: sett.map((d) => ({ lun: d, serie: 0, vol: 0 })), ex: new Map() };
         m.sett[i].serie += 1; m.sett[i].vol += vol;
-        const x = m.ex.get(k) || { key: k, nome: V.nomeCorto(e.nome, r.variante || e.varDef), sede: r.sede, serie: 0, vol: 0 };
+        const x = m.ex.get(k) || { key: k, nome: V.nomeEsercizio(e, r.variante || e.varDef), sede: r.sede, serie: 0, vol: 0 };
         x.serie += 1; x.vol += vol; m.ex.set(k, x); M.set(mu, m);
       }
     }
@@ -1764,7 +1854,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 38';
+  const BUILD = 'V4 · build 40';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2268,7 +2358,7 @@ const Core = (() => {
     for (const e of s.esercizi) {
       const w = work(e); if (!w.length) continue;
       const t = R.carico(e.def, { sets: w.map((x) => ({ kg: x.kg, rip: x.rip, rir: x.margine })) }, { passo: stepFor(e) });
-      out.push({ nome: exName(e), da: t.da, kg: t.kg, parola: t.tipo === 'sale' ? 'sale' : t.tipo === 'consolida' ? 'da consolidare' : t.tipo === 'limite' ? 'resta, con più margine' : 'resta' });
+      out.push({ nome: V4.nomeEsercizio(e.def, e.variante), da: t.da, kg: t.kg, parola: t.tipo === 'sale' ? 'sale' : t.tipo === 'consolida' ? 'da consolidare' : t.tipo === 'limite' ? 'resta, con più margine' : 'resta' });
     }
     return out;
   }
@@ -2468,10 +2558,31 @@ const Core = (() => {
     const attrezzo = C.guidaDi(guida, esercizio, variante)?.attrezzo;
     return '<span class="equipment">' + esc(attrezzo || 'Attrezzatura da specificare') + '</span>';
   }
+  /* Foto con corrispondenza per ID + variante, mai sostituite dalle foto di un’altra variante.
+     Le foto sono locali: niente richieste a servizi terzi mentre si usa il diario. */
+  const EX_MEDIA = new Map((/* GHISA_MEDIA_START */
+[{"id":"panca-inclinata-manubri","variante":"","images":[{"path":"exercise-media/incline-db-press-start.webp","alt":"Distensioni con manubri su panca inclinata · posizione 1","width":512,"height":512},{"path":"exercise-media/incline-db-press-peak.webp","alt":"Distensioni con manubri su panca inclinata · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"panca-inclinata-manubri-gym","variante":"","images":[{"path":"exercise-media/incline-db-press-start.webp","alt":"Distensioni con manubri su panca inclinata · posizione 1","width":512,"height":512},{"path":"exercise-media/incline-db-press-peak.webp","alt":"Distensioni con manubri su panca inclinata · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"rematore-manubri-panca","variante":"","images":[{"path":"exercise-media/chest-supported-db-row-start.webp","alt":"Rematore con manubri e petto su panca inclinata · posizione 1","width":512,"height":512},{"path":"exercise-media/chest-supported-db-row-peak.webp","alt":"Rematore con manubri e petto su panca inclinata · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"rematore-macchina","variante":"","images":[{"path":"exercise-media/chest-supported-machine-row-start.webp","alt":"Rematore alla macchina con petto in appoggio · posizione 1","width":512,"height":512},{"path":"exercise-media/chest-supported-machine-row-peak.webp","alt":"Rematore alla macchina con petto in appoggio · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"rematore-un-braccio","variante":"","images":[{"path":"exercise-media/single-arm-db-row-start.webp","alt":"Rematore con un manubrio e appoggio su panca · posizione 1","width":512,"height":512},{"path":"exercise-media/single-arm-db-row-peak.webp","alt":"Rematore con un manubrio e appoggio su panca · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"lat-machine","variante":"","images":[{"path":"exercise-media/v-bar-lat-pulldown-start.webp","alt":"Lat machine con presa neutra · posizione 1","width":512,"height":512},{"path":"exercise-media/v-bar-lat-pulldown-peak.webp","alt":"Lat machine con presa neutra · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"croci-manubri","variante":"","images":[{"path":"exercise-media/db-fly-start.webp","alt":"Croci con manubri su panca piana · posizione 1","width":512,"height":512},{"path":"exercise-media/db-fly-peak.webp","alt":"Croci con manubri su panca piana · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"croci-pec","variante":"","images":[{"path":"exercise-media/pec-deck-start.webp","alt":"Croci alla pec deck · posizione 1","width":512,"height":512},{"path":"exercise-media/pec-deck-peak.webp","alt":"Croci alla pec deck · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"alzate-laterali-manubri","variante":"","images":[{"path":"exercise-media/lateral-raise-start.webp","alt":"Alzate laterali con manubri · posizione 1","width":512,"height":512},{"path":"exercise-media/lateral-raise-peak.webp","alt":"Alzate laterali con manubri · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"curl-panca-inclinata","variante":"","images":[{"path":"exercise-media/incline-db-curl-start.webp","alt":"Curl con manubri su panca inclinata · posizione 1","width":512,"height":512},{"path":"exercise-media/incline-db-curl-peak.webp","alt":"Curl con manubri su panca inclinata · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"press","variante":"Leg press","images":[{"path":"exercise-media/leg-press-start.webp","alt":"Leg press alla macchina · posizione 1","width":512,"height":512},{"path":"exercise-media/leg-press-peak.webp","alt":"Leg press alla macchina · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"press","variante":"Hack squat","images":[{"path":"exercise-media/hack-squat-start.webp","alt":"Hack squat alla macchina · posizione 1","width":512,"height":512},{"path":"exercise-media/hack-squat-peak.webp","alt":"Hack squat alla macchina · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"leg-curl","variante":"Leg curl da disteso","images":[{"path":"exercise-media/leg-curl-start.webp","alt":"Leg curl da disteso alla macchina · posizione 1","width":512,"height":512},{"path":"exercise-media/leg-curl-peak.webp","alt":"Leg curl da disteso alla macchina · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"leg-curl","variante":"Leg curl da seduto","images":[{"path":"exercise-media/seated-leg-curl-start.webp","alt":"Leg curl da seduto alla macchina · posizione 1","width":512,"height":512},{"path":"exercise-media/seated-leg-curl-peak.webp","alt":"Leg curl da seduto alla macchina · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"crunch-inverso","variante":"","images":[{"path":"exercise-media/reverse-crunches-start.webp","alt":"Crunch inverso sul tappetino · posizione 1","width":512,"height":512},{"path":"exercise-media/reverse-crunches-peak.webp","alt":"Crunch inverso sul tappetino · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"adduzione-fianco","variante":"","images":[{"path":"exercise-media/side-lying-hip-adduction-start.webp","alt":"Adduzione dell’anca sul fianco · posizione 1","width":512,"height":512},{"path":"exercise-media/side-lying-hip-adduction-peak.webp","alt":"Adduzione dell’anca sul fianco · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"adduzione","variante":"","images":[{"path":"exercise-media/hip-adduction-start.webp","alt":"Adduzione delle anche alla macchina · posizione 1","width":512,"height":512},{"path":"exercise-media/hip-adduction-peak.webp","alt":"Adduzione delle anche alla macchina · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"abduzione-fianco","variante":"","images":[{"path":"exercise-media/side-lying-hip-abduction-start.webp","alt":"Abduzione dell’anca sul fianco · posizione 1","width":512,"height":512},{"path":"exercise-media/side-lying-hip-abduction-peak.webp","alt":"Abduzione dell’anca sul fianco · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"abduzione","variante":"","images":[{"path":"exercise-media/hip-abduction-start.webp","alt":"Abduzione delle anche alla macchina · posizione 1","width":512,"height":512},{"path":"exercise-media/hip-abduction-peak.webp","alt":"Abduzione delle anche alla macchina · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"panca-piana-manubri","variante":"","images":[{"path":"exercise-media/db-bench-press-start.webp","alt":"Distensioni con manubri su panca piana · posizione 1","width":512,"height":512},{"path":"exercise-media/db-bench-press-peak.webp","alt":"Distensioni con manubri su panca piana · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"panca-piana-manubri-gym","variante":"","images":[{"path":"exercise-media/db-bench-press-start.webp","alt":"Distensioni con manubri su panca piana · posizione 1","width":512,"height":512},{"path":"exercise-media/db-bench-press-peak.webp","alt":"Distensioni con manubri su panca piana · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"aperture-pec-deck","variante":"","images":[{"path":"exercise-media/machine-reverse-fly-start.webp","alt":"Aperture inverse alla pec deck · posizione 1","width":512,"height":512},{"path":"exercise-media/machine-reverse-fly-peak.webp","alt":"Aperture inverse alla pec deck · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"curl-martello-gym","variante":"","images":[{"path":"exercise-media/hammer-curl-start.webp","alt":"Curl a martello con manubri in piedi · posizione 1","width":512,"height":512},{"path":"exercise-media/hammer-curl-peak.webp","alt":"Curl a martello con manubri in piedi · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"tricipiti-sopratesta-casa","variante":"","images":[{"path":"exercise-media/seated-dumbbell-tricep-extension-start.webp","alt":"Estensione tricipiti sopra la testa da seduto con un manubrio · posizione 1","width":512,"height":512},{"path":"exercise-media/seated-dumbbell-tricep-extension-peak.webp","alt":"Estensione tricipiti sopra la testa da seduto con un manubrio · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"stacco-rumeno-casa","variante":"","images":[{"path":"exercise-media/dumbbell-romanian-deadlift-start.webp","alt":"Stacco rumeno con due manubri · posizione 1","width":512,"height":512},{"path":"exercise-media/dumbbell-romanian-deadlift-peak.webp","alt":"Stacco rumeno con due manubri · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"stacco-rumeno-palestra","variante":"","images":[{"path":"exercise-media/dumbbell-romanian-deadlift-start.webp","alt":"Stacco rumeno con due manubri · posizione 1","width":512,"height":512},{"path":"exercise-media/dumbbell-romanian-deadlift-peak.webp","alt":"Stacco rumeno con due manubri · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"squat-manubrio-petto","variante":"","images":[{"path":"exercise-media/goblet-squat-start.webp","alt":"Goblet squat con manubrio al petto · posizione 1","width":512,"height":512},{"path":"exercise-media/goblet-squat-peak.webp","alt":"Goblet squat con manubrio al petto · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"leg-extension","variante":"","images":[{"path":"exercise-media/leg-extension-start.webp","alt":"Leg extension alla macchina per i quadricipiti · posizione 1","width":512,"height":512},{"path":"exercise-media/leg-extension-peak.webp","alt":"Leg extension alla macchina per i quadricipiti · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"crunch-supino","variante":"","images":[{"path":"exercise-media/crunches-start.webp","alt":"Crunch a terra, versione a corpo libero · posizione 1","width":512,"height":512},{"path":"exercise-media/crunches-peak.webp","alt":"Crunch a terra, versione a corpo libero · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"crunch","variante":"Crunch al cavo alto in ginocchio","images":[{"path":"exercise-media/cable-crunch-start.webp","alt":"Crunch in ginocchio al cavo alto con corda · posizione 1","width":512,"height":512},{"path":"exercise-media/cable-crunch-peak.webp","alt":"Crunch in ginocchio al cavo alto con corda · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"crunch","variante":"Crunch machine","images":[{"path":"exercise-media/machine-seated-crunch-start.webp","alt":"Crunch da seduto alla macchina · posizione 1","width":512,"height":512},{"path":"exercise-media/machine-seated-crunch-peak.webp","alt":"Crunch da seduto alla macchina · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"scrollate-manubri","variante":"","images":[{"path":"exercise-media/db-shrug-start.webp","alt":"Scrollate con manubri in piedi · posizione 1","width":512,"height":512},{"path":"exercise-media/db-shrug-peak.webp","alt":"Scrollate con manubri in piedi · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"scrollate-palestra","variante":"Scrollate con manubri","images":[{"path":"exercise-media/db-shrug-start.webp","alt":"Scrollate con manubri in piedi · posizione 1","width":512,"height":512},{"path":"exercise-media/db-shrug-peak.webp","alt":"Scrollate con manubri in piedi · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"scrollate-palestra","variante":"Scrollate alla macchina","images":[{"path":"exercise-media/plate-loaded-shrug-start.webp","alt":"Scrollate alla macchina a dischi · posizione 1","width":512,"height":512},{"path":"exercise-media/plate-loaded-shrug-peak.webp","alt":"Scrollate alla macchina a dischi · posizione 2","width":512,"height":512}],"source":"Exercise data by RepDB (repdb.co)","sourceUrl":"https://repdb.co/","license":"RepDB Free Tier License v1.0","licenseUrl":"https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md"},{"id":"pushdown-corda","variante":"","images":[{"path":"exercise-media/cdc-phil-14122-rope-pushdown.webp","alt":"Pushdown dei tricipiti alla corda: gomiti piegati, corda all’altezza del petto","caption":"Posizione iniziale","width":340,"height":512}],"source":"CDC Public Health Image Library · foto Amanda Mills","sourceUrl":"https://wwwn.cdc.gov/PHIL/Details.aspx?pid=14122","license":"Pubblico dominio, PHIL 14122","licenseUrl":"https://wwwn.cdc.gov/PHIL/Details.aspx?pid=14122"}]
+    /* GHISA_MEDIA_END */).map((m) =>
+    [m.id + '|' + V4.chiaveVariante(m.variante), m]));
+  const fotoDi = (e, variante) => EX_MEDIA.get(e.id + '|' + V4.chiaveVariante(variante));
+  const etichettaGuida = (e, variante) => fotoDi(e, variante) ? 'Immagini e tecnica' : 'Come si fa';
+  function fotoHtml(e, variante) {
+    const foto = fotoDi(e, variante);
+    if (!foto) return '';
+    const frames = foto.images.filter((i) => /^exercise-media\/[a-z0-9_-]+\.(webp|jpg|jpeg|png)$/i.test(i.path) && i.alt);
+    if (!frames.length) return '';
+    const source = /^https:\/\//i.test(foto.sourceUrl || '') ? '<a href="' + esc(foto.sourceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(foto.source) + '</a>' : esc(foto.source);
+    const license = /^https:\/\//i.test(foto.licenseUrl || '') ? '<a href="' + esc(foto.licenseUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(foto.license) + '</a>' : esc(foto.license);
+    return '<div class="ex-photos" role="group" aria-label="Illustrazioni dell’esercizio"><div class="ex-frames">'
+      + frames.map((i, j) => '<figure><img src="./' + esc(i.path) + '" alt="' + esc(i.alt) + '" loading="lazy" decoding="async"'
+        + (Number.isInteger(i.width) && Number.isInteger(i.height) ? ' width="' + i.width + '" height="' + i.height + '"' : '')
+        + '><figcaption>' + esc(i.caption || (frames.length === 2 ? ['Posizione 1', 'Posizione 2'][j] : '')) + '</figcaption></figure>').join('')
+      + '</div><p class="ex-photo-source">' + source + (license ? ' · ' + license : '') + '</p></div>';
+  }
   /* La guida di un esercizio: attrezzo, posizione, passi, errori, la nota della scheda e il video (o una ricerca su YouTube). */
   function guidaHtml(g, def, variante) {
-    const gd = C.guidaDi(g, def, variante), nome = variante || def.nome;
-    let h = '';
+    const gd = C.guidaDi(g, def, variante), nome = V4.nomeEsercizio(def, variante);
+    let h = fotoHtml(def, variante);
     if (gd) {
       if (gd.attrezzo || gd.posizione) h += '<dl class="gdl">' + (gd.attrezzo ? '<dt>Attrezzo</dt><dd>' + esc(gd.attrezzo) + '</dd>' : '') + (gd.posizione ? '<dt>Posizione</dt><dd>' + esc(gd.posizione) + '</dd>' : '') + '</dl>';
       if (gd.passi.length) h += '<h3 class="gdh">Esecuzione</h3><ol class="gdp">' + gd.passi.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>';
@@ -2545,7 +2656,7 @@ const Core = (() => {
     const righe = exs.map((e, i) => {
       const un = C.unitOf(e, e.varDef), t = R.carico(e, C.lastTime(D.serie, e, e.varDef), { passo: C.stepOf(e, un), rientro: cx.pausa.rientro || 0, scarico: !!cx.scarico });
       const kg = t.kg == null ? 'prima volta' : t.kg === 0 && /aggiunti/.test(un) ? 'corpo libero' : C.fmtKg(t.kg) + ' ' + unit(un);
-      return '<li><span class="en">' + esc(V4.nomeCorto(e.nome, e.varDef)) + attrezzoHtml(D.guida, e, e.varDef) + '</span><span class="ev n">' + (quante[i] || e.serie) + ' × ' + (e.ripMin != null ? e.ripMin + '–' : '') + (e.ripMax != null ? e.ripMax : '') + '</span><span class="ek">' + esc(kg) + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + '</span></li>';
+      return '<li><span class="en">' + esc(V4.nomeEsercizio(e, e.varDef)) + attrezzoHtml(D.guida, e, e.varDef) + '</span><span class="ev n">' + (quante[i] || e.serie) + ' × ' + (e.ripMin != null ? e.ripMin + '–' : '') + (e.ripMax != null ? e.ripMax : '') + '</span><span class="ek">' + esc(kg) + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + '</span></li>';
     }).join('');
     return '<details class="exs"' + (A.ui.exsOpen ? ' open' : '') + '><summary>Gli esercizi di oggi · ' + exs.length + '</summary><ol class="exl">' + righe + '</ol></details>';
   }
@@ -2606,11 +2717,11 @@ const Core = (() => {
     const quando = oggi ? 'Oggi' : 'La prossima volta';
     h += '<ol class="anl">' + exs.map((e, i) => {
       const un = C.unitOf(e, e.varDef), last = ultimaDi(rows, e, escludi), t = R.carico(e, C.lastTime(rows, e, e.varDef, escludi), { passo: C.stepOf(e, un), rientro: cx.pausa.rientro || 0, scarico: !!cx.scarico });
-      let x = '<li class="anx"><div class="anh"><span class="ann n">' + (i + 1) + '</span><p class="anm">' + esc(V4.nomeCorto(e.nome, e.varDef)) + '</p><p class="anr"><span class="n">' + quante[i] + ' × ' + ripDi(e) + '</span>' + (e.perLato ? ' per lato' : '') + '</p></div>';
+      let x = '<li class="anx"><div class="anh"><span class="ann n">' + (i + 1) + '</span><p class="anm">' + esc(V4.nomeEsercizio(e, e.varDef)) + '</p><p class="anr"><span class="n">' + quante[i] + ' × ' + ripDi(e) + '</span>' + (e.perLato ? ' per lato' : '') + '</p></div>';
       x += attrezzoHtml(D.guida, e, e.varDef);
       if (last) {
         const altra = !C.sameVar(last.variante, e.varDef, e), lu = last.unita || un, uc = unitaCorta(lu), cl = (k) => k === 0 && /aggiunti/.test(lu);
-        x += '<p class="anw">Ultima volta · ' + esc(giornoCorto(last.data)) + (altra ? ' · con ' + esc(V4.nomeCorto(last.variante, last.variante)) : '') + (uc !== 'kg' ? ' · ' + esc(uc) : '') + '</p>';
+        x += '<p class="anw">Ultima volta · ' + esc(giornoCorto(last.data)) + (altra ? ' · con ' + esc(V4.nomeEsercizio(e, last.variante)) : '') + (uc !== 'kg' ? ' · ' + esc(uc) : '') + '</p>';
         x += '<div class="schips">' + last.sets.map((s) => '<span class="schip n">' + (cl(s.kg) ? '' : C.fmtKg(s.kg) + ' × ') + (s.rip == null ? '–' : s.rip) + (cl(s.kg) ? '<small> rip.</small>' : '') + '</span>').join('') + '</div>';
       }
       /* Il carico proposto, come in seduta. Senza storia di questa variante: si parte leggeri. Con «resta», «consolida» e «limite»
@@ -2620,7 +2731,7 @@ const Core = (() => {
         x += '<p class="ant">' + quando + ': <strong class="n">' + esc(kgDi(t.kg, un)) + '</strong>' + (t.tipo === 'sale' ? ' <span class="state ok">+' + C.fmtKg(t.kg - t.da) + '</span>' : '') + (t.tipo === 'rientro' ? ' · il 10% in meno' : '') + ' · recupero ' + recDi(e.pausa) + '</p>';
         if (t.tipo === 'resta' || t.tipo === 'consolida' || t.tipo === 'limite') x += '<p class="anw">' + esc(t.testo) + '</p>';
       }
-      x += '<details class="anc"><summary>Come si fa</summary><div class="gdb">' + guidaHtml(D.guida, e, e.varDef) + '</div></details>';
+      x += '<details class="anc"><summary>' + etichettaGuida(e, e.varDef) + '</summary><div class="gdb">' + guidaHtml(D.guida, e, e.varDef) + '</div></details>';
       return x + '</li>';
     }).join('') + '</ol>';
     if (live) h += '<button type="button" class="cta" data-a="anteriprendi">Riprendi la seduta ' + esc(L) + '</button>';
@@ -2713,7 +2824,7 @@ const Core = (() => {
   function poiTxt() {
     const s = A.ses, r = s.rest;
     if (s.esercizi.every(complete)) return 'Poi: chiudi la seduta';
-    const e = s.esercizi[s.cur], p = proposal(e, false), nm = r && r.ex !== s.cur ? V4.nomeCorto(e.def.nome, e.variante) + ' · ' : '';
+    const e = s.esercizi[s.cur], p = proposal(e, false), nm = r && r.ex !== s.cur ? V4.nomeEsercizio(e.def, e.variante) + ' · ' : '';
     return 'Poi: ' + nm + (p.kg == null ? 'carico da trovare' : C.fmtKg(p.kg) + ' kg × ' + (p.rip == null ? '–' : p.rip));
   }
   /* Recupero a tutto schermo: si legge dal pavimento. Il fondo si riempie, a zero diventa arancio e il telefono vibra; poi torna alla serie. */
@@ -2722,7 +2833,7 @@ const Core = (() => {
     if (!set || set.void || !r.end || r.shut) return '';
     const left = (r.end - Date.now()) / 1000, go = left <= 0;
     let h = '<section class="restov' + (go ? ' go' : '') + '" id="restbox" role="dialog" aria-modal="true" aria-label="Recupero"><i class="rfill" id="rfill" style="height:' + restPct(r) + '%"></i><div class="rin">';
-    h += '<p class="rhead"><span id="rlab">' + (go ? 'Recupero finito' : 'Recupero') + '</span> · ' + esc(V4.nomeCorto(ex.def.nome, set.variante)) + ', serie ' + esc(set.n) + ': ' + C.fmtKg(set.kg) + ' × ' + set.rip + (set.rec ? ' · <span class="state ok">Record</span>' : '') + '</p>';
+    h += '<p class="rhead"><span id="rlab">' + (go ? 'Recupero finito' : 'Recupero') + '</span> · ' + esc(V4.nomeEsercizio(ex.def, set.variante)) + ', serie ' + esc(set.n) + ': ' + C.fmtKg(set.kg) + ' × ' + set.rip + (set.rec ? ' · <span class="state ok">Record</span>' : '') + '</p>';
     h += '<p class="n rbig" id="rt" role="timer">' + (go ? 'Vai' : C.mmss(left)) + '</p>';
     if (set.margine && !A.ui.margOpen) h += '<div class="rdone"><button type="button" class="mchip" data-a="margopen" aria-label="Margine ' + esc(set.margine) + ': cambia la risposta"><span class="n">' + esc(set.margine.replace('-', '–')) + '</span><small>cambia</small></button><p class="rmsg">' + esc(R.dopoSerie(set, ex.def, C.stepOf(ex.def, set.unita))) + '</p></div>';
     else h += '<p class="rq"><strong>Quante ne avevi ancora?</strong></p>' + margBtns(set.margine, true);
@@ -2738,7 +2849,7 @@ const Core = (() => {
   const NOTA_TASTIERA = 'Puoi dettare con il microfono della tastiera oppure scrivere.';
   function notaSheet(u) {
     return '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="en-title">' +
-      '<div class="exh"><h2 id="en-title" tabindex="-1">Nota · ' + esc(exName(u.ex)) + '</h2><button type="button" class="icon" data-a="notax" aria-label="Chiudi nota">' + ICON.x + '</button></div>' +
+      '<div class="exh"><h2 id="en-title" tabindex="-1">Nota · ' + esc(V4.nomeEsercizio(u.ex.def, u.ex.variante)) + '</h2><button type="button" class="icon" data-a="notax" aria-label="Chiudi nota">' + ICON.x + '</button></div>' +
       '<label class="fld" for="en-text">Nota per questa seduta<textarea id="en-text" rows="3" maxlength="' + NOTA_MAX + '" placeholder="Per esempio: macchina occupata, ho usato i manubri">' + esc(u.ex.notaSeduta || '') + '</textarea></label>' +
       '<button type="button" class="btn2 note-mic" data-a="notavoce" aria-pressed="' + !!u.rec + '">' + ICON_MIC + (u.rec ? 'Ferma dettatura' : 'Detta la nota') + '</button>' +
       '<p class="hint" id="en-status" role="status">' + esc(u.msg || (SR ? '' : NOTA_TASTIERA)) + '</p>' +
@@ -2809,9 +2920,9 @@ const Core = (() => {
     let h = '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="home" aria-label="Torna all’inizio: la seduta resta aperta">' + ICON.back + '</button><p class="stitle">Seduta ' + esc(s.lettera) + ' · ' + esc(cap(s.sede)) + ' <span class="n el" id="el"></span></p><button type="button" class="link" data-a="fine">Fine</button></header><p class="prog" id="prog">' + prog + '</p><div id="statusbox">' + statusHtml() + '</div></div>';
     /* Il recupero è finito ma il margine non è stato detto: la domanda resta qui, piccola. */
     const pr = s.rest && s.rest.shut ? s.esercizi[s.rest.ex] : null, pset = pr && pr.sets[s.rest.k];
-    if (pset && !pset.void && !pset.risc && !pset.margine) h += '<section class="mq" aria-label="Margine dell’ultima serie"><p class="rq">' + esc(V4.nomeCorto(pr.def.nome, pset.variante)) + ', serie ' + esc(pset.n) + ' (' + C.fmtKg(pset.kg) + ' × ' + pset.rip + '): <strong>quante ne avevi ancora?</strong></p>' + margBtns(null, false) + '</section>';
-    const corto = V4.nomeCorto(def.nome, ex.variante);
-    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(corto) + '</h1>' + attrezzoHtml(guida, def, ex.variante) + '<p class="plan">' + (corto !== exName(ex) ? esc(exName(ex)) + ' · ' : '') + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + ' · pausa ' + C.mmss(def.pausa) + '</p><div class="ex-actions"><button type="button" class="howto" data-a="guida">Come si fa</button><button type="button" class="howto" data-a="nota">' + (notaEsercizio(ex) ? 'Modifica nota' : 'Aggiungi nota') + '</button></div></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
+    if (pset && !pset.void && !pset.risc && !pset.margine) h += '<section class="mq" aria-label="Margine dell’ultima serie"><p class="rq">' + esc(V4.nomeEsercizio(pr.def, pset.variante)) + ', serie ' + esc(pset.n) + ' (' + C.fmtKg(pset.kg) + ' × ' + pset.rip + '): <strong>quante ne avevi ancora?</strong></p>' + margBtns(null, false) + '</section>';
+    const nomeCompleto = V4.nomeEsercizio(def, ex.variante);
+    h += '<section class="card ex" aria-labelledby="exn"><div class="exh"><div><h1 id="exn">' + esc(nomeCompleto) + '</h1>' + attrezzoHtml(guida, def, ex.variante) + '<p class="plan">' + planned(ex) + ' × ' + (def.ripMin == null ? '' : def.ripMin + '–') + (def.ripMax == null ? '' : def.ripMax) + (def.perLato ? ' per lato' : '') + ' · ' + esc(unita) + ' · pausa ' + C.mmss(def.pausa) + '</p><div class="ex-actions"><button type="button" class="howto" data-a="guida" aria-haspopup="dialog">' + etichettaGuida(def, ex.variante) + '</button><button type="button" class="howto" data-a="nota">' + (notaEsercizio(ex) ? 'Modifica nota' : 'Aggiungi nota') + '</button></div></div><button type="button" class="ghost" data-a="swap">Cambia</button></div>';
     if (!w.some((x) => C.normVar(x.variante) === C.normVar(ex.variante))) h += '<p class="coach">' + esc(tg.testo) + '</p>';
     const rows = [], cell = (x) => (x ? C.fmtKg(x.kg) + ' × ' + x.rip : '–');
     for (let i = 0; i < Math.max(lr.length, tr.length); i++) rows.push({ n: 'R', last: cell(lr[i]), set: tr[i], k: tr[i] ? ex.sets.indexOf(tr[i]) : -1, now: false, delta: '', piano: 'se serve' });
@@ -2850,23 +2961,23 @@ const Core = (() => {
       if (i === s.cur) return;
       const ww = work(e), fin = complete(e), t = e.target || bersaglio(e);
       const meta = fin ? ww.map((x) => C.fmtKg(x.kg) + '×' + x.rip).join(' · ') : (ww.length ? ww.length + '/' + planned(e) : planned(e) + ' serie') + (t.kg != null ? ' · ' + C.fmtKg(t.kg) + ' kg' : '');
-      h += '<li><button type="button" data-a="goto" data-i="' + i + '" class="orow' + (fin ? ' fin' : '') + '"><span class="on">' + esc(V4.nomeCorto(e.def.nome, e.variante)) + (e.dopo && !fin ? ' <span class="tag">dopo</span>' : '') + attrezzoHtml(guida, e.def, e.variante) + '</span><span class="om n">' + esc(meta) + (fin ? ' <span class="vh">fatto</span>' : '') + '</span></button></li>';
+      h += '<li><button type="button" data-a="goto" data-i="' + i + '" class="orow' + (fin ? ' fin' : '') + '"><span class="on">' + esc(V4.nomeEsercizio(e.def, e.variante)) + (e.dopo && !fin ? ' <span class="tag">dopo</span>' : '') + attrezzoHtml(guida, e.def, e.variante) + '</span><span class="om n">' + esc(meta) + (fin ? ' <span class="vh">fatto</span>' : '') + '</span></button></li>';
     });
     h += '</ul></section>';
     if (A.ui.swap) {
       const dove = s.sede === 'casa' ? 'per casa' : 'per la ' + s.sede;
-      h += '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sw"><div class="exh"><h2 id="sw">Cambia: ' + esc(def.nome) + '</h2><button type="button" class="icon" data-a="swapx" aria-label="Chiudi">' + ICON.x + '</button></div>';
+      h += '<div class="scrim"><section class="sheet" role="dialog" aria-modal="true" aria-labelledby="sw"><div class="exh"><h2 id="sw">Cambia: ' + esc(V4.nomeEsercizio(def, ex.variante)) + '</h2><button type="button" class="icon" data-a="swapx" aria-label="Chiudi">' + ICON.x + '</button></div>';
       if (def.varDef) h += '<label class="chk"><input type="checkbox" id="ric"' + (A.ui.ricorda ? ' checked' : '') + '><span>Ricorda la scelta ' + esc(dove) + '</span></label>';
       for (const v of def.varianti.length ? def.varianti : ex.variante ? [{ nome: '' }] : []) {
         const l = D ? C.lastTime(D.serie, def, v.nome, s.id) : null;
-        h += '<button type="button" class="alt" data-a="var" data-v="' + esc(v.nome) + '" aria-pressed="' + (C.normVar(v.nome) === C.normVar(ex.variante)) + '"><span>' + esc(v.nome || def.nome) + '</span>' + attrezzoHtml(guida, def, v.nome) + '<small>' + (l ? 'Usata il ' + C.dayIt(l.data) : 'Mai registrata: il carico lo trovi oggi') + '</small></button>';
+        h += '<button type="button" class="alt" data-a="var" data-v="' + esc(v.nome) + '" aria-pressed="' + (C.normVar(v.nome) === C.normVar(ex.variante)) + '"><span>' + esc(V4.nomeEsercizio(def, v.nome)) + '</span>' + attrezzoHtml(guida, def, v.nome) + '<small>' + (l ? 'Usata il ' + C.dayIt(l.data) : 'Mai registrata: il carico lo trovi oggi') + '</small></button>';
       }
       h += '<label class="fld" for="altro">Un altro esercizio<span class="inrow"><input id="altro" type="text" autocomplete="off" placeholder="Per esempio: pressa orizzontale" value="' + esc(A.ui.altro || '') + '"><button type="button" class="ghost" data-a="altro">Usa questo</button></span></label>';
       if (nextOpen(s.cur) >= 0 && !curDone) h += '<button type="button" class="btn2" data-a="dopo">Macchina occupata: lo faccio dopo</button>';
       h += '</section></div>';
     }
     if (A.ui.guida) {
-      h += '<div class="scrim"><section class="sheet guida" role="dialog" aria-modal="true" aria-labelledby="gdt"><div class="exh"><h2 id="gdt">' + esc(ex.variante || def.nome) + '</h2><button type="button" class="icon" data-a="guidax" aria-label="Chiudi">' + ICON.x + '</button></div>' + guidaHtml(guida, def, ex.variante) + '</section></div>';
+      h += '<div class="scrim"><section class="sheet guida" role="dialog" aria-modal="true" aria-labelledby="gdt"><div class="exh"><h2 id="gdt">' + esc(V4.nomeEsercizio(def, ex.variante)) + '</h2><button type="button" class="icon" data-a="guidax" aria-label="Chiudi">' + ICON.x + '</button></div>' + guidaHtml(guida, def, ex.variante) + '</section></div>';
     }
     return h + (A.ui.exNote ? notaSheet(A.ui.exNote) : '') + restOverlay();
   }
@@ -2894,7 +3005,7 @@ const Core = (() => {
   }
 
   function ricevutaSeduta() {
-    const s = A.ses, list = s.esercizi.filter((e) => work(e).length).map((e) => { const lt = lastFor(e), w = work(e), rec = w.find((x) => x.rec); return { nome: V4.nomeCorto(e.def.nome, e.variante), n: e.def.serie, oggi: w.map((x) => ({ kg: x.kg, rip: x.rip })), prima: lt ? lt.sets : null, record: !!rec, recordTesto: rec ? C.fmtKg(rec.kg) + ' × ' + rec.rip : '' }; });
+    const s = A.ses, list = s.esercizi.filter((e) => work(e).length).map((e) => { const lt = lastFor(e), w = work(e), rec = w.find((x) => x.rec); return { nome: V4.nomeEsercizio(e.def, e.variante), n: e.def.serie, oggi: w.map((x) => ({ kg: x.kg, rip: x.rip })), prima: lt ? lt.sets : null, record: !!rec, recordTesto: rec ? C.fmtKg(rec.kg) + ' × ' + rec.rip : '' }; });
     return V4.ricevuta(list, R);
   }
   /* Fine seduta come una ricevuta: il fatto del giorno, quanti esercizi meglio, uguali e sotto, solo i carichi che cambiano. Poi una proposta alla volta. */
@@ -2906,7 +3017,7 @@ const Core = (() => {
     if (rc.meglio.length + rc.uguali.length + rc.sotto.length) h += '<dl class="tiles"><div><dd class="n">' + rc.meglio.length + '</dd><dt>meglio</dt></div><div><dd class="n">' + rc.uguali.length + '</dd><dt>' + (rc.uguali.length === 1 ? 'uguale' : 'uguali') + '</dt></div><div><dd class="n">' + rc.sotto.length + '</dd><dt>sotto</dt></div></dl>';
     h += '<p class="pw">' + ns + ' serie su ' + np + ' · margine detto su ' + nm + (rc.nuovi.length ? ' · ' + (rc.nuovi.length === 1 ? '1 esercizio nuovo' : rc.nuovi.length + ' esercizi nuovi') : '') + (rc.sotto.length ? ' · sotto: ' + esc(rc.sotto.join(', ')) : '') + '</p>';
     const nx = prossimi(), cambia = nx.filter((x) => x.kg != null && x.kg !== x.da);
-    if (cambia.length) h += '<div class="rcut"><p class="lab15">La prossima ' + esc(s.lettera) + '</p><ul class="next">' + cambia.map((x) => '<li><span class="on">' + esc(V4.nomeCorto(x.nome, '')) + '</span><span class="nk n">' + C.fmtKg(x.da) + ' → ' + C.fmtKg(x.kg) + ' kg</span></li>').join('') + '</ul></div>';
+    if (cambia.length) h += '<div class="rcut"><p class="lab15">La prossima ' + esc(s.lettera) + '</p><ul class="next">' + cambia.map((x) => '<li><span class="on">' + esc(x.nome) + '</span><span class="nk n">' + C.fmtKg(x.da) + ' → ' + C.fmtKg(x.kg) + ' kg</span></li>').join('') + '</ul></div>';
     else if (nx.length) h += '<p class="pw rcut">La prossima ' + esc(s.lettera) + ': carichi uguali.</p>';
     h += '</section>';
     if (ne < s.esercizi.length) h += seg('Stato della seduta', [{ a: 'stato', v: 'completa', t: 'Completa' }, { a: 'stato', v: 'parziale', t: 'Parziale' }], f.stato);
@@ -4055,7 +4166,7 @@ const Core = (() => {
     if (s?.note) h += '<h3 class="lab15">Note della seduta</h3><p class="pw ses-notes">' + esc(s.note) + '</p>';
     h += '</section>';
     const gr = [], m = new Map();
-    for (const r of rows) { const k = (r.exId || r.esercizio) + '|' + C.normVar(r.variante); let g = m.get(k); if (!g) { g = { nome: V4.nomeCorto(r.esercizio, r.variante), rows: [] }; m.set(k, g); gr.push(g); } g.rows.push(r); }
+    for (const r of rows) { const k = (r.exId || r.esercizio) + '|' + C.normVar(r.variante); let g = m.get(k); if (!g) { g = { nome: V4.nomeEsercizio({ id: r.exId, nome: r.esercizio }, r.variante), rows: [] }; m.set(k, g); gr.push(g); } g.rows.push(r); }
     for (const g of gr) { g.rows.sort((a, b) => (b.risc - a.risc) || (C.num(a.n) || 0) - (C.num(b.n) || 0)); h += '<section class="sedex"><p class="sedn">' + esc(g.nome) + '</p><div class="schips">' + g.rows.map(chipSerie).join('') + '</div></section>'; }
     return h;
   }
@@ -4068,7 +4179,7 @@ const Core = (() => {
     const id = sheetId(), r = trovaSerie(id, rid); if (!r || r.annullata || inSeduta(r)) return;
     const D = A.data[id], def = D.scheda.esercizi.find((e) => e.id === r.exId && e.sede === r.sede) || D.scheda.esercizi.find((e) => e.id === r.exId);
     const unita = r.unita || (def && def.unita) || 'kg totali', step = def ? C.stepOf(def, unita) : /totali/.test(unita) ? 2.5 : 1;
-    A.ui.sfix = { id: rid, kg: C.fmtKg(r.kg), rip: r.rip == null ? '' : String(r.rip), marg: r.rir || '', risc: r.risc, n: r.n, nome: V4.nomeCorto(r.esercizio, r.variante), data: r.data, unita, step, conferma: false, err: '' };
+    A.ui.sfix = { id: rid, kg: C.fmtKg(r.kg), rip: r.rip == null ? '' : String(r.rip), marg: r.rir || '', risc: r.risc, n: r.n, nome: V4.nomeEsercizio({ id: r.exId, nome: r.esercizio }, r.variante), data: r.data, unita, step, conferma: false, err: '' };
     render();
   }
   const sfixOk = (f) => { const kg = C.num(f.kg), rip = C.num(f.rip); return kg != null && kg >= 0 && kg <= 1000 && rip != null && rip >= 0 && rip <= 300 && rip === Math.round(rip); };
@@ -4305,6 +4416,10 @@ const Core = (() => {
     app.className = 'app v-' + A.view + (navv ? ' has-nav' : '');
     app.innerHTML = (A.view === 'seduta' ? vSeduta() : A.view === 'fine' ? vFine() : A.view === 'prove' ? vProve() : A.view === 'cibo' ? vCibo() : A.view === 'pasto' ? vPasto() : A.view === 'progressi' ? vProgressi() : vHome()) + (navv ? nav(A.view) : '') + fixSheets() + anteSheet() + (A.ui.menu ? vMenu() : '');
     if (A.view === 'cibo' && A.ui.mmove) { const wrap = $('.mmove-form')?.closest('.scrim'); for (const el of app.children) if (el !== wrap) el.inert = true; }
+    if (A.view === 'seduta' && A.ui.guida) {
+      const wrap = $('.sheet.guida')?.closest('.scrim');
+      if (wrap) for (const el of app.children) if (el !== wrap) el.inert = true;
+    }
     lastStatus = null;
     updGo(); tick();
   }
@@ -4322,6 +4437,8 @@ const Core = (() => {
   }
   function riprendi() { A.view = 'seduta'; A.ui.fin = null; if (!A.ui.ed) resetEd(); render(); scrollTo(0, 0); keepAwake(false); }
 
+  function chiudiGuida() { A.ui.guida = false; render(); $('[data-a=guida]')?.focus(); }
+
   /* ---------- gesti ---------- */
   document.addEventListener('input', (e) => {
     const t = e.target;
@@ -4335,6 +4452,16 @@ const Core = (() => {
   document.addEventListener('change', (e) => { if (e.target.id === 'str' && A.ui.fin) A.ui.fin.stretching = e.target.checked; else if (e.target.id === 'ric') A.ui.ricorda = e.target.checked; else if ((e.target.id === 'pfoto' || e.target.id === 'pgal') && A.ui.pasto) { const fs = [...(e.target.files || [])]; e.target.value = ''; aggiungiFoto(fs); } else if (e.target.id === 'pean' && A.ui.pasto) { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) scansiona(f); } });
   /* L'elenco degli esercizi resta aperto anche quando la schermata si ridisegna. */
   document.addEventListener('toggle', (e) => { if (e.target.classList && e.target.classList.contains('exs')) A.ui.exsOpen = e.target.open; }, true);
+  /* Se la rete manca e la figura non è già sul dispositivo, restano le istruzioni. */
+  document.addEventListener('error', (e) => {
+    const im = e.target, frames = im.matches?.('.ex-frames img') && im.closest('.ex-frames');
+    if (!frames) return;
+    im.closest('figure').hidden = true;
+    if (!frames.querySelector('figure:not([hidden])')) {
+      frames.hidden = true;
+      frames.insertAdjacentHTML('afterend', '<p class="pw" role="status">Immagini non disponibili in questo momento.</p>');
+    }
+  }, true);
   /* Invio nella ricerca della banca dati: un codice a barre si cerca subito; un nome, nell'app installata, anche su Open Food Facts. */
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && A.ui.mmove) { e.preventDefault(); chiudiSpostaPasto(); return; }
@@ -4342,6 +4469,14 @@ const Core = (() => {
       const x = [...document.querySelectorAll('.mmove-form button,.mmove-form input,.mmove-form select')];
       if (e.shiftKey && document.activeElement === x[0]) { e.preventDefault(); x.at(-1)?.focus(); }
       else if (!e.shiftKey && document.activeElement === x.at(-1)) { e.preventDefault(); x[0]?.focus(); }
+    }
+    if (A.ui.guida && A.view === 'seduta') {
+      if (e.key === 'Escape') { e.preventDefault(); chiudiGuida(); return; }
+      if (e.key === 'Tab') {
+        const x = [...document.querySelectorAll('.sheet.guida button,.sheet.guida a[href]')];
+        if (e.shiftKey && document.activeElement === x[0]) { e.preventDefault(); x.at(-1)?.focus(); }
+        else if (!e.shiftKey && document.activeElement === x.at(-1)) { e.preventDefault(); x[0]?.focus(); }
+      }
     }
     if (e.key === 'Escape' && A.ui.exNote) { chiudiNota(); render(); $('[data-a=nota]')?.focus(); return; }
     if (e.key !== 'Enter' || e.target.id !== 'pcerca' || !A.ui.pasto) return;
@@ -4363,7 +4498,7 @@ const Core = (() => {
     const hit = e.target.closest('button,input,textarea');
     if (A.ses && A.ses.diag && hit && !hit.disabled) { A.ses.diag.taps += 1; if ((hit.dataset.a === 'set' || hit.dataset.a === 'marg') && scrollY > 4) A.ses.diag.scrolled += 1; }
     /* Un tocco sul fondo scuro chiude il foglio aperto (menu o Cambia). */
-    if (e.target.classList && e.target.classList.contains('scrim')) { const notaAperta = !!A.ui.exNote; chiudiNota(); A.ui.menu = false; A.ui.swap = false; A.ui.guida = false; A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; render(); if (notaAperta) $('[data-a=nota]')?.focus(); return; }
+    if (e.target.classList && e.target.classList.contains('scrim')) { const notaAperta = !!A.ui.exNote, guidaAperta = !!A.ui.guida; chiudiNota(); A.ui.menu = false; A.ui.swap = false; A.ui.guida = false; A.ui.pfix = null; A.ui.sfix = null; A.ui.ante = null; render(); if (notaAperta) $('[data-a=nota]')?.focus(); else if (guidaAperta) $('[data-a=guida]')?.focus(); return; }
     const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
     const a = b.dataset.a, v = b.dataset.v;
     if (gestoExtra(a, v, b)) return;
@@ -4407,8 +4542,8 @@ const Core = (() => {
     else if (a === 'goto') { A.ses.cur = +b.dataset.i; resetEd(); save(); render(); scrollTo(0, 0); }
     else if (a === 'swap') { A.ui.swap = true; A.ui.ricorda = false; render(); }
     else if (a === 'swapx') { A.ui.swap = false; render(); }
-    else if (a === 'guida') { A.ui.guida = true; render(); }
-    else if (a === 'guidax') { A.ui.guida = false; render(); }
+    else if (a === 'guida') { A.ui.guida = true; render(); $('[data-a=guidax]')?.focus(); }
+    else if (a === 'guidax') chiudiGuida();
     else if (a === 'var' || a === 'altro') {
       const ex = A.ses.esercizi[A.ses.cur], name = a === 'var' ? v : (A.ui.altro || '').replace(/\s+/g, ' ').trim();
       if (a === 'altro' && !name) return;
