@@ -446,7 +446,7 @@ label.cta{cursor:pointer}
 .kbn{height:18px;font-size:14px;color:var(--ink)}
 .kbv.sotto{background:var(--edge)}
 
-/* fase 5 · progressi: tre risposte, poi il dettaglio */
+/* Progressi: sintesi e dettagli. */
 .ans{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;padding:14px 16px;border-radius:var(--r-l);border:1px solid var(--line);background:var(--surf);color:var(--ink);text-align:left}
 .ansb{font-size:24px;font-weight:700;line-height:1.15}
 .ansb .n{font-size:32px}
@@ -460,6 +460,32 @@ label.cta{cursor:pointer}
 .gline{fill:none;stroke:var(--ink);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 .gdot{fill:var(--ink)}
 .gdot2{fill:var(--mut)}
+.nutri-seg{margin:8px 0}
+.nutri-seg.seg button{padding-inline:3px}
+.nutri-seg.seg.four{grid-template-columns:.75fr 1fr 1.35fr .85fr}
+.nutri-chart{display:block;width:100%;height:auto;margin:10px 0 2px}
+.nutri-chart text{fill:var(--mut);font:11px var(--f)}
+.nutri-chart .ngrid{stroke:var(--line);stroke-width:1}
+.nutri-chart .nzero{stroke:var(--mut);stroke-width:1;stroke-dasharray:3 2}
+.nutri-chart .nsu{fill:var(--ink)}
+.nutri-chart .ngiu{fill:var(--warn)}
+.nutri-chart .npari{fill:var(--ok)}
+.nutri-chart .nvuoto,.nutri-chart .nsenza{stroke:var(--mut);stroke-width:1.6;fill:var(--surf)}
+.nutri-chart .noggi{fill:var(--surf2)}
+.nutri-legend{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--mut);font-size:var(--t-xs)}
+.nutri-legend b{display:inline-block;min-width:12px;color:var(--ink)}
+.nutri-legend .ngiu{color:var(--warn)}
+.nutri-legend .npari{color:var(--ok)}
+.nutri-details{margin-top:8px}
+.nutri-details summary{display:list-item;padding:12px 0;min-height:var(--tap);font-weight:600;cursor:pointer}
+.nutri-rows{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--t-sm);text-align:left}
+.nutri-rows th,.nutri-rows td{padding:9px 2px;border-top:1px solid var(--line);overflow-wrap:anywhere;vertical-align:top}
+.nutri-rows th{font-weight:600}
+.nutri-rows th:first-child{width:22%}
+.nutri-rows td:not([colspan]),.nutri-rows thead th:not(:first-child){text-align:right}
+.nutri-rows small{display:block;color:var(--mut);font-size:var(--t-xs)}
+.nutri-rows td[colspan]{color:var(--mut)}
+@media(max-width:365px){.nutri-seg.seg.four{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}
 .srl{display:flex;justify-content:space-between;gap:12px;padding:9px 0;font-size:var(--t-sm)}
 .srl .n{font-size:18px;text-align:right}
 @media (max-height:700px){.ans{padding:10px 14px}.ansb{font-size:20px}.ansb .n{font-size:26px}.wk4{height:28px}}
@@ -1163,6 +1189,18 @@ const Core = (() => {
     }
     return out;
   };
+  /* Scostamento dei soli pasti registrati: per ogni giorno, il target in vigore quel giorno. */
+  P.scostamentiCibo = (macro, righeObiettivi, oggi, n, k) => {
+    const campo = { p: 'proteine', c: 'carboidrati', g: 'grassi' }[k];
+    return P.giorniCibo(macro, oggi, n).map((d) => {
+      const o = C.parseObiettivi(righeObiettivi, d.data);
+      const target = !o ? null : campo ? o[campo] :
+        o.kcal || ([o.proteine, o.carboidrati, o.grassi].every((v) => v != null) ? C.kcal(o.proteine, o.carboidrati, o.grassi) : null);
+      const val = d.pasti ? d[k] : null;
+      const delta = val == null || target == null ? null : Math.round((val - target) * 100) / 100;
+      return { data: d.data, val, target, delta };
+    });
+  };
   /* I pasti che ripeti: stessa descrizione, presi con le macro dell'ultima volta. Esclusi quelli già mangiati oggi. */
   P.soliti = (macro, oggi, max) => {
     const m = new Map();
@@ -1726,7 +1764,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 37';
+  const BUILD = 'V4 · build 38';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2977,7 +3015,8 @@ const Core = (() => {
   }
   function extra(id) {
     const c = A.cache[id], v = (c && c.values) || {}, oggi = today();
-    return { alimenti: V4.parseAlimenti(conCoda(id, 'Alimenti', v.Alimenti)), macro: C.parseMacro(conCoda(id, 'Macro', v.Macro)), peso: C.parsePeso(conCoda(id, 'Peso', v.Peso)), misure: C.parseMisure(conCoda(id, 'Misure', v.Misure)), obiettivi: C.parseObiettivi(conCoda(id, 'Obiettivi', v.Obiettivi), oggi) };
+    const righeObiettivi = conCoda(id, 'Obiettivi', v.Obiettivi);
+    return { alimenti: V4.parseAlimenti(conCoda(id, 'Alimenti', v.Alimenti)), macro: C.parseMacro(conCoda(id, 'Macro', v.Macro)), peso: C.parsePeso(conCoda(id, 'Peso', v.Peso)), misure: C.parseMisure(conCoda(id, 'Misure', v.Misure)), obiettivi: C.parseObiettivi(righeObiettivi, oggi), righeObiettivi };
   }
   /* Una riga scritta da noi entra nella copia del foglio appena il foglio la conferma: niente sfarfallii in attesa della prossima lettura. */
   function inCopia(it) {
@@ -3755,7 +3794,7 @@ const Core = (() => {
   }
   const ritmoVoluto = (ob) => ob?.regola ? C.fmtKg(ob.regola.min) + '–' + C.fmtKg(ob.regola.max) : C.fmtKg(R.K.RITMO);
   const ritmo = (a, ob) => (a.sett == null ? null : a.sett < (ob?.regola?.min ?? R.K.RITMO_MIN) ? 'più lento del voluto' : a.sett > (ob?.regola?.max ?? R.K.RITMO_MAX) ? 'più veloce del voluto' : 'in linea');
-  /* Il primo schermo: tre risposte, forza, corpo e costanza. Ognuna si apre nel dettaglio. */
+  /* Il primo schermo: forza, corpo, alimentazione e costanza. Ognuna si apre nel dettaglio. */
   function progHome(P) {
     const f = P.f, nf = f.sale.length + f.fermo.length + f.scende.length;
     let h = '';
@@ -3768,6 +3807,7 @@ const Core = (() => {
     if (a.m7 && !A.ses) h += '<span class="ansb"><span class="n">' + C.fmtKg(r1(a.m7.kg)) + '</span> kg' + (a.sett != null ? ' · <span class="n">' + segno(a.sett).replace(' kg', '') + '</span> a settimana' : '') + '</span><span class="anss">' + (rt ? 'Ritmo voluto +' + ritmoVoluto(P.X.obiettivi) + ': <span class="state' + (rt === 'in linea' ? ' ok' : '') + '">' + rt + '</span>.' : 'Il ritmo compare con tre pesate in due settimane di fila.') + '</span>';
     else if (!A.ses) h += '<span class="ansb">Nessuna pesata</span><span class="anss">Pesati al mattino: la media di sette giorni dice dove vai, contro il ritmo voluto di +' + ritmoVoluto(P.X.obiettivi) + ' kg a settimana.</span>';
     if (!A.ses) h += '</button>';
+    h += '<button type="button" class="ans" data-a="pvai" data-v="nutrizione"><span class="kick">Alimentazione</span><span class="ansb">Obiettivi giorno per giorno</span><span class="anss">kcal, proteine, carboidrati e grassi sopra o sotto il target.</span></button>';
     const u = P.D.sedute[P.D.sedute.length - 1];
     h += '<button type="button" class="ans" data-a="pvai" data-v="costanza"><span class="kick">Costanza · ultime quattro settimane</span><span class="ansb"><span class="n">' + P.sed.length + '</span> ' + (P.sed.length === 1 ? 'seduta' : 'sedute') + '</span><span class="wk4" aria-hidden="true">' + P.w4.map((w) => '<i style="height:' + (6 + Math.min(4, w.n) * 7) + 'px" title="' + w.n + '"></i>').join('') + '</span><span class="anss">' + P.w4.map((w) => w.n).join(' · ') + ' a settimana' + (u ? ' · ultima ' + esc(quando(u.data)) + ', seduta ' + esc(u.seduta) : '') + '.</span></button>';
     return h;
@@ -3847,6 +3887,64 @@ const Core = (() => {
     h += '</section>';
     if (!pesoOggi(X) && A.ui.pesoForm) h += pesoCard(X, 'prog');
     return h + pesateHtml(X) + sezMisure(X);
+  }
+  const MACRO_GRAF = { kcal: { t: 'kcal', label: 'Calorie', u: 'kcal' }, p: { t: 'Proteine', label: 'Proteine', u: 'g' }, c: { t: 'Carboidrati', label: 'Carboidrati', u: 'g' }, g: { t: 'Grassi', label: 'Grassi', u: 'g' } };
+  const GIORNI_GRAF = [7, 14, 28];
+  const fmtMacroGraf = (v) => v.toLocaleString('it-IT', { maximumFractionDigits: 2, useGrouping: 'always' });
+  const segnoMacroGraf = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtMacroGraf(Math.abs(v));
+  function graficoMacro(giorni, met, oggi) {
+    const W = 340, H = 148, L = 55, Rr = 8, T = 15, B = 27;
+    const passo = met.u === 'kcal' ? 100 : 5, max = Math.max(passo, ...giorni.map((d) => Math.abs(d.delta || 0)));
+    const scala = Math.ceil(max / passo) * passo, zero = (T + H - B) / 2, slot = (W - L - Rr) / giorni.length, bw = Math.min(20, slot * .64);
+    const Y = (v) => zero - v / scala * (zero - T), f = (v) => v.toFixed(2);
+    let g = '<svg class="nutri-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-labelledby="nsgtitle nsgdesc"><title id="nsgtitle">' + met.label + ' · scostamento dal target</title><desc id="nsgdesc">Barre sopra o sotto lo zero. I valori esatti e i giorni senza dati sono nel Dettaglio giornaliero.</desc>';
+    const iOggi = giorni.findIndex((d) => d.data === oggi);
+    if (iOggi !== -1) g += '<rect class="noggi" x="' + f(L + iOggi * slot) + '" y="2" width="' + f(slot) + '" height="' + (H - B + 3) + '" rx="4"/>';
+    for (const v of [scala, 0, -scala]) {
+      const y = f(Y(v));
+      g += '<line class="' + (v === 0 ? 'nzero' : 'ngrid') + '" x1="' + L + '" x2="' + (W - Rr) + '" y1="' + y + '" y2="' + y + '"/><text x="' + (L - 5) + '" y="' + f(Y(v) + 4) + '" text-anchor="end">' + segnoMacroGraf(v) + '</text>';
+    }
+    const labelStep = Math.ceil(giorni.length / 5);
+    giorni.forEach((d, i) => {
+      const x = L + slot * (i + .5);
+      if (d.val == null) g += '<path class="nvuoto" d="M' + f(x - 2.5) + ',' + f(zero + 4) + ' h5"/>';
+      else if (d.target == null) g += '<circle class="nsenza" cx="' + f(x) + '" cy="' + f(zero) + '" r="2.4"/>';
+      else if (!d.delta) g += '<circle class="npari" cx="' + f(x) + '" cy="' + f(zero) + '" r="3"/>';
+      else {
+        const height = Math.max(2, Math.abs(Y(d.delta) - zero));
+        g += '<rect class="' + (d.delta > 0 ? 'nsu' : 'ngiu') + '" x="' + f(x - bw / 2) + '" y="' + f(d.delta > 0 ? zero - height : zero) + '" width="' + f(bw) + '" height="' + f(height) + '" rx="2"/>';
+      }
+      if (i === giorni.length - 1 || i % labelStep === 0 && giorni.length - 1 - i >= labelStep) g += '<text x="' + f(i === giorni.length - 1 ? W - 3 : x) + '" y="' + (H - 7) + '" text-anchor="' + (i === giorni.length - 1 ? 'end' : 'middle') + '">' + C.dayIt(d.data) + '</text>';
+    });
+    return g + '</svg>';
+  }
+  function progNutrizione(P) {
+    const k = Object.hasOwn(MACRO_GRAF, A.ui.nutrimet) ? A.ui.nutrimet : 'kcal';
+    const n = GIORNI_GRAF.includes(+A.ui.nutrigiorni) ? +A.ui.nutrigiorni : 14, met = MACRO_GRAF[k];
+    const giorni = PP.scostamentiCibo(P.X.macro, P.X.righeObiettivi, P.oggi, n, k);
+    const registrati = giorni.filter((d) => d.val != null);
+    let h = '<section class="card" aria-labelledby="nutri-h"><p class="kick">Alimentazione</p><h2 id="nutri-h" class="pt2">Scostamento dall’obiettivo</h2>';
+    h += seg('Dato da mostrare', Object.entries(MACRO_GRAF).map(([v, m]) => ({ a: 'nutrimet', v, t: m.t })), k, 'four nutri-seg');
+    h += seg('Periodo', GIORNI_GRAF.map((d) => ({ a: 'nutrigiorni', v: String(d), t: d + ' giorni' })), String(n), 'nutri-seg');
+    h += '<p class="pw" aria-live="polite">' + registrati.length + ' giorni con alimenti registrati su ' + n + ' · ' + met.label + ' (' + met.u + ')</p>';
+    if (!registrati.length) h += '<p class="pw">Nessun alimento registrato nel periodo.</p>';
+    else if (!registrati.some((d) => d.target != null)) h += '<p class="pw">Non ci sono obiettivi attivi per i giorni segnati. Puoi comunque vedere le quantità registrate nel dettaglio.</p>';
+    else {
+      h += graficoMacro(giorni, met, P.oggi);
+      h += '<div class="nutri-legend"><span><b>↑</b> Sopra</span><span><b class="ngiu">↓</b> Sotto</span><span><b class="npari">●</b> Esatto</span><span><b>−</b> Non registrato</span>';
+      if (registrati.some((d) => d.target == null)) h += '<span><b>○</b> Senza obiettivo</span>';
+      h += '</div>';
+    }
+    h += '<p class="hint">Conta solo quello che hai segnato. Il confronto usa l’obiettivo valido quel giorno.' + (registrati.some((d) => d.target != null) ? ' La colonna evidenziata è oggi, ancora in corso.' : '') + '</p>';
+    h += '<details class="nutri-details"' + (A.ui.nutriDettagli ? ' open' : '') + '><summary>Dettaglio giornaliero</summary><table class="nutri-rows" aria-label="' + met.label + ' giorno per giorno in ' + met.u + '"><thead><tr><th scope="col">Giorno</th><th scope="col">Segnato</th><th scope="col">Obiettivo</th><th scope="col">Scarto</th></tr></thead><tbody>';
+    for (const d of giorni.slice().reverse()) {
+      h += '<tr><th scope="row">' + C.dayIt(d.data) + (d.data === P.oggi ? '<small>Oggi</small>' : '') + '</th>';
+      if (d.val == null) h += '<td colspan="3">Non registrato</td>';
+      else if (d.target == null) h += '<td class="n">' + fmtMacroGraf(d.val) + '</td><td colspan="2">Senza obiettivo</td>';
+      else h += '<td class="n">' + fmtMacroGraf(d.val) + '</td><td class="n">' + fmtMacroGraf(d.target) + '</td><td class="n">' + segnoMacroGraf(d.delta) + '<small>' + (d.delta > 0 ? 'Sopra' : d.delta < 0 ? 'Sotto' : 'Esatto') + '</small></td>';
+      h += '</tr>';
+    }
+    return h + '</tbody></table></details></section>';
   }
   function progCostanza(P) {
     const w = PP.settimaneSedute(P.D.sedute, P.oggi, 8);
@@ -4019,7 +4117,7 @@ const Core = (() => {
 
   function vProgressi() {
     const id = sheetId(), D = A.data[id], pv = A.ui.prog || '';
-    const titolo = { forza: 'Forza', muscoli: 'Forza', corpo: 'Corpo', costanza: 'Costanza' }[pv] || (pv.indexOf('sed:') === 0 ? 'Seduta' : pv.indexOf('mu:') === 0 ? 'Muscolo' : pv ? 'Esercizio' : 'Progressi');
+    const titolo = { forza: 'Forza', muscoli: 'Forza', corpo: 'Corpo', costanza: 'Costanza', nutrizione: 'Alimentazione' }[pv] || (pv.indexOf('sed:') === 0 ? 'Seduta' : pv.indexOf('mu:') === 0 ? 'Muscolo' : pv ? 'Esercizio' : 'Progressi');
     let h = pv ? '<div class="sticky"><header class="shead"><button type="button" class="icon" data-a="pvai" data-v="' + (A.ui.progDa || '') + '" aria-label="Indietro">' + ICON.back + '</button><p class="stitle">' + titolo + '</p><span></span></header></div>' : '<header class="top"><h1 class="day">Progressi</h1></header>';
     h += '<div id="statusbox">' + statusHtml() + '</div>';
     if (!D) return h + '<p class="hint">Serve una prima lettura del foglio, con la rete.</p>';
@@ -4031,6 +4129,7 @@ const Core = (() => {
     if (pv.indexOf('mu:') === 0) return h + progMuscolo(P, pv.slice(3));
     if (pv === 'corpo') return h + progCorpo(P);
     if (pv === 'costanza') return h + progCostanza(P);
+    if (pv === 'nutrizione') return h + progNutrizione(P);
     if (pv.indexOf('sed:') === 0) return h + progSeduta(P, pv.slice(4));
     return h + progEsercizio(P, pv.replace(/^ex:/, ''));
   }
@@ -4055,6 +4154,13 @@ const Core = (() => {
     if (a === 'nopeso') { A.sel.pesoNo = today(); A.ui.peso = null; save(); render(); return true; }
     if (a === 'pvai') { if (v === 'oggi') { A.view = 'home'; A.ui.prog = ''; A.ui.progDa = ''; render(); scrollTo(0, 0); return true; } A.ui.prog = v || ''; A.ui.progDa = /^ex:/.test(v || '') ? 'forza' : /^mu:/.test(v || '') ? 'muscoli' : ''; render(); scrollTo(0, 0); return true; }
     if (a === 'pmetr') { A.ui.pmetr = v; render(); return true; }
+    if (a === 'nutrimet' || a === 'nutrigiorni') {
+      A.ui.nutriDettagli = !!$('.nutri-details')?.open;
+      A.ui[a] = v; render();
+      const f = [...document.querySelectorAll('button[data-a="' + a + '"]')].find((x) => x.dataset.v === v);
+      if (f) f.focus({ preventScroll: true });
+      return true;
+    }
     /* Build 21: pesate e serie passate. */
     if (a === 'pfix') { pfixOpen(v); return true; }
     if (a === 'pfixx') { A.ui.pfix = null; render(); return true; }
