@@ -1428,13 +1428,13 @@ const Core = (() => {
   /* La frase del coach nella schermata iniziale. */
   R.notaOggi = (x) => {
     /* x: { sedute, oggi, lettera, serieScheda, pausa, scarico } */
-    if (x.pausa.rientro) return { tono: 'warn', testo: x.pausa.rientro + ' giorni di pausa. Non c’è niente da recuperare: riparti dalla ' + x.lettera + ' con il 10% in meno, senza aumenti.' };
+    if (x.pausa.rientro) return { tono: 'warn', testo: x.pausa.rientro + ' giorni di pausa. Riparti dalla ' + x.lettera + ' con il 10% in meno, senza aumenti.' };
     if (x.scarico) return { tono: '', testo: 'Settimana di scarico: un terzo di serie in meno, stessi carichi.' };
     let prima = null;
     for (let i = x.sedute.length - 1; i >= 0; i--) if (x.sedute[i].seduta === x.lettera) { prima = x.sedute[i]; break; }
     if (prima && prima.serie > x.serieScheda && R.scelte(prima.note)['serie della scheda'] === 'no') return { tono: '', testo: 'Il ' + C.dayIt(prima.data) + ' hai scelto di tenere le ' + prima.serie + ' serie: oggi te le ripropongo.' };
     /* Versione 4: si segue la scheda senza discutere le serie in più (decisione del 3/12, fino alla scelta del 7/12). */
-    if (x.pausa.giorni >= 4) return { tono: '', testo: x.pausa.giorni + ' giorni dall’ultima seduta. Non c’è niente da recuperare: riparti dalla ' + x.lettera + ' con gli stessi carichi.' };
+    if (x.pausa.giorni >= 4) return { tono: '', testo: x.pausa.giorni + ' giorni dall’ultima seduta. Riparti dalla ' + x.lettera + ' con gli stessi carichi.' };
     return null;
   };
 
@@ -1802,8 +1802,8 @@ const Core = (() => {
       .sort((a, b) => { const i = ord.indexOf(a.nome), j = ord.indexOf(b.nome); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || (a.nome < b.nome ? -1 : 1); });
   };
 
-  /* La settimana delle sedute, da lunedì a domenica. Ogni lunedì si riparte da tutte le sedute della scheda;
-     quelle non fatte non si recuperano. La prossima segue l'ordine della scheda dopo l'ultima seduta fatta,
+  /* La settimana delle sedute, da lunedì a domenica. Il recupero ha un calendario separato.
+     La prossima segue l'ordine della scheda dopo l'ultima seduta fatta,
      saltando quelle già fatte nella settimana. «Stretta»: se oggi riposi, le sedute che restano non ci stanno più
      con un giorno libero in mezzo. */
   V.lunedi = (iso) => { const p = String(iso).split('-'), dow = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); return C.shiftDay(iso, -((dow + 6) % 7)); };
@@ -1826,6 +1826,15 @@ const Core = (() => {
   };
 
   /* Il diario può indicare il giorno (1=lunedì) e una suddivisione facoltativa della seduta. */
+  V.recuperi = (values, sedute, oggi) => {
+    const lun = C.shiftDay(V.lunedi(oggi), -7), dom = C.shiftDay(lun, 6);
+    const base = C.parseScheda(values, dom);
+    const piano = V.calendario(base, lun, sedute, '');
+    const fatte = new Set(sedute.filter((x) => x.data && V.settDi(x) === lun).map((x) => x.seduta));
+    const lettere = piano.lettere.filter((L) => !fatte.has(L) &&
+      Object.values(piano.sedute[L].sedi).some((xs) => xs.length));
+    return { lun, dom, piano, lettere };
+  };
   V.calendario = (base, lun, sedute, preferenza, attiva) => {
     if (!base.esercizi.some((e) => e.giorno)) return base;
     const divisi = base.esercizi.filter((e) => e.gruppo && e.gruppo !== e.seduta && e.dividiDal && e.dividiDal <= lun);
@@ -1854,7 +1863,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 40';
+  const BUILD = 'V4 · build 41';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
@@ -2217,12 +2226,25 @@ const Core = (() => {
     for (let k = 1; k <= e.length; k++) { const i = (from + k) % e.length; if (!complete(e[i])) return i; }
     return -1;
   }
-  function startSession() {
-    const id = sheetId(), D = A.data[id], L = A.sel.lettera, sede = A.sel.sede, sed = D && D.scheda.sedute[L], exs = sed && sed.sedi[sede];
+  function pianoRecuperi(id) {
+    return V4.recuperi(A.cache[id]?.values?.Scheda || [], seduteNote(id), today());
+  }
+  function bersaglioRecupero(id, richiesta) {
+    if (!richiesta || richiesta.sheet !== id) return null;
+    const r = pianoRecuperi(id);
+    return richiesta.lun === r.lun && r.lettere.includes(richiesta.L) &&
+      r.piano.sedute[richiesta.L].sedi[richiesta.sede]?.length ? r : null;
+  }
+  function startSession(recupero) {
+    if (A.ses) return;
+    const id = sheetId(), D = A.data[id], rs = recupero ? bersaglioRecupero(id, recupero) : null;
+    if (recupero && !rs) { A.note = 'Questo recupero non è più disponibile. Riapri la schermata Allenamento.'; render(); return; }
+    const piano = rs ? rs.piano : D?.scheda, L = rs ? recupero.L : A.sel.lettera, sede = rs ? recupero.sede : A.sel.sede;
+    const sed = piano?.sedute[L], exs = sed?.sedi[sede];
     if (!exs || !exs.length) return;
     const now = new Date(), cx = contesto(id, L), quante = serieDiOggi(D, exs, cx);
     A.ses = {
-      id: C.sessionId(now, rnd4()), sheet: id, data: C.isoDay(now), lettera: L, nome: sed.nome || '', sede, scheda: D.scheda.nome, startedAt: now.getTime(), stato: 'in corso', cur: 0,
+      id: C.sessionId(now, rnd4()), sheet: id, data: C.isoDay(now), lettera: L, nome: sed.nome || '', sede, scheda: piano.nome, startedAt: now.getTime(), stato: 'in corso', cur: 0,
       rientro: cx.pausa.rientro || 0, scarico: cx.scarico || '', rest: null,
       diag: { build: BUILD, ua: navigator.userAgent, vw: innerWidth, vh: innerHeight, taps: 1, scrolled: 0, wake: '', rests: [] },
       esercizi: exs.map((e, i) => ({ def: { id: e.id, nome: e.nome, sede: e.sede, varDef: e.varDef, varianti: e.varianti, serie: e.serie, ripMin: e.ripMin, ripMax: e.ripMax, pausa: e.pausa, unita: e.unita, passo: e.passo, perLato: e.perLato, nota: e.nota, margine: e.margine }, variante: e.varDef, oggi: quante[i], sets: [] }))
@@ -2230,7 +2252,7 @@ const Core = (() => {
     A.ses.esercizi.forEach(bersaglio);
     /* Seduta fatta in anticipo: conta per la settimana prossima (colonna «Settimana» di Sedute). */
     const wk = settimanaPiano(D, seduteNote(id), today());
-    A.ses.sett = wk.anticipata ? wk.lun : '';
+    A.ses.sett = rs ? rs.lun : wk.anticipata ? wk.lun : '';
     A.closed = null; A.ui.altra = false; resetEd(); A.view = 'seduta'; save(); render(); scrollTo(0, 0);
     const sid = A.ses.id;
     keepAwake(false).then((r) => { if (A.ses && A.ses.id === sid && A.ses.diag) { A.ses.diag.wake = r.wake; save(); } });
@@ -2641,7 +2663,7 @@ const Core = (() => {
     }
     return h + '</ol>';
   }
-  function fineSett(w) { if (A.data[sheetId()]?.scheda.giorni && !w.anticipata) return 'Puoi spostare i giorni e riprendere dalla seduta successiva.'; return w.anticipata ? 'Settimana prossima, iniziata in anticipo: le sedute di adesso contano per quella dal ' + C.dayIt(w.lun) + '. Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte.' : 'Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte; quelle non fatte non si recuperano.'; }
+  function fineSett(w) { if (A.data[sheetId()]?.scheda.giorni && !w.anticipata) return 'Puoi spostare i giorni e riprendere dalla seduta successiva.'; return w.anticipata ? 'Settimana prossima, iniziata in anticipo: le sedute di adesso contano per quella dal ' + C.dayIt(w.lun) + '. Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte da tutte.' : 'Lunedì ' + C.dayIt(w.prossimoLunedi) + ' si apre la nuova settimana. Le sedute rimaste compaiono in «Da recuperare».'; }
   function settimanaHtml(D, w) {
     return '<section aria-labelledby="wkh"><h2 id="wkh" class="lab15">' + (w.anticipata ? 'Settimana prossima' : 'Questa settimana') + ' · dal ' + C.dayIt(w.lun) + ' al ' + C.dayIt(w.dom) + '</h2>' + tessere(D, w, 'vista') + '<p class="hint">Tocca una seduta per vedere esercizi e carichi. ' + fineSett(w) + '</p></section>';
   }
@@ -2689,26 +2711,36 @@ const Core = (() => {
   const ripDi = (e) => (e.ripMin != null && e.ripMax != null && e.ripMin !== e.ripMax ? e.ripMin + '–' + e.ripMax : e.ripMax != null ? String(e.ripMax) : e.ripMin != null ? String(e.ripMin) : '');
   const recDi = (s) => (s >= 60 ? C.mmss(s) : s + ' s');
   /* La seduta che conta per la tessera fatta: quella di quella lettera, in quel giorno della settimana mostrata. */
-  function sedutaFatta(id, L, data) { let s = null; for (const x of seduteNote(id)) if (x.seduta === L && x.data === data) s = x; return s; }
+  function sedutaFatta(id, L, data, lun) { let s = null; for (const x of seduteNote(id)) if (x.seduta === L && x.data === data && V4.settDi(x) === lun) s = x; return s; }
   function anteOpen(L, modo) {
     const id = sheetId(), D = A.data[id]; if (!D || !D.scheda.sedute[L]) return;
     const w = giornata(id).w, fatta = w.fatte[L], sedi = Object.keys(D.scheda.sedute[L].sedi).sort();
     if (!A.ses && (modo === 'tutte' || (modo === 'scegli' && !fatta))) { A.sel.lettera = L; save(); }
-    const sf = fatta ? sedutaFatta(id, L, fatta) : null, cur = A.ses && A.ses.lettera === L ? A.ses.sede : sf ? sf.sede : A.sel.sede;
+    const sf = fatta ? sedutaFatta(id, L, fatta, w.lun) : null, cur = A.ses && A.ses.lettera === L ? A.ses.sede : sf ? sf.sede : A.sel.sede;
     A.ui.ante = { L, modo, sede: sedi.indexOf(cur) >= 0 ? cur : sedi.indexOf('palestra') >= 0 ? 'palestra' : sedi[0] };
     render();
   }
+  function recuperiHtml(id) {
+    const r = pianoRecuperi(id);
+    if (!r.lettere.length) return '';
+    return '<section class="card" aria-labelledby="rec-h"><h2 class="pt2" id="rec-h">Da recuperare</h2><p class="pw">Settimana dal ' + esc(C.dayIt(r.lun)) + ' al ' + esc(C.dayIt(r.dom)) + '. Queste sedute non sostituiscono quelle della settimana in corso.</p><ol class="rot wkt">' +
+      r.lettere.map((L) => '<li><button type="button" class="tb" data-a="recupera" data-v="' + esc(L) + '" aria-haspopup="dialog"><span class="ro-l">' + esc(L) + '</span><span class="ro-n">' + esc(r.piano.sedute[L].nome || '') + '</span><span class="ro-d">Da recuperare</span>' + ICON_CHEV + '</button></li>').join('') + '</ol></section>';
+  }
   function anteSheet() {
     const u = A.ui.ante, id = sheetId(), D = A.data[id];
-    if (!u || !D || !D.scheda.sedute[u.L] || A.view !== 'home') return '';
-    const L = u.L, sed = D.scheda.sedute[L], sedi = Object.keys(sed.sedi).sort(), sede = sed.sedi[u.sede] ? u.sede : sedi[0], exs = sed.sedi[sede] || [];
-    const g = giornata(id), w = g.w, fatta = w.fatte[L], sf = fatta ? sedutaFatta(id, L, fatta) : null, live = !!(A.ses && A.ses.lettera === L);
+    if (!u || !D || A.view !== 'home') return '';
+    const r = u.rec ? pianoRecuperi(id) : null;
+    const L = u.L, sed = u.rec ? (u.sheet === id && r.lun === u.rec && r.lettere.includes(L) ? r.piano.sedute[L] : null) : D.scheda.sedute[L];
+    if (!sed) { A.ui.ante = null; return ''; }
+    const sedi = Object.keys(sed.sedi).sort(), sede = sed.sedi[u.sede] ? u.sede : sedi[0], exs = sed.sedi[sede] || [];
+    const g = giornata(id), w = g.w, fatta = r ? null : w.fatte[L], sf = fatta ? sedutaFatta(id, L, fatta, w.lun) : null;
+    const live = !!(A.ses && A.ses.sheet === id && A.ses.lettera === L && V4.settDi(A.ses) === (r ? r.lun : w.lun));
     const cx = contesto(id, L), quante = serieDiOggi(D, exs, cx), nSerie = quante.reduce((t, n) => t + n, 0), min = Math.max(5, Math.round(R.minuti(exs, quante) / 5) * 5);
     /* Si può iniziare da qui se non c'è una seduta in corso e la seduta non è già fatta in settimana (o è la «seduta in più»).
        «Oggi» quando la schermata sotto propone davvero una seduta; nei giorni di riposo e dopo la seduta del giorno, «la prossima volta». */
     const puo = !A.ses && (!fatta || u.modo === 'tutte'), oggi = puo && (u.modo !== 'vista' || (!g.riposo && !g.fatta));
     const rows = serieConCoda(id), escludi = A.ses ? A.ses.id : '';
-    const stato = live ? '<span class="state ok">In corso</span>' : fatta ? '<span class="state ok">Fatta</span> ' + esc(giornoCorto(fatta)) + (sf && sf.sede ? ' in ' + esc(sf.sede) : '') + (sf && sf.durata ? ' · ' + sf.durata + ' min' : '') : (w.anticipata ? 'Settimana prossima · ' : '') + 'Da fare entro domenica' + (w.anticipata ? ' ' + C.dayIt(w.dom) : '');
+    const stato = live ? '<span class="state ok">In corso</span>' : r ? 'Da recuperare · settimana del ' + esc(C.dayIt(r.lun)) : fatta ? '<span class="state ok">Fatta</span> ' + esc(giornoCorto(fatta)) + (sf && sf.sede ? ' in ' + esc(sf.sede) : '') + (sf && sf.durata ? ' · ' + sf.durata + ' min' : '') : (w.anticipata ? 'Settimana prossima · ' : '') + 'Da fare entro domenica' + (w.anticipata ? ' ' + C.dayIt(w.dom) : '');
     let h = '<div class="scrim"><section class="sheet ante" role="dialog" aria-modal="true" aria-labelledby="anh"><div class="exh"><div><p class="kick">' + stato + '</p><h2 id="anh" class="big">Seduta ' + esc(L) + '</h2></div><button type="button" class="icon" data-a="antex" aria-label="Chiudi">' + ICON.x + '</button></div>';
     h += '<div><p class="sub">' + esc(sed.nome || '') + '</p><p class="pw">' + exs.length + ' esercizi · ' + nSerie + ' serie · circa ' + min + ' min' + (sedi.length > 1 ? '' : ' · ' + esc(sede)) + '</p></div>';
     if (sedi.length > 1) h += seg('Dove', sedi.map((x) => ({ a: 'antesede', v: x, t: cap(x) })), sede);
@@ -2735,6 +2767,7 @@ const Core = (() => {
       return x + '</li>';
     }).join('') + '</ol>';
     if (live) h += '<button type="button" class="cta" data-a="anteriprendi">Riprendi la seduta ' + esc(L) + '</button>';
+    else if (puo && exs.length && r) h += '<button type="button" class="cta" data-a="anteinizia">Recupera la seduta ' + esc(L) + '</button>';
     else if (puo && exs.length && u.modo === 'vista' && (g.riposo || g.fatta)) h += '<button type="button" class="btn2" data-a="anteinizia">Mi alleno lo stesso: inizia la ' + esc(L) + (sedi.length > 1 ? ' in ' + esc(sede) : '') + '</button>';
     else if (puo && exs.length) h += '<button type="button" class="cta" data-a="anteinizia">Inizia la seduta ' + esc(L) + (sedi.length > 1 ? ' · ' + esc(sede) : '') + '</button>';
     if (sf && sf.id) h += '<button type="button" class="link2" data-a="antesed" data-v="' + esc(sf.id) + '">Vedi e correggi le serie di ' + esc(giornoCorto(fatta)) + '</button>';
@@ -2768,6 +2801,7 @@ const Core = (() => {
     const X = extra(id), g = giornata(id), w = g.w, nx = w.prossima;
     /* Build 21: la mattina, dopo la pesata, il numero resta in vista con «correggi»: un errore si rifà subito. Mai durante la seduta. */
     const po = pesoOggi(X);
+    if (!A.ses) h += recuperiHtml(id);
     if (!A.ses && po && d.getHours() < 13) h += '<button type="button" class="pline" data-a="pfix" data-v="' + esc(po.data) + '"><span class="mt">Peso di stamattina</span><span><span class="n">' + C.fmtKg(po.kg) + '</span> kg · <u>correggi</u></span></button>';
     const resta = () => (w.daFare.length ? (w.anticipata ? 'Settimana prossima: ' : 'Questa settimana ') + (w.daFare.length === 1 ? 'resta la seduta ' : 'restano le sedute ') + esc(V4.elenco(w.daFare)) + '.' : 'Settimana fatta: lunedì ' + C.dayIt(w.prossimoLunedi) + ' si riparte.');
     if (A.ses) {
@@ -4253,9 +4287,16 @@ const Core = (() => {
     if (a === 'cgiorno') { const o = today(); A.ui.ciboGiorno = /^\d{4}-\d{2}-\d{2}$/.test(v) && v < o ? v : ''; A.ui.ciboVista = 'oggi'; A.ui.mfix = null; A.ui.vie = []; render(); scrollTo(0, 0); return true; }
     /* Build 25: il riassunto della seduta, dalle tessere della settimana. */
     if (a === 'ante') { anteOpen(v, b.dataset.m || 'vista'); return true; }
+    if (a === 'recupera') {
+      const id = sheetId(), rr = pianoRecuperi(id);
+      if (!rr.lettere.includes(v)) return true;
+      const sedi = rr.piano.sedute[v].sedi;
+      A.ui.ante = { L: v, modo: 'recupero', sede: sedi[A.sel.sede] ? A.sel.sede : Object.keys(sedi)[0], rec: rr.lun, sheet: id };
+      render(); return true;
+    }
     if (a === 'antex') { A.ui.ante = null; render(); return true; }
-    if (a === 'antesede') { const u = A.ui.ante; if (u) { u.sede = v; if (!A.ses && u.L === A.sel.lettera) { A.sel.sede = v; save(); } } render(); return true; }
-    if (a === 'anteinizia') { const u = A.ui.ante; if (!u || A.ses) return true; A.ui.ante = null; A.sel.lettera = u.L; A.sel.sede = u.sede; if (u.modo === 'vista') A.sel.alleno = today(); save(); avvia(); return true; }
+    if (a === 'antesede') { const u = A.ui.ante; if (u) { u.sede = v; if (!A.ses && !u.rec && u.L === A.sel.lettera) { A.sel.sede = v; save(); } } render(); return true; }
+    if (a === 'anteinizia') { const u = A.ui.ante; if (!u || A.ses) return true; A.ui.ante = null; if (u.rec) { avvia({ L: u.L, sede: u.sede, lun: u.rec, sheet: u.sheet }); return true; } A.sel.lettera = u.L; A.sel.sede = u.sede; if (u.modo === 'vista') A.sel.alleno = today(); save(); avvia(); return true; }
     if (a === 'anteriprendi') { A.ui.ante = null; riprendi(); return true; }
     if (a === 'antesed') { A.ui.ante = null; return gestoExtra('psedoggi', v, b); }
     if (a === 'pkg-' || a === 'pkg+') { if (A.ui.holdUsed) { A.ui.holdUsed = false; return true; } passoPeso(a === 'pkg+' ? 1 : -1); return true; }
@@ -4427,13 +4468,13 @@ const Core = (() => {
 
   /* Inizia la seduta scelta (A.sel.lettera, A.sel.sede): dalla scheda di Oggi o, dalla build 25, dal riassunto della seduta.
      Nell'app staccata l'accesso a Google dura un'ora: se ne resta poca si rinnova prima di iniziare, così non scade a metà seduta. */
-  function avvia() {
+  function avvia(recupero) {
     const g = SOLO ? window.v3Google : null;
     if (g && g.expiresIn() < 50 * 60000 && !A.ui.renewing) {
       A.ui.renewing = true;
-      try { localStorage.setItem(LS + '-autostart', A.sel.lettera + '|' + A.sel.sede); } catch (e2) { /* si parte lo stesso */ }
-      g.renew().then(() => { A.ui.renewing = false; try { localStorage.removeItem(LS + '-autostart'); } catch (e2) { /* niente */ } startSession(); });
-    } else if (!A.ui.renewing) startSession();
+      try { localStorage.setItem(LS + '-autostart', recupero ? JSON.stringify(recupero) : A.sel.lettera + '|' + A.sel.sede); } catch (e2) { /* si parte lo stesso */ }
+      g.renew().then(() => { A.ui.renewing = false; try { localStorage.removeItem(LS + '-autostart'); } catch (e2) { /* niente */ } startSession(recupero); });
+    } else if (!A.ui.renewing) startSession(recupero);
   }
   function riprendi() { A.view = 'seduta'; A.ui.fin = null; if (!A.ui.ed) resetEd(); render(); scrollTo(0, 0); keepAwake(false); }
 
@@ -4700,7 +4741,7 @@ const Core = (() => {
     /* Rientro dal rinnovo dell'accesso chiesto con «Inizia»: la seduta parte da sola. */
     try {
       const auto = localStorage.getItem(LS + '-autostart');
-      if (auto) { localStorage.removeItem(LS + '-autostart'); const p = auto.split('|'), D = A.data[sheetId()]; if (!A.ses && D && D.scheda.sedute[p[0]] && (D.scheda.sedute[p[0]].sedi[p[1]] || []).length) { A.sel.lettera = p[0]; A.sel.sede = p[1]; startSession(); } }
+      if (auto) { localStorage.removeItem(LS + '-autostart'); if (auto.startsWith('{')) { try { startSession(JSON.parse(auto)); } catch (e) { /* richiesta scaduta o non leggibile */ } } else { const p = auto.split('|'), D = A.data[sheetId()]; if (!A.ses && D && D.scheda.sedute[p[0]] && (D.scheda.sedute[p[0]].sedi[p[1]] || []).length) { A.sel.lettera = p[0]; A.sel.sede = p[1]; startSession(); } } }
     } catch (e) { /* si resta nella schermata iniziale */ }
     mcpWait = (async () => { try { mcp = window.claude && window.claude.use ? await window.claude.use('mcp') : null; } catch (e) { mcp = null; } mcpSettled = true; })();
     mcpWait.then(async () => { renderStatus(); await refresh(); autoKick(); });
