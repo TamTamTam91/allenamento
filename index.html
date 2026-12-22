@@ -1831,8 +1831,10 @@ const Core = (() => {
     const base = C.parseScheda(values, dom);
     const piano = V.calendario(base, lun, sedute, '');
     const fatte = new Set(sedute.filter((x) => x.data && V.settDi(x) === lun).map((x) => x.seduta));
-    const lettere = piano.lettere.filter((L) => !fatte.has(L) &&
-      Object.values(piano.sedute[L].sedi).some((xs) => xs.length));
+    // Only offer recoveries for a week that was actually started; an entirely missed week is not carried forward.
+    const iniziata = piano.lettere.some((L) => fatte.has(L));
+    const lettere = iniziata ? piano.lettere.filter((L) => !fatte.has(L) &&
+      Object.values(piano.sedute[L].sedi).some((xs) => xs.length)) : [];
     return { lun, dom, piano, lettere };
   };
   V.calendario = (base, lun, sedute, preferenza, attiva) => {
@@ -1863,7 +1865,7 @@ const Core = (() => {
 (() => {
   'use strict';
   const C = Core;
-  const BUILD = 'V4 · build 41';
+  const BUILD = 'V4 · build 42';
   const ART_LINK = 'https://claude.ai/artifact/KLj1TX2BMTCB5UEKqxEAzW';
   const V4 = C.v4;
   const NOME = 'Ghisa';
